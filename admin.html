@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Еко пътеки — админ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="trail-ui.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="trail-ui.js"></script>
+<style>
+:root{--accent:#2F6B4F;--accent-2:#234F3B;--ink:#1C211E;--muted:#5B635D;--soft:#F2F4EF;--line:#E2E6DE;--pin:#D9822B;--warn:#B3261E;--draft:#9A5B00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#EEF0EA}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none !important}
+
+#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:28px;box-shadow:0 4px 24px rgba(20,30,25,.1)}
+.login-card h1{margin:12px 0 4px;font-size:22px;letter-spacing:-.02em}
+.login-card p{margin:0 0 20px;color:var(--muted);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+.field{margin-bottom:14px}
+input[type=text],input[type=email],input[type=password],select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #CDD3C9;border-radius:12px;background:#fff;font-size:16px}
+textarea{min-height:90px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:12px;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-2)}
+.btn.ghost{background:var(--soft)}
+.btn.ghost:hover{background:#E6EAE2}
+.btn.danger{background:#FBE9E7;color:var(--warn)}
+.btn.small{min-height:36px;padding:0 12px;font-size:13px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.55;cursor:default}
+.msg{font-size:13px;color:var(--warn);min-height:20px;margin:8px 0 0}
+
+#app{position:fixed;inset:0;display:flex}
+#side{width:420px;max-width:100%;height:100%;background:#fff;display:flex;flex-direction:column;border-right:1px solid var(--line);z-index:2}
+#map{flex:1;position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.top b{font-size:15px}
+.top .who{margin-left:auto;font-size:12px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{flex:1;overflow-y:auto;padding:16px}
+.foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h2{margin:0 0 4px;font-size:18px;letter-spacing:-.01em}
+h3{margin:0 0 6px;font-size:14px}
+.sub{margin:0 0 16px;color:var(--muted);font-size:13px}
+
+.trail-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+.trail-item .sw{flex:none;width:10px;height:36px;border-radius:6px}
+.trail-item .info{flex:1;min-width:0}
+.trail-item b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trail-item span{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.chip.pub{background:#E2F0E7;color:var(--accent-2)}
+.chip.draft{background:#FBEFD9;color:var(--draft)}
+
+/* преглед ("Виж") — същото съдържание като публичния панел */
+.pv-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
+.pv-stats div{padding:10px 12px;border-radius:14px;background:#F5F6F2}
+.pv-stats span{display:block;font-size:12px;color:var(--muted)}
+.pv-stats b{font-size:17px;white-space:nowrap}
+.pv-stats .lv b{color:#9A5B00}
+#pv-body{display:flex;flex-direction:column;gap:18px}
+#pv-body p{margin:0;font-size:14px;line-height:1.6;color:#3E4540;white-space:pre-line}
+.facts{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#3E4540}
+
+/* редактор */
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
+.tabs button{min-height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.help{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.stat{padding:10px;border-radius:12px;background:#F5F6F2}
+.stat span{display:block;font-size:11px;color:var(--muted)}
+.stat b{font-size:16px;white-space:nowrap}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.swatch{width:44px;height:44px;border-radius:12px;border:3px solid transparent;padding:0;display:flex;align-items:center;justify-content:center}
+.swatch.on{border-color:var(--ink)}
+.swatch span{width:30px;height:30px;border-radius:8px;display:block}
+.section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.spot-edit,.poi-edit{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.spot-edit .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.spot-edit .n{width:24px;height:24px;border-radius:999px;background:var(--pin);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.poi-edit{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.poi-edit b{flex:1;font-size:14px}
+.poi-add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.poi-add .btn{flex-direction:column;gap:4px;min-height:64px;font-size:13px}
+.poi-add .eko-poi{box-shadow:none}
+.lbl-edit{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.lbl-edit .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600}
+.lbl-edit .hd .tag{padding:2px 8px;border-radius:999px;color:#fff;font-size:11px}
+.lbl-edit input[type=text]{min-height:40px}
+.check{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;margin:0}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.photo-box{display:flex;gap:10px;align-items:center}
+.photo-box .ph{width:72px;height:56px;border-radius:8px;background:#E3E6DE;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+.photo-box .ph img{width:100%;height:100%;object-fit:cover}
+
+.wp{width:16px;height:16px;border-radius:999px;background:#fff;border:3px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:grab}
+.wp.first{background:var(--accent);border-color:#fff;width:20px;height:20px}
+.wp.last{background:#1C211E;border-color:#fff;width:20px;height:20px}
+.drag{cursor:grab}
+.mode-badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;background:#1C211E;color:#fff;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1C211E;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+#busy{position:absolute;top:12px;right:56px;z-index:3;background:#fff;padding:6px 12px;border-radius:999px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+
+@media(max-width:800px){
+  #app{flex-direction:column-reverse}
+  #side{width:100%;height:58%;border-right:0;border-top:1px solid var(--line)}
+  #map{flex:1;min-height:0}
+}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <form class="login-card" id="login-form">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
+    <h1>Админ вход</h1>
+    <p>Само за екипа на Еко пътеки.</p>
+    <div class="field"><label for="email">Имейл</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="password">Парола</label><input id="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary block" type="submit" id="login-btn">Влез</button>
+    <p class="msg" id="login-msg" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <aside id="side">
+    <div class="top">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
+      <b>Еко пътеки · админ</b>
+      <span class="who" id="who"></span>
+      <button class="btn ghost small" type="button" id="logout">Изход</button>
+    </div>
+
+    <!-- списък -->
+    <div id="view-list" class="scroll">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0">Пътеки</h2>
+        <button class="btn primary small" type="button" id="new-trail">+ Добави нова пътека</button>
+      </div>
+      <div id="trail-items"><p class="sub">Зареждане…</p></div>
+    </div>
+    <div id="list-foot" class="foot">
+      <a class="btn ghost small" href="index.html" target="_blank" rel="noopener">Отвори публичната карта</a>
+      <button class="btn ghost small" type="button" id="export">Експорт (резервно копие)</button>
+    </div>
+
+    <!-- преглед -->
+    <div id="view-preview" class="scroll" hidden>
+      <button class="btn ghost small" type="button" id="pv-back" style="margin-bottom:14px">← Всички пътеки</button>
+      <div class="sub" style="margin:0 0 2px" id="pv-chip"></div>
+      <h2 id="pv-name" style="font-size:22px"></h2>
+      <div class="pv-stats">
+        <div><span>Дължина</span><b id="pv-km"></b></div>
+        <div><span>Време</span><b id="pv-hours"></b></div>
+        <div class="lv"><span>Трудност</span><b id="pv-level"></b></div>
+      </div>
+      <div id="pv-body"></div>
+    </div>
+    <div id="preview-foot" class="foot" hidden>
+      <button class="btn primary" type="button" id="pv-edit">Редактирай</button>
+      <a class="btn ghost" id="pv-public" href="index.html" target="_blank" rel="noopener">Виж на публичната карта</a>
+    </div>
+
+    <!-- редактор -->
+    <div id="view-edit" class="scroll" hidden>
+      <h2 id="ed-title">Нова пътека</h2>
+      <p class="sub" id="ed-status"></p>
+      <div class="tabs" role="tablist">
+        <button type="button" data-tab="route" class="on">1. Маршрут</button>
+        <button type="button" data-tab="points">2. Точки</button>
+        <button type="button" data-tab="info">3. Информация</button>
+      </div>
+
+      <div data-panel="route">
+        <p class="help">Кликай по картата: първият клик е стартът, всеки следващ продължава маршрута по пътеките. Точките се влачат, клик върху точка я маха.</p>
+        <div class="stats">
+          <div class="stat"><span>Дължина</span><b id="st-km">0 км</b></div>
+          <div class="stat"><span>Изкачване</span><b id="st-up">—</b></div>
+          <div class="stat"><span>Прибл. време</span><b id="st-time">—</b></div>
+        </div>
+        <div class="row" style="margin-bottom:18px">
+          <button class="btn ghost small" type="button" id="undo">↶ Назад</button>
+          <button class="btn ghost small" type="button" id="reverse">⇄ Обърни посоката</button>
+          <button class="btn ghost small" type="button" id="clear">Изчисти</button>
+          <label class="btn ghost small" style="margin:0">Качи GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden></label>
+        </div>
+        <h3>Цвят на пътеката</h3>
+        <div class="swatches" id="swatches" role="radiogroup" aria-label="Цвят на пътеката"></div>
+      </div>
+
+      <div data-panel="points" hidden>
+        <h3>Акценти</h3>
+        <p class="help">Забележителности със снимка и кратък текст. Натисни бутона и кликни на картата. Препоръчваме 3.</p>
+        <button class="btn primary small" type="button" id="add-spot">+ Добави акцент</button>
+        <div id="spot-list" style="margin-top:14px"></div>
+
+        <div class="section">
+          <h3>Обекти по пътя</h3>
+          <p class="help">Мостове, заслони и чешми. Избери вида и кликни на картата.</p>
+          <div class="poi-add" id="poi-add"></div>
+          <div id="poi-list" style="margin-top:14px"></div>
+        </div>
+
+        <div class="section">
+          <h3>Надписи</h3>
+          <p class="help">Старт и Финиш стоят в двата края на маршрута. Можеш да смениш текста, да махнеш иконката (само текст) или да ги скриеш. Свободните надписи се слагат където кликнеш и се местят с мишката.</p>
+          <div id="flag-list"></div>
+          <button class="btn ghost small" type="button" id="add-label" style="margin-top:4px">+ Добави надпис</button>
+          <div id="label-list" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div data-panel="info" hidden>
+        <div class="field"><label for="f-name">Име на пътеката *</label><input id="f-name" type="text" placeholder="напр. Кошов – Червен"></div>
+        <div class="row" style="align-items:flex-start">
+          <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч"></div>
+          <div class="field" style="flex:1"><label for="f-level">Трудност</label>
+            <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
+        </div>
+        <button class="btn ghost small" type="button" id="calc-time" style="margin:-4px 0 14px">Попълни времето от маршрута</button>
+        <div class="field"><label for="f-about">За маршрута</label><textarea id="f-about"></textarea></div>
+        <div class="field"><label for="f-terrain">Терен</label><textarea id="f-terrain"></textarea></div>
+        <div class="field"><label for="f-see">Какво ще видиш</label><textarea id="f-see"></textarea></div>
+      </div>
+    </div>
+    <div id="edit-foot" class="foot" hidden>
+      <button class="btn primary" type="button" id="publish">Публикувай</button>
+      <button class="btn ghost" type="button" id="save-draft">Запази чернова</button>
+      <button class="btn ghost" type="button" id="cancel">Отказ</button>
+      <button class="btn danger" type="button" id="delete" style="margin-left:auto">Изтрий</button>
+    </div>
+  </aside>
+  <div id="map">
+    <div class="mode-badge" id="mode-badge" hidden></div>
+    <div id="busy" hidden>Изчислявам маршрута…</div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+  const CFG = window.EKO_CONFIG;
+  const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+  const esc = EKO.esc;
+
+  let toastTimer;
+  function toast(text, ms) {
+    $('toast').textContent = text; $('toast').hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms || 3500);
+  }
+  function showView(name) {
+    $('view-list').hidden = name !== 'list'; $('list-foot').hidden = name !== 'list';
+    $('view-preview').hidden = name !== 'preview'; $('preview-foot').hidden = name !== 'preview';
+    $('view-edit').hidden = name !== 'edit'; $('edit-foot').hidden = name !== 'edit';
+  }
+
+  /* ---------- помощни ---------- */
+  function dist(a, b) {
+    const toR = Math.PI / 180, dLat = (b[1] - a[1]) * toR, dLng = (b[0] - a[0]) * toR;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * toR) * Math.cos(b[1] * toR) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(h));
+  }
+  function lineStats(coords) {
+    let m = 0, up = 0, hasEle = false;
+    for (let i = 1; i < coords.length; i++) {
+      m += dist(coords[i - 1], coords[i]);
+      if (coords[i].length > 2 && coords[i - 1].length > 2) {
+        hasEle = true;
+        const d = coords[i][2] - coords[i - 1][2];
+        if (d > 0) up += d;
+      }
+    }
+    return { km: m / 1000, up: hasEle ? Math.round(up) : null };
+  }
+  // 4 км/ч + 1 ч на 600 м изкачване, закръглено до половин час
+  function estHours(km, up) {
+    const r = Math.max(0.5, Math.round((km / 4 + (up || 0) / 600) * 2) / 2);
+    return '~' + String(r).replace('.', ',') + ' ч';
+  }
+  const TR = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya' };
+  const slugify = (s) => s.toLowerCase().split('').map((c) => TR[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'pateka';
+
+  /* ---------- вход ---------- */
+  let user = null;
+  async function showFor(session) {
+    if (!session) { $('app').hidden = true; $('login').hidden = false; return; }
+    const { data, error } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
+    if (error || !data) {
+      await sb.auth.signOut();
+      $('login-msg').textContent = 'Този акаунт няма админски права.';
+      $('app').hidden = true; $('login').hidden = false; return;
+    }
+    user = session.user;
+    $('who').textContent = user.email;
+    $('login').hidden = true; $('app').hidden = false;
+    startApp();
+  }
+  $('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('login-msg').textContent = ''; $('login-btn').disabled = true;
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    $('login-btn').disabled = false;
+    if (error) { $('login-msg').textContent = 'Грешен имейл или парола.'; return; }
+    showFor(data.session);
+  });
+  $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+  /* ---------- карта ---------- */
+  let map = null, mapReady = null, started = false;
+  let rows = [], views = [];   // rows: редове от базата; views: същите, подготвени за изгледа (EKO.fromRow)
+  let removePreview = null;
+
+  function startApp() {
+    if (started) { refreshList(); return; }
+    started = true;
+    map = new maplibregl.Map({ container: 'map', style: CFG.MAP_STYLE, center: CFG.START_CENTER, zoom: CFG.START_ZOOM, attributionControl: { compact: true } });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    mapReady = new Promise((res) => map.on('load', () => {
+      EKO.addLayers(map);
+      map.addSource('edit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } });
+      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': EKO.DEFAULT_COLOR, 'line-width': 5 } });
+      map.on('click', onMapClick);
+      map.on('click', 'eko-hit', (e) => { if (!ed) openPreview(views.find((v) => v.n === e.features[0].id)); });
+      res();
+    }));
+    refreshList();
+  }
+
+  /* ---------- списък ---------- */
+  async function refreshList() {
+    const { data, error } = await sb.from('trails').select('*').order('updated_at', { ascending: false });
+    if (error) { $('trail-items').innerHTML = '<p class="sub">Грешка при зареждане: ' + esc(error.message) + '</p>'; return; }
+    rows = data;
+    views = rows.map((r, i) => EKO.fromRow(r, i + 1));
+    $('trail-items').innerHTML = views.length ? views.map((t) =>
+      '<div class="trail-item"><span class="sw" style="background:' + t.color + '"></span><div class="info"><b>' + esc(t.name) + '</b><span>' +
+      '<span class="chip ' + (t.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(t.km) + ' · ' + esc(t.level) + '</span></div>' +
+      '<button class="btn ghost small" type="button" data-view="' + t.n + '">Виж</button>' +
+      '<button class="btn primary small" type="button" data-edit="' + t.n + '">Редактирай</button></div>').join('')
+      : '<p class="sub">Още няма пътеки. Натисни „Добави нова пътека“.</p>';
+    await mapReady;
+    EKO.setTrails(map, views);
+    EKO.setFocus(map, null);
+  }
+  $('trail-items').addEventListener('click', (e) => {
+    const ed_ = e.target.closest('[data-edit]'), vw = e.target.closest('[data-view]');
+    if (ed_) openEditor(views.find((v) => v.n === Number(ed_.dataset.edit)));
+    if (vw) openPreview(views.find((v) => v.n === Number(vw.dataset.view)));
+  });
+  $('new-trail').addEventListener('click', () => openEditor(null));
+  $('export').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }));
+    a.download = 'eko-pateki-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  /* ---------- преглед ("Виж") ---------- */
+  let previewing = null;
+  function openPreview(t) {
+    if (!t || t.coords.length < 2) { toast('Тази пътека още няма начертан маршрут.'); return; }
+    closePreviewMarkers();
+    previewing = t;
+    $('pv-chip').innerHTML = '<span class="chip ' + (t.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова — не се вижда публично') + '</span>';
+    $('pv-name').textContent = t.name;
+    $('pv-km').textContent = t.km; $('pv-hours').textContent = t.hours; $('pv-level').textContent = t.level;
+    $('pv-body').innerHTML = EKO.infoHtml(t);
+    $('pv-public').href = 'index.html#' + encodeURIComponent(t.slug);
+    $('pv-public').hidden = t.status !== 'published';
+    showView('preview');
+    EKO.setFocus(map, t.n);
+    removePreview = EKO.showMarkers(map, t, (p) => map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), duration: 600 }));
+    const side = Math.min(200, Math.round(map.getContainer().clientWidth * 0.22));
+    map.fitBounds(EKO.bounds(t.coords), { padding: { top: 80, bottom: 60, left: side, right: side }, maxZoom: 15, duration: 800 });
+  }
+  function closePreviewMarkers() { if (removePreview) { removePreview(); removePreview = null; } }
+  function closePreview() { closePreviewMarkers(); previewing = null; EKO.setFocus(map, null); showView('list'); }
+  $('pv-back').addEventListener('click', closePreview);
+  $('pv-edit').addEventListener('click', () => { const t = previewing; closePreview(); openEditor(t); });
+
+  /* ---------- редактор ---------- */
+  // waypoints: точките, които админът кликва; modes[i]: 'snap' (по пътеките), 'line' (резервна права линия), 'fixed' (от GPX/стар запис); segs[i]: координатите на участъка
+  let ed = null;
+  let wpMarkers = [], spotMarkers = [], poiMarkers = [], labelMarkers = [], flagMarkers = [];
+  let tool = 'route';          // 'route' | 'spot-add' | 'poi:bridge' | 'poi:shelter' | 'poi:fountain' | 'none'
+  let pending = 0, deleteArmed = false;
+
+  async function openEditor(t) {
+    await mapReady;
+    closePreviewMarkers(); previewing = null;
+    const row = t ? rows.find((r) => r.id === t.uuid) : null;
+    ed = { id: row ? row.id : null, slug: row ? row.slug : null, status: row ? row.status : 'draft',
+      waypoints: [], modes: [], segs: [], color: t ? t.color : EKO.DEFAULT_COLOR,
+      spots: t ? t.spots.map((s) => ({ ...s })) : [], pois: t ? t.pois.map((p) => ({ ...p })) : [],
+      labels: t ? t.labels.map((l) => ({ ...l })) : [],
+      start: t ? { ...t.start } : { ...EKO.DEF_FLAG.start }, finish: t ? { ...t.finish } : { ...EKO.DEF_FLAG.finish } };
+    const g = row?.geometry || {};
+    if (g.editor && g.editor.waypoints) {
+      ed.waypoints = g.editor.waypoints; ed.modes = g.editor.modes; ed.segs = g.editor.segs;
+    } else if (g.coordinates && g.coordinates.length > 1) {
+      ed.waypoints = [g.coordinates[0], g.coordinates[g.coordinates.length - 1]].map((c) => [c[0], c[1]]);
+      ed.modes = ['fixed']; ed.segs = [g.coordinates];
+    }
+    $('ed-title').textContent = row ? 'Редактирай: ' + row.name : 'Нова пътека';
+    $('ed-status').textContent = row ? (row.status === 'published' ? 'Публикувана — промените излизат след „Публикувай“.' : 'Чернова — не се вижда публично.') : 'Начертай маршрута, добави точки и попълни информацията.';
+    $('f-name').value = row?.name || ''; $('f-hours').value = row?.hours || ''; $('f-level').value = row?.level || 'Средна';
+    $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
+    $('delete').hidden = !row; disarmDelete();
+    showView('edit');
+    EKO.setTrails(map, views.filter((v) => v.uuid !== ed.id));
+    EKO.setFocus(map, null);
+    setTab('route');
+    renderSwatches(); renderRoute(); renderSpots(); renderPois(); renderFlagForm(); renderLabels();
+    if (ed.waypoints.length > 1) fitRoute();
+  }
+  function closeEditor() {
+    ed = null;
+    [...wpMarkers, ...spotMarkers, ...poiMarkers, ...labelMarkers, ...flagMarkers].forEach((m) => m.remove());
+    wpMarkers = []; spotMarkers = []; poiMarkers = []; labelMarkers = []; flagMarkers = [];
+    map.getSource('edit').setData({ type: 'FeatureCollection', features: [] });
+    tool = 'none'; updateBadge();
+    showView('list');
+    refreshList();
+  }
+  $('cancel').addEventListener('click', closeEditor);
+
+  function setTab(name) {
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    tool = name === 'route' ? 'route' : 'none';
+    updateBadge();
+  }
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  function updateBadge() {
+    const badge = $('mode-badge');
+    let text = '';
+    if (ed && tool === 'route') text = 'Кликни, за да добавиш точка от маршрута';
+    else if (ed && tool === 'spot-add') text = 'Кликни на картата, където е акцентът';
+    else if (ed && tool === 'label-add') text = 'Кликни на картата, където да е надписът';
+    else if (ed && tool.startsWith('poi:')) text = 'Кликни на картата, където е обектът: ' + EKO.POI[tool.slice(4)].name.toLowerCase();
+    badge.textContent = text; badge.hidden = !text;
+    if (map) map.getCanvas().style.cursor = text ? 'crosshair' : '';
+  }
+
+  function onMapClick(e) {
+    if (!ed) return;
+    const p = [e.lngLat.lng, e.lngLat.lat];
+    if (tool === 'route') addWaypoint(p);
+    else if (tool === 'spot-add') {
+      ed.spots.push({ name: '', text: '', photo_url: null, at: p, side: ed.spots.length % 2 ? 'l' : 'r' });
+      tool = 'none'; updateBadge(); renderSpots();
+      const inputs = document.querySelectorAll('.spot-edit input[data-k="name"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    } else if (tool === 'label-add') {
+      ed.labels.push({ type: 'label', text: 'Надпис', at: p });
+      tool = 'none'; updateBadge(); renderLabels();
+      const inputs = document.querySelectorAll('#label-list input[type=text]');
+      if (inputs.length) { inputs[inputs.length - 1].focus(); inputs[inputs.length - 1].select(); }
+    } else if (tool.startsWith('poi:')) {
+      ed.pois.push({ type: tool.slice(4), at: p });
+      tool = 'none'; updateBadge(); renderPois();
+    }
+  }
+
+  /* цвят */
+  function renderSwatches() {
+    $('swatches').innerHTML = EKO.PALETTE.map((c) =>
+      '<button type="button" class="swatch' + (c.hex === ed.color ? ' on' : '') + '" data-color="' + c.hex + '" role="radio" aria-checked="' + (c.hex === ed.color) + '" aria-label="' + c.name + '" title="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('');
+    map.setPaintProperty('edit-line', 'line-color', ed.color);
+  }
+  $('swatches').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ed.color = b.dataset.color; renderSwatches(); } });
+
+  /* маршрут */
+  async function routeSnap(a, b) {
+    if (!CFG.ORS_KEY) throw new Error('no-key');
+    const r = await fetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
+      method: 'POST',
+      headers: { 'Authorization': CFG.ORS_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ coordinates: [a, b], elevation: true, instructions: false })
+    });
+    if (!r.ok) throw new Error('ors-' + r.status);
+    const j = await r.json();
+    return j.features[0].geometry.coordinates;
+  }
+  async function computeSeg(i) {
+    const a = ed.waypoints[i], b = ed.waypoints[i + 1];
+    if (ed.modes[i] === 'fixed') {
+      const s = ed.segs[i];
+      s[0] = s[0].length > 2 ? [a[0], a[1], s[0][2]] : [a[0], a[1]];
+      const L = s.length - 1;
+      s[L] = s[L].length > 2 ? [b[0], b[1], s[L][2]] : [b[0], b[1]];
+      return;
+    }
+    ed.modes[i] = 'snap';
+    ed.segs[i] = [a, b];
+    const myEd = ed;
+    pending++; $('busy').hidden = false;
+    try {
+      const c = await routeSnap(a, b);
+      if (myEd === ed) ed.segs[i] = c;
+    } catch (err) {
+      if (myEd === ed) {
+        ed.modes[i] = 'line';
+        toast(err.message === 'no-key' ? 'Липсва ключ за OpenRouteService в config.js.' : 'Не намерих пътека между тези две точки. Сложи точката по-близо до пътека.');
+      }
+    } finally {
+      pending--; if (!pending) $('busy').hidden = true;
+    }
+  }
+  function fullCoords() {
+    const out = [];
+    ed.segs.forEach((s, i) => { (i === 0 ? s : s.slice(1)).forEach((c) => out.push(c)); });
+    return out;
+  }
+  function renderRoute() {
+    map.getSource('edit').setData({ type: 'FeatureCollection', features: ed.segs.map((s) => ({
+      type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.map((c) => [c[0], c[1]]) } })) });
+    const st = lineStats(fullCoords());
+    $('st-km').textContent = EKO.fmtKm(st.km);
+    $('st-up').textContent = st.up == null ? '—' : st.up + ' м';
+    $('st-time').textContent = st.km ? estHours(st.km, st.up) : '—';
+
+    renderFlags();
+    wpMarkers.forEach((m) => m.remove()); wpMarkers = [];
+    ed.waypoints.forEach((p, i) => {
+      const el = document.createElement('div');
+      const last = i === ed.waypoints.length - 1 && i > 0;
+      el.className = 'wp' + (i === 0 ? ' first' : '') + (last ? ' last' : '');
+      el.title = (i === 0 ? 'Старт · ' : last ? 'Финиш · ' : '') + 'влачи, за да преместиш · клик, за да премахнеш';
+      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(p).addTo(map);
+      let moved = false;
+      mk.on('dragstart', () => { moved = true; });
+      mk.on('dragend', async () => {
+        const ll = mk.getLngLat(); ed.waypoints[i] = [ll.lng, ll.lat];
+        const jobs = [];
+        if (i > 0) jobs.push(computeSeg(i - 1));
+        if (i < ed.waypoints.length - 1) jobs.push(computeSeg(i));
+        renderRoute(); await Promise.all(jobs); renderRoute();
+        setTimeout(() => { moved = false; }, 0);
+      });
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); if (!moved) removeWaypoint(i); });
+      wpMarkers.push(mk);
+    });
+  }
+  async function addWaypoint(p) {
+    ed.waypoints.push(p);
+    if (ed.waypoints.length > 1) {
+      const i = ed.waypoints.length - 2;
+      ed.modes[i] = 'snap'; ed.segs[i] = [ed.waypoints[i], p];
+      renderRoute(); await computeSeg(i);
+    }
+    renderRoute();
+  }
+  async function removeWaypoint(i) {
+    const n = ed.waypoints.length;
+    ed.waypoints.splice(i, 1);
+    if (n <= 2) { ed.modes = []; ed.segs = []; renderRoute(); return; }
+    if (i === 0) { ed.modes.shift(); ed.segs.shift(); }
+    else if (i === n - 1) { ed.modes.pop(); ed.segs.pop(); }
+    else {
+      ed.modes.splice(i, 1); ed.segs.splice(i, 1);
+      ed.modes[i - 1] = 'snap'; renderRoute(); await computeSeg(i - 1);
+    }
+    renderRoute();
+  }
+  $('undo').addEventListener('click', () => { if (ed && ed.waypoints.length) removeWaypoint(ed.waypoints.length - 1); });
+  $('clear').addEventListener('click', () => { if (!ed) return; ed.waypoints = []; ed.modes = []; ed.segs = []; renderRoute(); });
+  $('reverse').addEventListener('click', () => {
+    if (!ed) return;
+    ed.waypoints.reverse(); ed.modes.reverse(); ed.segs = ed.segs.reverse().map((s) => s.slice().reverse());
+    renderRoute();
+  });
+  $('gpx').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f || !ed) return;
+    const xml = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    let pts = [...xml.querySelectorAll('trkpt')];
+    if (!pts.length) pts = [...xml.querySelectorAll('rtept')];
+    const coords = pts.map((p) => {
+      const c = [Number(p.getAttribute('lon')), Number(p.getAttribute('lat'))];
+      const ele = p.querySelector('ele'); if (ele) c.push(Number(ele.textContent));
+      return c;
+    }).filter((c) => !isNaN(c[0]) && !isNaN(c[1]));
+    if (coords.length < 2) { toast('В този GPX файл няма маршрут.'); return; }
+    ed.waypoints = [[coords[0][0], coords[0][1]], [coords[coords.length - 1][0], coords[coords.length - 1][1]]];
+    ed.modes = ['fixed']; ed.segs = [coords];
+    renderRoute(); fitRoute();
+    toast('GPX е зареден: ' + coords.length + ' точки.');
+  });
+  function fitRoute() {
+    const c = fullCoords(); if (c.length < 2) return;
+    map.fitBounds(EKO.bounds(c.map((p) => [p[0], p[1]])), { padding: 60, duration: 600 });
+  }
+
+  /* акценти */
+  $('add-spot').addEventListener('click', () => { tool = 'spot-add'; updateBadge(); });
+  function renderSpots() {
+    spotMarkers.forEach((m) => m.remove()); spotMarkers = [];
+    ed.spots.forEach((s, i) => {
+      const el = document.createElement('div'); el.className = 'eko-pin drag'; el.textContent = i + 1;
+      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(s.at).addTo(map);
+      mk.on('dragend', () => { const ll = mk.getLngLat(); s.at = [ll.lng, ll.lat]; });
+      spotMarkers.push(mk);
+    });
+    $('spot-list').innerHTML = ed.spots.length ? ed.spots.map((s, i) => {
+      const src = s._preview || s.photo_url;
+      return '<div class="spot-edit" data-i="' + i + '"><div class="hd"><span class="n">' + (i + 1) + '</span><b style="flex:1;font-size:14px">Акцент ' + (i + 1) + '</b>' +
+        '<button class="btn danger small" type="button" data-del="' + i + '">Премахни</button></div>' +
+        '<div class="field"><label>Име</label><input type="text" data-k="name" value="' + esc(s.name) + '" placeholder="напр. Извор „Чочана“"></div>' +
+        '<div class="field"><label>Кратък текст (до 80 знака)</label><input type="text" data-k="text" maxlength="80" value="' + esc(s.text) + '"></div>' +
+        '<div class="row" style="align-items:flex-start"><div class="field" style="flex:1"><label>Снимка</label><div class="photo-box"><span class="ph">' +
+        (src ? '<img src="' + esc(src) + '" alt="">' : 'няма') + '</span><label class="btn ghost small" style="margin:0">Избери<input type="file" accept="image/*" data-photo="' + i + '" hidden></label></div></div>' +
+        '<div class="field" style="width:120px"><label>Карта отстрани</label><select data-k="side"><option value="r"' + (s.side !== 'l' ? ' selected' : '') + '>Дясно</option><option value="l"' + (s.side === 'l' ? ' selected' : '') + '>Ляво</option></select></div></div></div>';
+    }).join('') : '<p class="sub">Още няма акценти.</p>';
+  }
+  $('spot-list').addEventListener('input', (e) => {
+    const box = e.target.closest('.spot-edit'); const k = e.target.dataset.k;
+    if (box && k) ed.spots[Number(box.dataset.i)][k] = e.target.value;
+  });
+  $('spot-list').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-del]');
+    if (d) { ed.spots.splice(Number(d.dataset.del), 1); renderSpots(); }
+  });
+  $('spot-list').addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-photo]'); if (!inp || !inp.files[0]) return;
+    const s = ed.spots[Number(inp.dataset.photo)];
+    try {
+      s._blob = await shrink(inp.files[0]);
+      s._preview = URL.createObjectURL(s._blob);
+      renderSpots();
+    } catch { toast('Тази снимка не може да се отвори.'); }
+  });
+  // смалява снимката до макс. 1600 px и JPEG, за да пести място в Supabase
+  async function shrink(file) {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
+  }
+
+  /* обекти: мост, заслон, чешма */
+  $('poi-add').innerHTML = Object.keys(EKO.POI).map((k) =>
+    '<button class="btn ghost" type="button" data-poi="' + k + '"><span class="eko-poi">' + EKO.POI[k].svg + '</span>+ ' + EKO.POI[k].name + '</button>').join('');
+  $('poi-add').addEventListener('click', (e) => { const b = e.target.closest('[data-poi]'); if (b) { tool = 'poi:' + b.dataset.poi; updateBadge(); } });
+  function renderPois() {
+    poiMarkers.forEach((m) => m.remove()); poiMarkers = [];
+    ed.pois.forEach((p) => {
+      const el = EKO.poiEl(p.type); el.classList.add('drag');
+      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(p.at).addTo(map);
+      mk.on('dragend', () => { const ll = mk.getLngLat(); p.at = [ll.lng, ll.lat]; });
+      poiMarkers.push(mk);
+    });
+    $('poi-list').innerHTML = ed.pois.map((p, i) =>
+      '<div class="poi-edit"><span class="eko-poi">' + EKO.POI[p.type].svg + '</span><b>' + EKO.POI[p.type].name + '</b>' +
+      '<button class="btn danger small" type="button" data-pdel="' + i + '">Премахни</button></div>').join('');
+  }
+  $('poi-list').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-pdel]');
+    if (d) { ed.pois.splice(Number(d.dataset.pdel), 1); renderPois(); }
+  });
+
+  /* надписи: старт, финиш, свободни */
+  function renderFlags() {
+    flagMarkers.forEach((m) => m.remove()); flagMarkers = [];
+    const c = fullCoords(); if (c.length < 2) return;
+    [['start', c[0]], ['finish', c[c.length - 1]]].forEach(([k, at]) => {
+      const f = ed[k];
+      if (!f.show || !f.text.trim()) return;
+      flagMarkers.push(new maplibregl.Marker({ element: EKO.flagEl(k, f.text, f.icon), anchor: 'bottom' }).setLngLat([at[0], at[1]]).addTo(map));
+    });
+  }
+  function renderFlagForm() {
+    $('flag-list').innerHTML = ['start', 'finish'].map((k) => {
+      const f = ed[k];
+      return '<div class="lbl-edit" data-flag="' + k + '"><div class="hd"><span class="tag" style="background:' + (k === 'start' ? '#2F6B4F' : '#1C211E') + '">' + (k === 'start' ? 'Начало' : 'Край') + '</span></div>' +
+        '<input type="text" data-f="text" maxlength="30" value="' + esc(f.text) + '" aria-label="Текст">' +
+        '<div class="row" style="margin-top:8px;gap:16px"><label class="check"><input type="checkbox" data-f="show"' + (f.show ? ' checked' : '') + '>Покажи</label>' +
+        '<label class="check"><input type="checkbox" data-f="icon"' + (f.icon ? ' checked' : '') + '>С иконка</label></div></div>';
+    }).join('');
+  }
+  $('flag-list').addEventListener('input', (e) => {
+    const box = e.target.closest('[data-flag]'); const k = e.target.dataset.f; if (!box || !k) return;
+    ed[box.dataset.flag][k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    renderFlags();
+  });
+  $('add-label').addEventListener('click', () => { tool = 'label-add'; updateBadge(); });
+  function renderLabelMarkers() {
+    labelMarkers.forEach((m) => m.remove()); labelMarkers = [];
+    ed.labels.forEach((l) => {
+      const el = EKO.flagEl('label', l.text || ' ', false); el.classList.add('drag');
+      const mk = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(l.at).addTo(map);
+      mk.on('dragend', () => { const ll = mk.getLngLat(); l.at = [ll.lng, ll.lat]; });
+      labelMarkers.push(mk);
+    });
+  }
+  function renderLabels() {
+    renderLabelMarkers();
+    $('label-list').innerHTML = ed.labels.map((l, i) =>
+      '<div class="lbl-edit" data-l="' + i + '"><div class="row"><input type="text" maxlength="30" value="' + esc(l.text) + '" aria-label="Текст на надписа" style="flex:1">' +
+      '<button class="btn danger small" type="button" data-ldel="' + i + '">Премахни</button></div></div>').join('');
+  }
+  $('label-list').addEventListener('input', (e) => {
+    const box = e.target.closest('[data-l]'); if (!box) return;
+    ed.labels[Number(box.dataset.l)].text = e.target.value;
+    renderLabelMarkers();
+  });
+  $('label-list').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-ldel]');
+    if (d) { ed.labels.splice(Number(d.dataset.ldel), 1); renderLabels(); }
+  });
+
+  /* информация */
+  $('calc-time').addEventListener('click', () => {
+    const st = lineStats(fullCoords());
+    if (!st.km) { toast('Първо начертай маршрута.'); return; }
+    $('f-hours').value = estHours(st.km, st.up);
+  });
+
+  /* запис */
+  async function save(status) {
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    const name = $('f-name').value.trim();
+    const coords = fullCoords();
+    if (!name) { setTab('info'); $('f-name').focus(); toast('Попълни име на пътеката.'); return; }
+    if (coords.length < 2) { setTab('route'); toast('Начертай маршрута на картата.'); return; }
+    const btns = ['publish', 'save-draft']; btns.forEach((b) => { $(b).disabled = true; });
+    try {
+      let slug = ed.slug || slugify(name);
+      for (let i = 0; i < ed.spots.length; i++) {
+        const s = ed.spots[i];
+        if (!s._blob) continue;
+        const path = slug + '/' + Date.now() + '-' + (i + 1) + '.jpg';
+        const { error } = await sb.storage.from('trail-photos').upload(path, s._blob, { contentType: 'image/jpeg' });
+        if (error) throw new Error('Снимката не се качи: ' + error.message);
+        s.photo_url = sb.storage.from('trail-photos').getPublicUrl(path).data.publicUrl;
+        delete s._blob;
+      }
+      const st = lineStats(coords);
+      const row = {
+        name, status, color: ed.color,
+        km: Math.round(st.km * 100) / 100,
+        hours: $('f-hours').value.trim() || estHours(st.km, st.up),
+        level: $('f-level').value,
+        about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
+        geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },
+        spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r' })),
+        pois: [
+          ...ed.pois.map((p) => ({ type: p.type, at: p.at })),
+          { type: 'start', text: ed.start.text.trim(), icon: !!ed.start.icon, show: !!ed.start.show },
+          { type: 'finish', text: ed.finish.text.trim(), icon: !!ed.finish.icon, show: !!ed.finish.show },
+          ...ed.labels.filter((l) => l.text.trim()).map((l) => ({ type: 'label', text: l.text.trim(), at: l.at }))
+        ]
+      };
+      let res;
+      if (ed.id) res = await sb.from('trails').update(row).eq('id', ed.id).select().single();
+      else {
+        res = await sb.from('trails').insert({ ...row, slug }).select().single();
+        if (res.error && res.error.code === '23505') {   // вече има такъв линк — добавяме номер
+          slug = slug + '-' + Math.random().toString(36).slice(2, 6);
+          res = await sb.from('trails').insert({ ...row, slug }).select().single();
+        }
+      }
+      if (res.error) {
+        const m = res.error.message || '';
+        throw new Error(/color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
+      }
+      toast(status === 'published' ? 'Публикувано: ' + res.data.name : 'Черновата е запазена.');
+      closeEditor();
+    } catch (err) {
+      toast(err.message || 'Нещо се обърка при записа.', 7000);
+    } finally {
+      btns.forEach((b) => { $(b).disabled = false; });
+    }
+  }
+  $('publish').addEventListener('click', () => save('published'));
+  $('save-draft').addEventListener('click', () => save('draft'));
+
+  function disarmDelete() { deleteArmed = false; $('delete').textContent = 'Изтрий'; }
+  $('delete').addEventListener('click', async () => {
+    if (!ed || !ed.id) return;
+    if (!deleteArmed) { deleteArmed = true; $('delete').textContent = 'Сигурен ли си? Натисни пак'; setTimeout(disarmDelete, 4000); return; }
+    const { error } = await sb.from('trails').delete().eq('id', ed.id);
+    if (error) { toast('Не успях да изтрия: ' + error.message); return; }
+    toast('Пътеката е изтрита.'); closeEditor();
+  });
+
+  sb.auth.getSession().then(({ data }) => showFor(data.session));
+}
+</script>
+</body>
+</html>
