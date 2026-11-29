@@ -1,5 +1,7 @@
 {
   "rewrites": [
-    { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" }
+    { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" },
+    { "source": "/ekopateki/:city", "destination": "/api/hub?city=:city" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ]
 }

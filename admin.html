@@ -226,6 +226,8 @@ h3{margin:0 0 6px;font-size:14px}
 
       <div data-panel="info" hidden>
         <div class="field"><label for="f-name">Име на пътеката *</label><input id="f-name" type="text" placeholder="напр. Кошов – Червен"></div>
+        <div class="field"><label for="f-city">Най-близък град</label><input id="f-city" type="text" placeholder="напр. Русе"></div>
+        <p class="help" id="seo-preview" style="margin-top:-6px"></p>
         <div class="row" style="align-items:flex-start">
           <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч"></div>
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
@@ -233,6 +235,7 @@ h3{margin:0 0 6px;font-size:14px}
         </div>
         <button class="btn ghost small" type="button" id="calc-time" style="margin:-4px 0 14px">Попълни времето от маршрута</button>
         <div class="field"><label for="f-about">За маршрута</label><textarea id="f-about"></textarea></div>
+        <div class="field"><label for="f-access">Как да стигнеш</label><textarea id="f-access" placeholder="Откъде се тръгва, как се стига от града, къде се паркира, най-добър сезон"></textarea></div>
         <div class="field"><label for="f-terrain">Терен</label><textarea id="f-terrain"></textarea></div>
         <div class="field"><label for="f-see">Какво ще видиш</label><textarea id="f-see"></textarea></div>
       </div>
@@ -419,9 +422,12 @@ h3{margin:0 0 6px;font-size:14px}
     }
     $('ed-title').textContent = row ? 'Редактирай: ' + row.name : 'Нова пътека';
     $('ed-status').textContent = row ? (row.status === 'published' ? 'Публикувана — промените излизат след „Публикувай“.' : 'Чернова — не се вижда публично.') : 'Начертай маршрута, добави точки и попълни информацията.';
+    $('f-city').value = row ? (row.city || (row.region === 'rusenski-lom' ? 'Русе' : '')) : 'Русе';
+    $('f-access').value = row?.access || '';
     $('f-name').value = row?.name || ''; $('f-hours').value = row?.hours || ''; $('f-level').value = row?.level || 'Средна';
     $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
     $('delete').hidden = !row; disarmDelete();
+    seoPreview();
     showView('edit');
     EKO.setTrails(map, views.filter((v) => v.uuid !== ed.id));
     EKO.setFocus(map, null);
@@ -726,6 +732,15 @@ h3{margin:0 0 6px;font-size:14px}
     if (d) { ed.labels.splice(Number(d.dataset.ldel), 1); renderLabels(); }
   });
 
+  /* как ще изглежда в Google */
+  function seoPreview() {
+    const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '');
+    const city = $('f-city').value.trim();
+    $('seo-preview').textContent = base ? 'В Google: Екопътека ' + base + (city ? ' край ' + city : '') + ' | Pohod.bg' : '';
+  }
+  $('f-name').addEventListener('input', seoPreview);
+  $('f-city').addEventListener('input', seoPreview);
+
   /* информация */
   $('calc-time').addEventListener('click', () => {
     const st = lineStats(fullCoords());
@@ -758,6 +773,7 @@ h3{margin:0 0 6px;font-size:14px}
         km: Math.round(st.km * 100) / 100,
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
         level: $('f-level').value,
+        city: $('f-city').value.trim() || null, access: $('f-access').value.trim(),
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },
         spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r' })),
@@ -779,7 +795,8 @@ h3{margin:0 0 6px;font-size:14px}
       }
       if (res.error) {
         const m = res.error.message || '';
-        throw new Error(/color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
+        throw new Error(/color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.'
+          : /city|access/.test(m) ? 'Базата няма полетата „град“ и „Как да стигнеш“. Пусни supabase-update-2.sql в SQL Editor.' : m);
       }
       toast(status === 'published' ? 'Публикувано: ' + res.data.name : 'Черновата е запазена.');
       closeEditor();
