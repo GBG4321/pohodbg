@@ -55,6 +55,7 @@ window.EKO = (() => {
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
+      passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
       start: flagOf(all, 'start'),
       finish: flagOf(all, 'finish')
@@ -171,23 +172,53 @@ window.EKO = (() => {
         ? '<span class="eko-pass-badge" style="color:' + p.color + ';background:' + p.bg + '"><i style="background:' + p.color + '"></i>' + esc(p.id) + '</span>'
         : '<span class="eko-pass-badge none"><i></i>Няма информация</span>') +
       '<span class="eko-pass-last">' + last + '</span></div>' +
+      (t.passabilityComment || t.passabilityPhoto ? '<div class="eko-pass-review">' +
+        (t.passabilityPhoto ? '<a href="' + esc(t.passabilityPhoto) + '" target="_blank" rel="noopener"><img src="' + esc(t.passabilityPhoto) + '" alt="Снимка от отзив за проходимост" loading="lazy"></a>' : '') +
+        (t.passabilityComment ? '<p>„' + esc(t.passabilityComment) + '“</p>' : '') + '</div>' : '') +
       '<button type="button" class="eko-pass-open">Докладвай проходимост</button>' +
       '<form class="eko-pass-form" hidden novalidate>' +
         '<p class="eko-pass-q">Каква беше пътеката, когато мина?</p>' +
         '<div class="eko-pass-opts" role="radiogroup" aria-label="Проходимост">' + PASS.map((x) =>
           '<button type="button" role="radio" aria-checked="false" data-pass="' + x.id + '">' + x.id + '</button>').join('') + '</div>' +
         '<label class="eko-pass-lbl">Твоето име<input type="text" name="name" maxlength="60" autocomplete="name" required></label>' +
+        '<label class="eko-pass-lbl">Кратък коментар <span class="opt">(по желание)</span><textarea name="comment" maxlength="300" rows="2" placeholder="напр. Мостът след извора е паднал"></textarea></label>' +
+        '<div class="eko-pass-photo"><label class="eko-pass-pick">Добави снимка <span class="opt">(по желание)</span><input type="file" name="photo" accept="image/*" hidden></label>' +
+        '<span class="eko-pass-prev" hidden><img alt=""><button type="button" class="eko-pass-rm" aria-label="Махни снимката">×</button></span></div>' +
         '<div class="eko-pass-actions"><button type="submit" class="eko-pass-send">Изпрати</button><button type="button" class="eko-pass-cancel">Отказ</button></div>' +
         '<p class="eko-pass-msg" role="status"></p>' +
       '</form></div>';
   }
 
-  // закача поведението на формата; cfg = { url, key }, onSent(status) за анализи
-  function bindPass(root, t, cfg, onSent) {
+  // смалява снимка до макс. 1600 px, WebP (или JPEG, ако браузърът не може WebP)
+  async function shrinkImage(file, max) {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, (max || 1600) / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const webp = await new Promise((res) => c.toBlob(res, 'image/webp', 0.8));
+    if (webp && webp.type === 'image/webp') return webp;
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
+  }
+
+  // закача поведението на формата; sb = Supabase клиент, onSent(status) за анализи
+  function bindPass(root, t, sb, onSent) {
     const box = root.querySelector('.eko-pass'); if (!box) return;
     const form = box.querySelector('.eko-pass-form'), open = box.querySelector('.eko-pass-open'), msg = box.querySelector('.eko-pass-msg');
     const KEY = 'pohod-report-' + t.uuid;
-    let chosen = null;
+    let chosen = null, photo = null;
+    const pick = form.querySelector('input[name=photo]'), prev = form.querySelector('.eko-pass-prev');
+    pick.addEventListener('change', async () => {
+      const f = pick.files[0]; pick.value = '';
+      if (!f) return;
+      try {
+        photo = await shrinkImage(f, 1600);
+        prev.querySelector('img').src = URL.createObjectURL(photo);
+        prev.hidden = false; form.querySelector('.eko-pass-pick').hidden = true;
+      } catch (err) { msg.textContent = 'Тази снимка не може да се отвори.'; }
+    });
+    form.querySelector('.eko-pass-rm').addEventListener('click', () => {
+      photo = null; prev.hidden = true; form.querySelector('.eko-pass-pick').hidden = false;
+    });
     open.addEventListener('click', () => { form.hidden = false; open.hidden = true; const f = form.querySelector('[data-pass]'); if (f) f.focus(); });
     box.querySelector('.eko-pass-cancel').addEventListener('click', () => { form.hidden = true; open.hidden = false; msg.textContent = ''; });
     form.querySelector('.eko-pass-opts').addEventListener('click', (e) => {
@@ -203,12 +234,16 @@ window.EKO = (() => {
       try { const last = Number(localStorage.getItem(KEY) || 0); if (Date.now() - last < 6 * 3600 * 1000) { msg.textContent = 'Вече изпрати отзив за тази пътека. Благодарим!'; return; } } catch (err) {}
       const btn = form.querySelector('.eko-pass-send'); btn.disabled = true; msg.textContent = 'Изпращане…';
       try {
-        const r = await fetch(cfg.url + '/rest/v1/passability_reports', {
-          method: 'POST',
-          headers: { apikey: cfg.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-          body: JSON.stringify({ trail_id: t.uuid, status: chosen, name })
-        });
-        if (!r.ok) throw new Error(r.status);
+        const comment = form.elements.comment.value.trim().slice(0, 300) || null;
+        let photo_path = null;
+        if (photo) {
+          const id = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+          photo_path = 'pending/' + id + (photo.type === 'image/webp' ? '.webp' : '.jpg');
+          const up = await sb.storage.from('report-photos').upload(photo_path, photo, { contentType: photo.type });
+          if (up.error) throw up.error;
+        }
+        const { error } = await sb.from('passability_reports').insert({ trail_id: t.uuid, status: chosen, name, comment, photo_path });
+        if (error) throw error;
         try { localStorage.setItem(KEY, String(Date.now())); } catch (err) {}
         form.innerHTML = '<p class="eko-pass-thanks">Благодарим! Отзивът ще се появи след одобрение.</p>';
         if (onSent) onSent(chosen);
@@ -219,5 +254,5 @@ window.EKO = (() => {
     });
   }
 
-  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

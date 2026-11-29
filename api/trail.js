@@ -59,9 +59,10 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
   const data = { id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
-    passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null };
+    passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
+    passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null };
   // блокът се рисува в браузъра от trail-ui.js; тук е текстов вариант за Google
-  const passBlock = `<h2>Проходимост</h2><p>${esc(t.passability || 'Няма информация')}${t.passability_at ? ' · последна промяна ' + esc(new Date(t.passability_at).toLocaleDateString('bg-BG')) : ''}</p>`;
+  const passBlock = `<h2>Проходимост</h2><p>${esc(t.passability || 'Няма информация')}${t.passability_at ? ' · последна промяна ' + esc(new Date(t.passability_at).toLocaleDateString('bg-BG')) : ''}</p>${t.passability_comment ? `<p>„${esc(t.passability_comment)}“</p>` : ''}`;
   const body = `<main>
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › <a href="${esc(hubUrl)}">${esc(hubName)}</a> › ${esc(h1)}</nav>
 <h1>${esc(h1)}</h1>
@@ -85,16 +86,17 @@ ${spotsHtml}
 ${othersHtml}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="/trail-ui.js"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
   track('view_trail_page', { trail_name: D.name, trail_slug: D.slug });
   {
-    const tv = EKO.fromRow({ id: D.id, name: D.name, slug: D.slug, geometry: { coordinates: D.coords }, passability: D.passability, passability_by: D.passability_by, passability_at: D.passability_at }, 1);
+    const tv = EKO.fromRow({ id: D.id, name: D.name, slug: D.slug, geometry: { coordinates: D.coords }, passability: D.passability, passability_by: D.passability_by, passability_at: D.passability_at, passability_comment: D.passability_comment, passability_photo: D.passability_photo }, 1);
     const box = document.getElementById('pass');
     box.innerHTML = EKO.passHtml(tv).replace('<h3>Проходимост</h3>', '<h2>Проходимост</h2>');
-    EKO.bindPass(box, tv, { url: ${JSON.stringify(L.SUPABASE_URL)}, key: ${JSON.stringify(L.SUPABASE_KEY)} },
+    EKO.bindPass(box, tv, supabase.createClient(${JSON.stringify(L.SUPABASE_URL)}, ${JSON.stringify(L.SUPABASE_KEY)}),
       (status) => track('report_passability', { trail_slug: D.slug, status: status }));
   }
   document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));

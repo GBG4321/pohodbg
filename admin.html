@@ -73,6 +73,9 @@ h3{margin:0 0 6px;font-size:14px}
 .report .r-body{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 10px;font-size:14px}
 .report .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600}
 .report .badge i{width:8px;height:8px;border-radius:999px}
+.report .r-extra{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px}
+.report .r-extra img{width:120px;height:90px;object-fit:cover;border-radius:10px;display:block}
+.report .r-extra p{margin:0;font-size:14px;font-style:italic;color:#3E4540}
 
 /* преглед ("Виж") — същото съдържание като публичния панел */
 .pv-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
@@ -401,6 +404,12 @@ h3{margin:0 0 6px;font-size:14px}
     const { data, error } = await sb.from('passability_reports').select('*').eq('state', 'pending').order('created_at', { ascending: false });
     if (error) { $('open-reports').hidden = true; return; }   // таблицата още я няма (supabase-update-3.sql)
     reports = data;
+    // временни линкове за снимките (папката е затворена)
+    const paths = reports.map((r) => r.photo_path).filter(Boolean);
+    if (paths.length) {
+      const { data: urls } = await sb.storage.from('report-photos').createSignedUrls(paths, 3600);
+      (urls || []).forEach((u) => { const r = reports.find((x) => x.photo_path === u.path); if (r && u.signedUrl) r._photo = u.signedUrl; });
+    }
     $('open-reports').hidden = false;
     $('open-reports').innerHTML = 'Отзиви за проходимост <span class="cnt">' + reports.length + '</span>';
     if (!$('view-reports').hidden) renderReports();
@@ -410,6 +419,8 @@ h3{margin:0 0 6px;font-size:14px}
       const t = rows.find((x) => x.id === r.trail_id); const p = EKO.passOf(r.status);
       return '<div class="report" data-r="' + r.id + '"><div class="r-top"><b>' + esc(t ? t.name : 'Изтрита пътека') + '</b><span class="r-when">' + EKO.fmtDate(r.created_at) + '</span></div>' +
         '<div class="r-body"><span class="badge" style="color:' + p.color + ';background:' + p.bg + '"><i style="background:' + p.color + '"></i>' + esc(r.status) + '</span> от <b>' + esc(r.name) + '</b></div>' +
+        (r.comment || r._photo ? '<div class="r-extra">' + (r._photo ? '<a href="' + esc(r._photo) + '" target="_blank" rel="noopener"><img src="' + esc(r._photo) + '" alt="Снимка от отзива"></a>' : '') +
+          (r.comment ? '<p>„' + esc(r.comment) + '“</p>' : '') + '</div>' : '') +
         '<div class="row"><button class="btn primary small" type="button" data-approve="' + r.id + '">Одобри</button>' +
         '<button class="btn danger small" type="button" data-reject="' + r.id + '">Откажи</button></div></div>';
     }).join('') : '<p class="sub">Няма чакащи отзиви.</p>';
@@ -427,11 +438,23 @@ h3{margin:0 0 6px;font-size:14px}
       const t = rows.find((x) => x.id === r.trail_id);
       // не презаписваме по-нов отзив с по-стар
       if (t && (!t.passability_at || new Date(r.created_at) >= new Date(t.passability_at))) {
-        const tu = await sb.from('trails').update({ passability: r.status, passability_by: r.name, passability_at: r.created_at }).eq('id', r.trail_id);
+        // снимката се копира в публичната папка, за да се вижда на сайта
+        let photoUrl = null;
+        if (r.photo_path) {
+          const dl = await sb.storage.from('report-photos').download(r.photo_path);
+          if (!dl.error) {
+            const dest = 'reports/' + (t.slug || 'trail') + '/' + r.id + (r.photo_path.endsWith('.webp') ? '.webp' : '.jpg');
+            const up = await sb.storage.from('trail-photos').upload(dest, dl.data, { contentType: dl.data.type || 'image/webp' });
+            if (!up.error) photoUrl = sb.storage.from('trail-photos').getPublicUrl(dest).data.publicUrl;
+          }
+        }
+        const tu = await sb.from('trails').update({ passability: r.status, passability_by: r.name, passability_at: r.created_at,
+          passability_comment: r.comment || null, passability_photo: photoUrl }).eq('id', r.trail_id);
         if (tu.error) { toast('Отзивът е одобрен, но пътеката не се обнови: ' + tu.error.message, 6000); }
       }
       toast('Одобрено: ' + r.status + (t ? ' · ' + t.name : ''));
     } else toast('Отзивът е отказан.');
+    if (r.photo_path) sb.storage.from('report-photos').remove([r.photo_path]);   // чистим затворената папка
     reports = reports.filter((x) => x.id !== id);
     $('open-reports').innerHTML = 'Отзиви за проходимост <span class="cnt">' + reports.length + '</span>';
     renderReports();
@@ -843,7 +866,8 @@ h3{margin:0 0 6px;font-size:14px}
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
         level: $('f-level').value,
         ...(($('f-pass').value || '') !== ed.passOrig
-          ? { passability: $('f-pass').value || null, passability_by: null, passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
+          ? { passability: $('f-pass').value || null, passability_by: null, passability_comment: null, passability_photo: null,
+              passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
         region: $('f-region').value,
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },

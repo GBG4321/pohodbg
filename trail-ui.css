@@ -45,6 +45,19 @@
 .eko-pass-opts button[aria-checked="true"]{background:#2F6B4F;border-color:#2F6B4F;color:#fff}
 .eko-pass-lbl{display:block;font-size:13px;font-weight:600;color:#1C211E}
 .eko-pass-lbl input{display:block;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border:1px solid #CDD3C9;border-radius:12px;font:16px Inter,system-ui,sans-serif;box-sizing:border-box;background:#fff}
+.eko-pass-lbl{margin-top:10px}
+.eko-pass-lbl .opt{font-weight:400;color:#5B635D}
+.eko-pass-lbl textarea{display:block;width:100%;margin-top:6px;padding:8px 12px;border:1px solid #CDD3C9;border-radius:12px;font:16px/1.4 Inter,system-ui,sans-serif;box-sizing:border-box;background:#fff;resize:vertical}
+.eko-pass-photo{margin-top:10px}
+.eko-pass-pick{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px dashed #B9C0B4;border-radius:12px;background:#fff;font:600 13px Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer}
+.eko-pass-pick .opt{font-weight:400;color:#5B635D;margin-left:4px}
+.eko-pass-pick[hidden],.eko-pass-prev[hidden]{display:none}
+.eko-pass-prev{position:relative;display:inline-block}
+.eko-pass-prev img{width:96px;height:72px;object-fit:cover;border-radius:10px;display:block}
+.eko-pass-rm{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border:2px solid #fff;border-radius:999px;background:#1C211E;color:#fff;font-size:16px;line-height:1;cursor:pointer}
+.eko-pass-review{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.eko-pass-review img{width:88px;height:66px;object-fit:cover;border-radius:10px;display:block;flex:none}
+.eko-pass-review p{margin:0 !important;font-size:14px !important;line-height:1.5;color:#3E4540 !important;font-style:italic}
 .eko-pass-actions{display:flex;gap:8px;margin-top:12px}
 .eko-pass-send{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#2F6B4F;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .eko-pass-send:disabled{opacity:.6}

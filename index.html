@@ -246,7 +246,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s[1] + ',' + s[0];
     $('p-body').innerHTML = EKO.passHtml(t) + EKO.infoHtml(t) +
       '<a class="page-link" href="/pateki/' + encodeURIComponent(t.slug) + '">Страница на пътеката със снимки →</a>';
-    EKO.bindPass($('p-body'), t, { url: CFG.SUPABASE_URL, key: CFG.SUPABASE_KEY },
+    EKO.bindPass($('p-body'), t, sb,
       (status) => track('report_passability', { trail_slug: t.slug, status: status }));
     removeMarkers = EKO.showMarkers(map, t, (p) => {
       track('view_spot', { trail_slug: t.slug, spot_name: p.name });
