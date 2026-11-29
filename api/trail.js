@@ -58,7 +58,10 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [] };
+  const data = { id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
+    passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null };
+  // блокът се рисува в браузъра от trail-ui.js; тук е текстов вариант за Google
+  const passBlock = `<h2>Проходимост</h2><p>${esc(t.passability || 'Няма информация')}${t.passability_at ? ' · последна промяна ' + esc(new Date(t.passability_at).toLocaleDateString('bg-BG')) : ''}</p>`;
   const body = `<main>
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › <a href="${esc(hubUrl)}">${esc(hubName)}</a> › ${esc(h1)}</nav>
 <h1>${esc(h1)}</h1>
@@ -74,6 +77,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   <a class="btn second" href="/#${encodeURIComponent(t.slug)}">Отвори на голямата карта</a>
   <button class="btn second" type="button" id="gpx">Свали GPX</button>
 </div>
+<div id="pass">${passBlock}</div>
 ${sec('За маршрута', t.about)}
 ${sec('Терен', t.terrain)}
 ${sec('Какво ще видиш', t.see)}
@@ -86,6 +90,13 @@ ${othersHtml}
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
   track('view_trail_page', { trail_name: D.name, trail_slug: D.slug });
+  {
+    const tv = EKO.fromRow({ id: D.id, name: D.name, slug: D.slug, geometry: { coordinates: D.coords }, passability: D.passability, passability_by: D.passability_by, passability_at: D.passability_at }, 1);
+    const box = document.getElementById('pass');
+    box.innerHTML = EKO.passHtml(tv).replace('<h3>Проходимост</h3>', '<h2>Проходимост</h2>');
+    EKO.bindPass(box, tv, { url: ${JSON.stringify(L.SUPABASE_URL)}, key: ${JSON.stringify(L.SUPABASE_KEY)} },
+      (status) => track('report_passability', { trail_slug: D.slug, status: status }));
+  }
   document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));
   document.getElementById('gpx').addEventListener('click', () => {
     const pts = D.coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('');

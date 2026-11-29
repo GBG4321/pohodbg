@@ -27,6 +27,31 @@
 .eko-flag.label .stem,.eko-flag.label .dot{background:#1C211E}
 .eko-flag.drag{pointer-events:auto;cursor:grab}
 
+/* проходимост */
+.eko-pass h3{margin:0 0 8px;font-size:14px}
+.eko-pass-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.eko-pass-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.eko-pass-badge i{width:9px;height:9px;border-radius:999px;display:block}
+.eko-pass-badge.none{background:#F2F4EF;color:#5B635D}
+.eko-pass-badge.none i{background:#A5ACA6}
+.eko-pass-last{font-size:13px;color:#5B635D}
+.eko-pass-open{margin-top:10px;min-height:40px;padding:0 14px;border:1px solid #D4D9CF;border-radius:12px;background:#fff;font:600 14px Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer}
+.eko-pass-open:hover{background:#F2F4EF}
+.eko-pass-open[hidden],.eko-pass-form[hidden]{display:none}
+.eko-pass-form{margin-top:10px;padding:14px;border-radius:14px;background:#F5F6F2}
+.eko-pass-q{margin:0 0 8px !important;font-size:14px !important;font-weight:600;color:#1C211E !important}
+.eko-pass-opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.eko-pass-opts button{min-height:40px;padding:0 12px;border:1px solid #D4D9CF;border-radius:999px;background:#fff;font:500 14px Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer}
+.eko-pass-opts button[aria-checked="true"]{background:#2F6B4F;border-color:#2F6B4F;color:#fff}
+.eko-pass-lbl{display:block;font-size:13px;font-weight:600;color:#1C211E}
+.eko-pass-lbl input{display:block;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border:1px solid #CDD3C9;border-radius:12px;font:16px Inter,system-ui,sans-serif;box-sizing:border-box;background:#fff}
+.eko-pass-actions{display:flex;gap:8px;margin-top:12px}
+.eko-pass-send{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#2F6B4F;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.eko-pass-send:disabled{opacity:.6}
+.eko-pass-cancel{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:transparent;font:600 14px Inter,system-ui,sans-serif;color:#5B635D;cursor:pointer}
+.eko-pass-msg{margin:8px 0 0 !important;font-size:13px !important;color:#B3261E !important;min-height:1em}
+.eko-pass-thanks{margin:0 !important;font-size:14px !important;font-weight:600;color:#2F6B4F !important}
+
 @media(max-width:600px){
   .eko-card{width:140px}
   .eko-photo{height:62px}

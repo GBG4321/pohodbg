@@ -54,6 +54,7 @@ window.EKO = (() => {
       coords: (r.geometry?.coordinates || []).map((c) => [c[0], c[1]]),
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
+      passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
       start: flagOf(all, 'start'),
       finish: flagOf(all, 'finish')
@@ -150,5 +151,73 @@ window.EKO = (() => {
     return h;
   }
 
-  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  /* ---------- проходимост ---------- */
+  const PASS = [
+    { id: 'Проходима',        color: '#2F6B4F', bg: '#E2F0E7' },
+    { id: 'Трудно проходима', color: '#8A5A00', bg: '#FBEFD9' },
+    { id: 'Непроходима',      color: '#B3261E', bg: '#FBE4E1' }
+  ];
+  const passOf = (id) => PASS.find((p) => p.id === id) || null;
+  const fmtDate = (d) => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+
+  // блок "Проходимост" + форма "Докладвай проходимост"
+  function passHtml(t) {
+    const p = passOf(t.passability);
+    const last = t.passabilityAt
+      ? (t.passabilityBy ? 'Последен отзив: ' + esc(t.passabilityBy) + ' · ' + fmtDate(t.passabilityAt) : 'Обновено: ' + fmtDate(t.passabilityAt))
+      : 'Още няма отзиви.';
+    return '<div class="eko-pass"><h3>Проходимост</h3>' +
+      '<div class="eko-pass-row">' + (p
+        ? '<span class="eko-pass-badge" style="color:' + p.color + ';background:' + p.bg + '"><i style="background:' + p.color + '"></i>' + esc(p.id) + '</span>'
+        : '<span class="eko-pass-badge none"><i></i>Няма информация</span>') +
+      '<span class="eko-pass-last">' + last + '</span></div>' +
+      '<button type="button" class="eko-pass-open">Докладвай проходимост</button>' +
+      '<form class="eko-pass-form" hidden novalidate>' +
+        '<p class="eko-pass-q">Каква беше пътеката, когато мина?</p>' +
+        '<div class="eko-pass-opts" role="radiogroup" aria-label="Проходимост">' + PASS.map((x) =>
+          '<button type="button" role="radio" aria-checked="false" data-pass="' + x.id + '">' + x.id + '</button>').join('') + '</div>' +
+        '<label class="eko-pass-lbl">Твоето име<input type="text" name="name" maxlength="60" autocomplete="name" required></label>' +
+        '<div class="eko-pass-actions"><button type="submit" class="eko-pass-send">Изпрати</button><button type="button" class="eko-pass-cancel">Отказ</button></div>' +
+        '<p class="eko-pass-msg" role="status"></p>' +
+      '</form></div>';
+  }
+
+  // закача поведението на формата; cfg = { url, key }, onSent(status) за анализи
+  function bindPass(root, t, cfg, onSent) {
+    const box = root.querySelector('.eko-pass'); if (!box) return;
+    const form = box.querySelector('.eko-pass-form'), open = box.querySelector('.eko-pass-open'), msg = box.querySelector('.eko-pass-msg');
+    const KEY = 'pohod-report-' + t.uuid;
+    let chosen = null;
+    open.addEventListener('click', () => { form.hidden = false; open.hidden = true; const f = form.querySelector('[data-pass]'); if (f) f.focus(); });
+    box.querySelector('.eko-pass-cancel').addEventListener('click', () => { form.hidden = true; open.hidden = false; msg.textContent = ''; });
+    form.querySelector('.eko-pass-opts').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pass]'); if (!b) return;
+      chosen = b.dataset.pass;
+      form.querySelectorAll('[data-pass]').forEach((x) => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = form.elements.name.value.trim();
+      if (!chosen) { msg.textContent = 'Избери как беше пътеката.'; return; }
+      if (name.length < 2) { msg.textContent = 'Напиши името си.'; form.elements.name.focus(); return; }
+      try { const last = Number(localStorage.getItem(KEY) || 0); if (Date.now() - last < 6 * 3600 * 1000) { msg.textContent = 'Вече изпрати отзив за тази пътека. Благодарим!'; return; } } catch (err) {}
+      const btn = form.querySelector('.eko-pass-send'); btn.disabled = true; msg.textContent = 'Изпращане…';
+      try {
+        const r = await fetch(cfg.url + '/rest/v1/passability_reports', {
+          method: 'POST',
+          headers: { apikey: cfg.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ trail_id: t.uuid, status: chosen, name })
+        });
+        if (!r.ok) throw new Error(r.status);
+        try { localStorage.setItem(KEY, String(Date.now())); } catch (err) {}
+        form.innerHTML = '<p class="eko-pass-thanks">Благодарим! Отзивът ще се появи след одобрение.</p>';
+        if (onSent) onSent(chosen);
+      } catch (err) {
+        msg.textContent = 'Не успяхме да изпратим отзива. Опитай пак след малко.';
+        btn.disabled = false;
+      }
+    });
+  }
+
+  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

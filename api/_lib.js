@@ -96,6 +96,8 @@ p{margin:0 0 12px;max-width:68ch;white-space:pre-line}
 .spot .tx{padding:12px 14px 14px}
 .spot .tx p{font-size:15px;color:var(--muted);margin:0}
 .spot .n{display:inline-flex;width:22px;height:22px;border-radius:999px;background:#D9822B;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:6px;vertical-align:2px}
+.eko-pass{margin:8px 0 4px}
+.eko-pass h2{margin:24px 0 10px}
 .more{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 .more a{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink);font-weight:600}
 .more a span{font-weight:400;color:var(--muted);font-size:14px;white-space:nowrap}
@@ -159,4 +161,4 @@ function send(res, out, cache) {
   res.end(out.html);
 }
 
-module.exports = { SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
+module.exports = { SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
