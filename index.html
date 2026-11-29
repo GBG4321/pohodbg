@@ -21,24 +21,20 @@
         person_profiles: 'identified_only', // or 'always' to create profiles for anonymous users as well
     })
 </script>
-<!-- Google Analytics 4 -->
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WRZJX985ZL"></script>
 <script>
-  window.GA4_ID = 'G-WRZJX985ZL';
-  // всяко събитие отива и в GA4, и в PostHog
-  window.track = function (name, params) { if (window.posthog && posthog.capture) posthog.capture(name, params || {}); };
-  if (/^G-[A-Z0-9]+$/.test(window.GA4_ID) && window.GA4_ID !== 'G-XXXXXXXXXX') {
-    const s = document.createElement('script');
-    s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + window.GA4_ID;
-    document.head.appendChild(s);
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { dataLayer.push(arguments); };
-    gtag('js', new Date());
-    gtag('config', window.GA4_ID);
-    window.track = function (name, params) {
-      gtag('event', name, params || {});
-      if (window.posthog && posthog.capture) posthog.capture(name, params || {});
-    };
-  }
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-WRZJX985ZL');
+
+  // наши събития: отиват и в GA4, и в PostHog
+  window.track = function (name, params) {
+    gtag('event', name, params || {});
+    if (window.posthog && posthog.capture) posthog.capture(name, params || {});
+  };
 </script>
 <style>
 :root{--accent:#2F6B4F;--ink:#1C211E;--muted:#5B635D;--soft:#F2F4EF;--line:#E6E9E2}
