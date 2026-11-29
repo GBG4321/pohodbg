@@ -77,21 +77,28 @@ window.EKO = (() => {
     return b;
   }
 
+  // първият слой с надписи (имена на села, върхове…) — нашите линии влизат под него, за да не ги закриват
+  function labelLayer(map) {
+    const l = (map.getStyle().layers || []).find((x) => x.type === 'symbol');
+    return l ? l.id : undefined;
+  }
+
   // слоеве: сиво покривало + пътеки (публикувани плътни, чернови на пунктир)
   function addLayers(map) {
+    const below = labelLayer(map);
     map.addSource('eko-world', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon',
       coordinates: [[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]] } } });
     map.addLayer({ id: 'eko-dim', type: 'fill', source: 'eko-world',
-      paint: { 'fill-color': '#7C817D', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 400 } } });
+      paint: { 'fill-color': '#7C817D', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 400 } } }, below);
     map.addSource('eko-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const width = ['case', ['boolean', ['feature-state', 'selected'], false], 6, 4];
     map.addLayer({ id: 'eko-halo', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 12, 8] } });
+      paint: { 'line-color': '#ffffff', 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 12, 8] } }, below);
     map.addLayer({ id: 'eko-line', type: 'line', source: 'eko-trails', filter: ['!=', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width } });
+      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width } }, below);
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-dasharray': [2, 1.5] } });
-    map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } });
+      layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-dasharray': [2, 1.5] } }, below);
+    map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
   }
   function setTrails(map, trails) {
     map.getSource('eko-trails').setData({ type: 'FeatureCollection', features: trails.filter((t) => t.coords.length > 1).map((t) => ({
@@ -296,5 +303,5 @@ window.EKO = (() => {
     });
   }
 
-  return { cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

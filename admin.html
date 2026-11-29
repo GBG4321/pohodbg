@@ -367,8 +367,8 @@ h3{margin:0 0 6px;font-size:14px}
     mapReady = new Promise((res) => map.on('load', () => {
       EKO.addLayers(map);
       map.addSource('edit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } });
-      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': EKO.DEFAULT_COLOR, 'line-width': 5 } });
+      map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } }, EKO.labelLayer(map));
+      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': EKO.DEFAULT_COLOR, 'line-width': 5 } }, EKO.labelLayer(map));
       map.on('click', onMapClick);
       map.on('click', 'eko-hit', (e) => { if (!ed) openPreview(views.find((v) => v.n === e.features[0].id)); });
       res();
