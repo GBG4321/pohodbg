@@ -16,6 +16,26 @@
 .eko-text b{display:block;font-size:13px;line-height:1.3;color:#1C211E}
 .eko-text span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#5B635D}
 
+/* галерия */
+.eko-gallery h3{margin:0 0 8px;font-size:14px}
+.eko-gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.eko-gal-item{display:block;padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1/1;background:#E3E6DE;cursor:zoom-in}
+.eko-gal-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.eko-gal-item:hover img{transform:scale(1.04)}
+.eko-lb{position:fixed;inset:0;z-index:1000;background:rgba(12,16,14,.92);display:flex;align-items:center;justify-content:center}
+.eko-lb[hidden]{display:none}
+.eko-lb figure{margin:0;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;align-items:center;gap:10px}
+.eko-lb img{max-width:92vw;max-height:80vh;object-fit:contain;border-radius:8px;display:block}
+.eko-lb figcaption{color:#E8ECE6;font:14px/1.4 Inter,system-ui,sans-serif;text-align:center;max-width:70ch}
+.eko-lb button{position:absolute;width:48px;height:48px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:400 30px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.eko-lb button:hover{background:rgba(255,255,255,.26)}
+.eko-lb button[hidden]{display:none}
+.eko-lb-x{top:14px;right:14px}
+.eko-lb-prev{left:14px;top:50%;transform:translateY(-50%)}
+.eko-lb-next{right:14px;top:50%;transform:translateY(-50%)}
+.eko-lb-n{position:absolute;top:24px;left:20px;color:#C9CFC6;font:13px Inter,system-ui,sans-serif}
+@media(max-width:600px){.eko-lb-prev,.eko-lb-next{top:auto;bottom:18px;transform:none}}
+
 /* етикети с имената на пътеките */
 .eko-tag{display:flex;align-items:center;gap:6px;max-width:180px;padding:4px 10px 4px 7px;border:0;border-radius:999px;background:#fff;box-shadow:0 1px 5px rgba(20,30,25,.25);font:600 12px/1.2 Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer;white-space:nowrap}
 .eko-tag i{flex:none;width:9px;height:9px;border-radius:999px;display:block}

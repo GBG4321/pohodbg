@@ -65,6 +65,7 @@ window.EKO = (() => {
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
       marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '',
+      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
       start: flagOf(all, 'start'),
@@ -145,6 +146,54 @@ window.EKO = (() => {
   function spotEl(p, i) {
     return cardEl({ side: p.side, photo_url: p.photo_url, title: (i + 1) + '. ' + p.name, text: p.text,
       anchor: '<span class="eko-pin" aria-hidden="true">' + (i + 1) + '</span>' });
+  }
+
+  /* ---------- галерия ---------- */
+  // heading: 'h2' на страницата на пътеката, 'h3' в панела
+  function galleryHtml(t, heading) {
+    if (!t.gallery || !t.gallery.length) return '';
+    const h = heading || 'h3';
+    return '<div class="eko-gallery"><' + h + '>Снимки</' + h + '><div class="eko-gal-grid">' + t.gallery.map((g, i) =>
+      '<button type="button" class="eko-gal-item" data-gi="' + i + '" aria-label="Отвори снимка ' + (i + 1) + '">' +
+      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ('Снимка от екопътека ' + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
+  }
+  let lb = null;
+  function openLightbox(items, start) {
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.className = 'eko-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Снимки');
+      lb.innerHTML = '<button type="button" class="eko-lb-x" aria-label="Затвори">×</button>' +
+        '<button type="button" class="eko-lb-prev" aria-label="Предишна">‹</button><figure><img alt=""><figcaption></figcaption></figure>' +
+        '<button type="button" class="eko-lb-next" aria-label="Следваща">›</button><span class="eko-lb-n"></span>';
+      document.body.appendChild(lb);
+    }
+    let i = start;
+    const img = lb.querySelector('img'), cap = lb.querySelector('figcaption'), n = lb.querySelector('.eko-lb-n');
+    const show = () => {
+      const g = items[i]; img.src = g.url; img.alt = g.caption || ''; cap.textContent = g.caption || '';
+      n.textContent = (i + 1) + ' / ' + items.length;
+      lb.querySelector('.eko-lb-prev').hidden = lb.querySelector('.eko-lb-next').hidden = items.length < 2;
+    };
+    const close = () => { lb.hidden = true; document.removeEventListener('keydown', onKey); };
+    const step = (d) => { i = (i + d + items.length) % items.length; show(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); };
+    lb.onclick = (e) => {
+      if (e.target.closest('.eko-lb-prev')) step(-1);
+      else if (e.target.closest('.eko-lb-next')) step(1);
+      else if (e.target.closest('.eko-lb-x') || e.target === lb) close();
+    };
+    // плъзгане с пръст на телефон
+    let x0 = null;
+    lb.ontouchstart = (e) => { x0 = e.touches[0].clientX; };
+    lb.ontouchend = (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); x0 = null; };
+    document.addEventListener('keydown', onKey);
+    lb.hidden = false; show();
+    lb.querySelector('.eko-lb-x').focus();
+  }
+  function bindGallery(root, t, onOpen) {
+    root.querySelectorAll('.eko-gal-item').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.gi); openLightbox(t.gallery, i); if (onOpen) onOpen(i);
+    }));
   }
 
   // точка по средата на линията (по дължина) — за етикета с името
@@ -336,5 +385,5 @@ window.EKO = (() => {
     });
   }
 
-  return { midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

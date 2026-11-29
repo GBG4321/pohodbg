@@ -98,6 +98,8 @@ p{margin:0 0 12px;max-width:68ch;white-space:pre-line}
 .spot .n{display:inline-flex;width:22px;height:22px;border-radius:999px;background:#D9822B;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:6px;vertical-align:2px}
 .eko-pass{margin:8px 0 4px}
 .eko-marking h2{margin:28px 0 10px}
+.eko-gallery h2{margin:32px 0 10px}
+.eko-gal-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr)) !important;gap:8px !important}
 .eko-pass h2{margin:24px 0 10px}
 .more{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 .more a{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink);font-weight:600}

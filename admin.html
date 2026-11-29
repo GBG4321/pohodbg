@@ -108,6 +108,14 @@ h3{margin:0 0 6px;font-size:14px}
 .spot-edit .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .spot-edit .n{width:24px;height:24px;border-radius:999px;background:var(--pin);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .poi-edit{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.gal-edit{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.gal-item{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.gal-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal-item input{width:100%;min-height:36px;border:0;border-top:1px solid var(--line);border-radius:0;padding:6px 8px;font-size:13px}
+.gal-item .gal-tools{display:flex;justify-content:space-between;border-top:1px solid var(--line)}
+.gal-item .gal-tools button{flex:1;min-height:34px;border:0;background:#fff;font-size:15px}
+.gal-item .gal-tools button:hover{background:var(--soft)}
+.gal-item .gal-tools button.del{color:var(--warn)}
 .poi-wrap{margin-bottom:10px}
 .poi-wrap .poi-edit{margin-bottom:0}
 .photo-fields{border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:12px;margin-top:-6px;background:#FAFBF8}
@@ -268,6 +276,11 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="field"><label for="f-about">За маршрута</label><textarea id="f-about"></textarea></div>
         <div class="field"><label for="f-terrain">Терен</label><textarea id="f-terrain"></textarea></div>
         <div class="field"><label for="f-see">Какво ще видиш</label><textarea id="f-see"></textarea></div>
+        <div class="field"><label>Галерия</label>
+          <p class="help" style="margin:0 0 8px">Снимки, които се показват на страницата на пътеката и в панела, но не на картата.</p>
+          <div class="gal-edit" id="gal-edit"></div>
+          <label class="btn ghost small" style="margin-top:8px">+ Добави снимки<input type="file" id="gal-add" accept="image/*" multiple hidden></label>
+        </div>
       </div>
     </div>
     <div id="edit-foot" class="foot" hidden>
@@ -406,6 +419,34 @@ h3{margin:0 0 6px;font-size:14px}
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
+  /* ---------- галерия ---------- */
+  function renderGallery() {
+    $('gal-edit').innerHTML = ed.gallery.map((g, i) =>
+      '<div class="gal-item" data-g="' + i + '"><img src="' + esc(g._preview || g.url) + '" alt="">' +
+      '<input type="text" data-gcap maxlength="100" value="' + esc(g.caption) + '" placeholder="Надпис (по желание)" aria-label="Надпис">' +
+      '<div class="gal-tools"><button type="button" data-gmove="-1" aria-label="Наляво"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
+      '<button type="button" class="del" data-gdel aria-label="Премахни">×</button>' +
+      '<button type="button" data-gmove="1" aria-label="Надясно"' + (i === ed.gallery.length - 1 ? ' disabled' : '') + '>›</button></div></div>').join('');
+  }
+  $('gal-add').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const f of files) {
+      try { const b = await shrink(f); ed.gallery.push({ url: null, caption: '', _blob: b, _preview: URL.createObjectURL(b) }); }
+      catch { toast('Снимката „' + f.name + '“ не може да се отвори.'); }
+    }
+    renderGallery();
+  });
+  $('gal-edit').addEventListener('input', (e) => {
+    const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcap]')) ed.gallery[Number(box.dataset.g)].caption = e.target.value;
+  });
+  $('gal-edit').addEventListener('click', (e) => {
+    const box = e.target.closest('[data-g]'); if (!box) return;
+    const i = Number(box.dataset.g);
+    if (e.target.closest('[data-gdel]')) { ed.gallery.splice(i, 1); renderGallery(); }
+    const mv = e.target.closest('[data-gmove]');
+    if (mv) { const j = i + Number(mv.dataset.gmove); if (j < 0 || j >= ed.gallery.length) return; [ed.gallery[i], ed.gallery[j]] = [ed.gallery[j], ed.gallery[i]]; renderGallery(); }
+  });
+
   /* ---------- маркировка ---------- */
   function renderMarking() {
     $('f-marking').innerHTML = EKO.MARKING.map((m) =>
@@ -537,6 +578,9 @@ h3{margin:0 0 6px;font-size:14px}
     ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
     renderMarking();
     $('f-marking-note').value = row?.marking_note || '';
+    ed.gallery = (Array.isArray(row?.gallery) ? row.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '' }));
+    ed.hadGallery = Array.isArray(row?.gallery);
+    renderGallery();
     $('f-pass').value = row?.passability || '';
     ed.passOrig = row?.passability || '';
     $('f-name').value = row?.name || ''; $('f-hours').value = row?.hours || ''; $('f-level').value = row?.level || 'Средна';
@@ -931,8 +975,19 @@ h3{margin:0 0 6px;font-size:14px}
         s.photo_url = sb.storage.from('trail-photos').getPublicUrl(path).data.publicUrl;
         delete s._blob;
       }
+      for (let i = 0; i < ed.gallery.length; i++) {
+        const g = ed.gallery[i];
+        if (!g._blob) continue;
+        const isWebp = g._blob.type === 'image/webp';
+        const path = slug + '/gallery-' + Date.now() + '-' + (i + 1) + (isWebp ? '.webp' : '.jpg');
+        const up = await sb.storage.from('trail-photos').upload(path, g._blob, { contentType: isWebp ? 'image/webp' : 'image/jpeg' });
+        if (up.error) throw new Error('Снимка от галерията не се качи: ' + up.error.message);
+        g.url = sb.storage.from('trail-photos').getPublicUrl(path).data.publicUrl;
+        delete g._blob;
+      }
       const st = lineStats(coords);
       const row = {
+        ...(ed.gallery.length || ed.hadGallery ? { gallery: ed.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim() })) } : {}),
         name, status, color: ed.color,
         km: Math.round(st.km * 100) / 100,
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
@@ -965,7 +1020,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
       if (res.error) {
         const m = res.error.message || '';
-        throw new Error(/marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
+        throw new Error(/gallery/.test(m) ? 'Базата няма полето за галерия. Пусни supabase-update-6.sql в SQL Editor.' : /marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
       }
       toast(status === 'published' ? 'Публикувано: ' + res.data.name : 'Черновата е запазена.');
       closeEditor();

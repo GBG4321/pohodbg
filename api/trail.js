@@ -38,7 +38,8 @@ function trailPage(t, others) {
       ]
     }
   ];
-  const firstPhoto = spots.find((s) => s.photo_url)?.photo_url;
+  const gallery = (Array.isArray(t.gallery) ? t.gallery : []).filter((g) => g && g.url);
+  const firstPhoto = gallery[0]?.url || spots.find((s) => s.photo_url)?.photo_url;
   const head = `
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -58,7 +59,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
+  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null };
   const MARK = { 'Червена': '#C62828', 'Синя': '#1E5FB4', 'Зелена': '#2E7D32', 'Жълта': '#F2B705', 'Без маркировка': null };
@@ -88,6 +89,8 @@ ${markingBlock}
 ${sec('За маршрута', t.about)}
 ${sec('Терен', t.terrain)}
 ${sec('Какво ще видиш', t.see)}
+${gallery.length ? `<div id="gallery" class="eko-gallery"><h2>Снимки</h2><div class="eko-gal-grid">${gallery.map((g, i) =>
+  `<button type="button" class="eko-gal-item" data-gi="${i}" aria-label="Отвори снимка ${i + 1}"><img src="${esc(g.url)}" alt="${esc(g.caption || alt({ name: 'Снимка ' + (i + 1) }))}" loading="lazy" width="300" height="300"></button>`).join('')}</div></div>` : ''}
 ${spotsHtml}
 ${othersHtml}
 </main>
@@ -98,6 +101,7 @@ ${othersHtml}
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
   track('view_trail_page', { trail_name: D.name, trail_slug: D.slug });
+  if (D.gallery.length) EKO.bindGallery(document, { gallery: D.gallery }, (i) => track('view_gallery', { trail_slug: D.slug, photo: i + 1 }));
   {
     const tv = EKO.fromRow({ id: D.id, name: D.name, slug: D.slug, geometry: { coordinates: D.coords }, passability: D.passability, passability_by: D.passability_by, passability_at: D.passability_at, passability_comment: D.passability_comment, passability_photo: D.passability_photo }, 1);
     const box = document.getElementById('pass');
