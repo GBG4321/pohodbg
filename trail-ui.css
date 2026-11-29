@@ -16,6 +16,12 @@
 .eko-text b{display:block;font-size:13px;line-height:1.3;color:#1C211E}
 .eko-text span{display:block;margin-top:3px;font-size:12px;line-height:1.4;color:#5B635D}
 
+/* етикети с имената на пътеките */
+.eko-tag{display:flex;align-items:center;gap:6px;max-width:180px;padding:4px 10px 4px 7px;border:0;border-radius:999px;background:#fff;box-shadow:0 1px 5px rgba(20,30,25,.25);font:600 12px/1.2 Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer;white-space:nowrap}
+.eko-tag i{flex:none;width:9px;height:9px;border-radius:999px;display:block}
+.eko-tag span{overflow:hidden;text-overflow:ellipsis}
+.eko-tag:hover{box-shadow:0 2px 8px rgba(20,30,25,.35)}
+
 /* обекти: мост, заслон, чешма */
 .eko-poi{width:28px;height:28px;border-radius:999px;background:#fff;border:1.5px solid #1C211E;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .eko-poi svg{width:16px;height:16px;display:block}

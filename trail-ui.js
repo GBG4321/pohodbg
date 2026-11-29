@@ -147,6 +147,37 @@ window.EKO = (() => {
       anchor: '<span class="eko-pin" aria-hidden="true">' + (i + 1) + '</span>' });
   }
 
+  // точка по средата на линията (по дължина) — за етикета с името
+  function midPoint(coords) {
+    if (coords.length < 2) return coords[0];
+    const seg = []; let total = 0;
+    for (let i = 1; i < coords.length; i++) {
+      const dx = (coords[i][0] - coords[i - 1][0]) * Math.cos(coords[i][1] * Math.PI / 180), dy = coords[i][1] - coords[i - 1][1];
+      const l = Math.hypot(dx, dy); seg.push(l); total += l;
+    }
+    let half = total / 2;
+    for (let i = 0; i < seg.length; i++) {
+      if (half <= seg[i]) { const k = seg[i] ? half / seg[i] : 0; const a = coords[i], b = coords[i + 1]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+      half -= seg[i];
+    }
+    return coords[coords.length - 1];
+  }
+  // етикети с имената на пътеките върху картата; onPick(t) при клик; връща { remove, show(bool) }
+  function nameTags(map, trails, onPick) {
+    const ms = trails.filter((t) => t.coords.length > 1).map((t) => {
+      const el = document.createElement('button');
+      el.type = 'button'; el.className = 'eko-tag';
+      el.innerHTML = '<i style="background:' + t.color + '"></i><span>' + esc(t.name) + '</span>';
+      el.setAttribute('aria-label', 'Отвори ' + t.name);
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(t); });
+      return new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);
+    });
+    return {
+      remove: () => ms.forEach((m) => m.remove()),
+      show: (on) => ms.forEach((m) => { m.getElement().style.display = on ? '' : 'none'; })
+    };
+  }
+
   // всички маркери на избрана пътека; връща функция за махане
   function showMarkers(map, t, onSpot) {
     const ms = [];
@@ -305,5 +336,5 @@ window.EKO = (() => {
     });
   }
 
-  return { labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

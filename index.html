@@ -225,10 +225,12 @@ h3{margin:0 0 6px;font-size:14px}
     $('more').setAttribute('aria-expanded', on ? 'true' : 'false');
   }
 
+  let tags = null;   // етикетите с имената на пътеките
   function select(n) {
     selected = n;
     const on = n !== null;
     EKO.setFocus(map, n);
+    if (tags) tags.show(n === null);
     $('list').style.display = on ? 'none' : '';
     $('panel').classList.toggle('open', on);
     setExpanded(false);
@@ -325,6 +327,9 @@ h3{margin:0 0 6px;font-size:14px}
       : inRegion.length ? '<p class="empty">Няма пътеки с избраната трудност.</p>'
       : '<p class="empty">' + (region === 'all' ? 'Още няма публикувани пътеки.' : 'Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.') + '</p>';
     EKO.setTrails(map, list);
+    if (tags) tags.remove();
+    tags = EKO.nameTags(map, list, (t) => select(t.n));
+    tags.show(selected === null);
     if (fly) {
       const pts = list.flatMap((t) => t.coords);
       if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900 });
