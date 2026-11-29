@@ -106,6 +106,20 @@ h3{margin:0 0 6px;font-size:14px}
 .region-menu button:hover,.region-menu button:focus-visible{background:var(--soft);outline:none}
 .region-menu button[aria-checked="true"]{color:var(--accent);font-weight:700}
 .region-menu .n{font-size:12px;font-weight:500;color:var(--muted)}
+.filter-btn{position:relative;width:36px;height:36px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;margin-left:4px}
+.filter-btn:hover{background:#E6EAE2}
+.filter-btn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:999px;background:var(--accent);border:2px solid var(--soft);display:none}
+.filter-btn.on{color:var(--accent)}
+.filter-btn.on .dot{display:block}
+.filter-menu{position:absolute;top:calc(100% + 8px);right:0;width:250px;padding:14px;border-radius:16px}
+.filter-menu[hidden]{display:none}
+.f-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.f-head b{font-size:14px}
+.f-head button{border:0;background:none;padding:6px 4px;font-size:13px;font-weight:600;color:var(--accent)}
+.f-head button:disabled{color:var(--muted);opacity:.6;cursor:default}
+.f-chips{display:flex;flex-wrap:wrap;gap:6px}
+.f-chips button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:500}
+.f-chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .page-link{font-size:14px;font-weight:600;color:var(--accent)}
 .p-foot{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;font-size:15px;font-weight:600;text-decoration:none}
@@ -139,8 +153,16 @@ h3{margin:0 0 6px;font-size:14px}
     <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Русенски Лом</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
     </button>
+    <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+      <span class="dot" aria-hidden="true"></span>
+    </button>
   </div>
   <div class="region-menu card" id="region-menu" role="menu" hidden></div>
+  <div class="filter-menu card" id="filter-menu" hidden>
+    <div class="f-head"><b>Трудност</b><button type="button" id="filter-clear">Изчисти</button></div>
+    <div class="f-chips" id="filter-chips" role="group" aria-label="Трудност"></div>
+  </div>
 </header>
 
 <section id="list" class="card">
@@ -290,13 +312,15 @@ h3{margin:0 0 6px;font-size:14px}
     const R = EKO.regionOf(region);
     $('region-name').textContent = R.name;
     $('list-region').textContent = R.name;
-    const list = TRAILS.filter((t) => t.region === region);
+    const inRegion = TRAILS.filter((t) => t.region === region);
+    const list = inRegion.filter((t) => !levels.size || levels.has(t.level));
     if (selected !== null && !list.some((t) => t.n === selected)) select(null);
     $('count').textContent = list.length === 1 ? '1 маршрут' : list.length + ' маршрута';
     $('trail-list').innerHTML = list.length ? list.map((t, i) =>
       '<a class="trail-btn" href="/pateki/' + encodeURIComponent(t.slug) + '" data-n="' + t.n + '"><span class="num" style="background:' + t.color + '">' + (i + 1) + '</span>' +
       '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
       esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></a>').join('')
+      : inRegion.length ? '<p class="empty">Няма пътеки с избраната трудност.</p>'
       : '<p class="empty">Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.</p>';
     EKO.setTrails(map, list);
     if (fly) {
@@ -306,7 +330,38 @@ h3{margin:0 0 6px;font-size:14px}
     }
     if (!initial) track('select_region', { region: region });
   }
-  $('region-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('region-menu').hidden); });
+  $('region-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleFilter(false); toggleMenu($('region-menu').hidden); });
+
+  /* ---------- филтър: трудност ---------- */
+  const LEVELS = ['Лесна', 'Средна', 'Трудна'];
+  const levels = new Set();
+  function renderFilter() {
+    $('filter-chips').innerHTML = LEVELS.map((l) =>
+      '<button type="button" data-level="' + l + '" aria-pressed="' + levels.has(l) + '">' + l + '</button>').join('');
+    $('filter-clear').disabled = !levels.size;
+    $('filter-btn').classList.toggle('on', levels.size > 0);
+    $('filter-btn').setAttribute('aria-label', levels.size ? 'Филтър (' + [...levels].join(', ') + ')' : 'Филтър');
+  }
+  function toggleFilter(open) {
+    $('filter-menu').hidden = !open;
+    $('filter-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) renderFilter();
+  }
+  function applyFilter() {
+    renderFilter();
+    setRegion(region, false, true);
+    track('filter_difficulty', { levels: [...levels].join(',') || 'all', region: region });
+  }
+  $('filter-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(false); toggleFilter($('filter-menu').hidden); });
+  $('filter-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-level]'); if (!b) return;
+    const l = b.dataset.level;
+    if (levels.has(l)) levels.delete(l); else levels.add(l);
+    applyFilter();
+  });
+  $('filter-clear').addEventListener('click', () => { levels.clear(); applyFilter(); });
+  document.addEventListener('click', (e) => { if (!$('filter-menu').hidden && !e.composedPath().includes($('filter-menu'))) toggleFilter(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('filter-menu').hidden) { toggleFilter(false); $('filter-btn').focus(); } });
   $('region-menu').addEventListener('click', (e) => {
     const b = e.target.closest('[data-region]'); if (!b) return;
     toggleMenu(false); setRegion(b.dataset.region, true);
