@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" }
+  ]
+}

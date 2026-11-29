@@ -172,7 +172,7 @@ h3{margin:0 0 6px;font-size:14px}
     </div>
     <div id="preview-foot" class="foot" hidden>
       <button class="btn primary" type="button" id="pv-edit">Редактирай</button>
-      <a class="btn ghost" id="pv-public" href="index.html" target="_blank" rel="noopener">Виж на публичната карта</a>
+      <a class="btn ghost" id="pv-public" href="index.html" target="_blank" rel="noopener">Виж страницата на пътеката</a>
     </div>
 
     <!-- редактор -->
@@ -381,7 +381,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('pv-name').textContent = t.name;
     $('pv-km').textContent = t.km; $('pv-hours').textContent = t.hours; $('pv-level').textContent = t.level;
     $('pv-body').innerHTML = EKO.infoHtml(t);
-    $('pv-public').href = 'index.html#' + encodeURIComponent(t.slug);
+    $('pv-public').href = '/pateki/' + encodeURIComponent(t.slug);
     $('pv-public').hidden = t.status !== 'published';
     showView('preview');
     EKO.setFocus(map, t.n);
