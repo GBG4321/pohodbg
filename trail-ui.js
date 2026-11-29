@@ -10,6 +10,13 @@ window.EKO = (() => {
     { name: 'Черен',   hex: '#1C211E' }
   ];
   const DEFAULT_COLOR = PALETTE[0].hex;
+  const MARKING = [
+    { id: 'Червена', hex: '#C62828' },
+    { id: 'Синя',    hex: '#1E5FB4' },
+    { id: 'Зелена',  hex: '#2E7D32' },
+    { id: 'Жълта',   hex: '#F2B705' },
+    { id: 'Без маркировка', hex: null }
+  ];
 
   // региони: id се пази в базата (колона region) и е част от адреса /ekopateki/<id>
   const REGIONS = [
@@ -55,6 +62,7 @@ window.EKO = (() => {
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
+      marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '',
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
       start: flagOf(all, 'start'),
@@ -144,8 +152,21 @@ window.EKO = (() => {
     return () => ms.forEach((m) => m.remove());
   }
 
+  // маркировка: бяло – цвят – бяло (български стандарт)
+  function markSwatch(m) {
+    if (!m.hex) return '<span class="eko-mark none" aria-hidden="true"></span>';
+    return '<span class="eko-mark" aria-hidden="true"><i style="background:' + m.hex + '"></i></span>';
+  }
+  function markingHtml(t) {
+    if (!t.marking.length && !t.markingNote) return '';
+    const items = t.marking.map((id) => MARKING.find((x) => x.id === id));
+    return '<div class="eko-marking"><h3>Маркировка</h3><div class="eko-mark-row">' +
+      items.map((m) => '<span class="eko-mark-item">' + markSwatch(m) + esc(m.id) + '</span>').join('') + '</div>' +
+      (t.markingNote ? '<p class="eko-mark-note">' + esc(t.markingNote) + '</p>' : '') + '</div>';
+  }
+
   function infoHtml(t) {
-    let h = '';
+    let h = markingHtml(t);
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
     if (t.see) h += '<div><h3>Какво ще видиш</h3><p>' + esc(t.see) + '</p></div>';
@@ -254,5 +275,5 @@ window.EKO = (() => {
     });
   }
 
-  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

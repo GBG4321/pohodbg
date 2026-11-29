@@ -61,6 +61,11 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const data = { id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null };
+  const MARK = { 'Червена': '#C62828', 'Синя': '#1E5FB4', 'Зелена': '#2E7D32', 'Жълта': '#F2B705', 'Без маркировка': null };
+  const marks = (Array.isArray(t.marking) ? t.marking : []).filter((m) => m in MARK);
+  const markingBlock = marks.length || t.marking_note ? `<div class="eko-marking"><h2>Маркировка</h2><div class="eko-mark-row">${marks.map((m) =>
+    `<span class="eko-mark-item"><span class="eko-mark${MARK[m] ? '' : ' none'}" aria-hidden="true">${MARK[m] ? `<i style="background:${MARK[m]}"></i>` : ''}</span>${esc(m)}</span>`).join('')}</div>${
+    t.marking_note ? `<p class="eko-mark-note">${esc(t.marking_note)}</p>` : ''}</div>` : '';
   // блокът се рисува в браузъра от trail-ui.js; тук е текстов вариант за Google
   const passBlock = `<h2>Проходимост</h2><p>${esc(t.passability || 'Няма информация')}${t.passability_at ? ' · последна промяна ' + esc(new Date(t.passability_at).toLocaleDateString('bg-BG')) : ''}</p>${t.passability_comment ? `<p>„${esc(t.passability_comment)}“</p>` : ''}`;
   const body = `<main>
@@ -79,6 +84,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   <button class="btn second" type="button" id="gpx">Свали GPX</button>
 </div>
 <div id="pass">${passBlock}</div>
+${markingBlock}
 ${sec('За маршрута', t.about)}
 ${sec('Терен', t.terrain)}
 ${sec('Какво ще видиш', t.see)}
