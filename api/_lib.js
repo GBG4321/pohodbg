@@ -5,8 +5,14 @@ const SITE = 'https://pohod.bg';
 const GA4_ID = 'G-WRZJX985ZL';
 const POSTHOG_KEY = 'phc_zXRqwTL2kKTMQoCtqw3pgTsX4JcAKk5AT3Vm7TZrc3fC';
 
-// региони: етикет и град по подразбиране (ако пътеката няма попълнен град)
-const REGIONS = { 'rusenski-lom': { label: 'Природен парк „Русенски Лом“', city: 'Русе' } };
+// региони — същите като в trail-ui.js (id в базата → име)
+const REGIONS = {
+  'rusenski-lom': 'Русенски Лом',
+  'rila': 'Рила',
+  'pirin': 'Пирин',
+  'tsentralen-balkan': 'Централен Балкан',
+  'iztochen-balkan': 'Източен Балкан'
+};
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtKm = (km) => km == null ? '—' : String(Math.round(Number(km) * 10) / 10).replace('.', ',') + ' км';
@@ -22,10 +28,10 @@ function shorten(text, max) {
 
 // име без "Екопътека" отпред (за да не се повтаря в шаблона)
 const baseName = (name) => String(name || '').replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '').trim();
-const cityOf = (t) => (t.city && String(t.city).trim()) || (REGIONS[t.region] && REGIONS[t.region].city) || '';
-const regionLabel = (t) => (REGIONS[t.region] && REGIONS[t.region].label) || '';
-// шаблонът за всички пътеки: "Екопътека <име> край <град> | Pohod.bg"
-const trailTitle = (t) => 'Екопътека ' + baseName(t.name) + (cityOf(t) ? ' край ' + cityOf(t) : '') + ' | Pohod.bg';
+const regionId = (t) => (REGIONS[t.region] ? t.region : 'rusenski-lom');
+const regionName = (t) => REGIONS[regionId(t)];
+// шаблонът за всички пътеки: "Екопътека <име> в <регион> | Pohod.bg"
+const trailTitle = (t) => 'Екопътека ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
 const trailH1 = (t) => 'Екопътека ' + baseName(t.name);
 
 async function sbGet(query) {
@@ -153,4 +159,4 @@ function send(res, out, cache) {
   res.end(out.html);
 }
 
-module.exports = { SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, cityOf, regionLabel, trailTitle, trailH1, sbGet, page, errorPage, send };
+module.exports = { SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };

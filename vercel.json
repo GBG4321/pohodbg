@@ -1,7 +1,10 @@
 {
+  "redirects": [
+    { "source": "/ekopateki/ruse", "destination": "/ekopateki/rusenski-lom", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" },
-    { "source": "/ekopateki/:city", "destination": "/api/hub?city=:city" },
+    { "source": "/ekopateki/:region", "destination": "/api/hub?region=:region" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ]
 }

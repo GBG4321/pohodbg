@@ -26,7 +26,7 @@ create table if not exists public.trails (
   id         uuid primary key default gen_random_uuid(),
   slug       text unique not null,                 -- за линк: /?t=koshov-cherven
   name       text not null,
-  region     text not null default 'rusenski-lom',
+  region     text not null default 'rusenski-lom',   -- rusenski-lom | rila | pirin | tsentralen-balkan | iztochen-balkan
   km         numeric(6,2),                         -- дължина в км
   hours      text,                                 -- напр. "~2,5 ч"
   level      text check (level in ('Лесна','Средна','Трудна')),
@@ -38,8 +38,6 @@ create table if not exists public.trails (
   spots      jsonb not null default '[]',          -- [{name,text,photo_url,at:[lng,lat],side}]
   pois       jsonb not null default '[]',          -- [{type:'bridge'|'shelter'|'fountain', at:[lng,lat]}]
   color      text not null default '#2F6B4F',      -- цвят на линията
-  city       text,                                 -- най-близък град (за SEO: "край Русе")
-  access     text,                                 -- "Как да стигнеш"
   status     text not null default 'draft' check (status in ('draft','published')),
   created_by uuid references auth.users(id) default auth.uid(),
   created_at timestamptz not null default now(),

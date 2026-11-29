@@ -1,24 +1,24 @@
-// Страница "Екопътеки край <град>": /ekopateki/<град>  (напр. /ekopateki/ruse)
+// Страница "Екопътеки в <регион>": /ekopateki/<регион>  (напр. /ekopateki/rusenski-lom)
 const L = require('./_lib');
 const { esc, fmtKm } = L;
 
-function hubPage(city, citySlug, trails) {
-  const url = `${L.SITE}/ekopateki/${citySlug}`;
+function hubPage(city, regionId, trails) {
+  const url = `${L.SITE}/ekopateki/${regionId}`;
   const n = trails.length;
-  const title = `Екопътеки край ${city} – маршрути, карта и снимки | Pohod.bg`;
-  const description = L.shorten(`Екопътеки край ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
+  const title = `Екопътеки в ${city} – маршрути, карта и снимки | Pohod.bg`;
+  const description = L.shorten(`Екопътеки в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
   const firstPhoto = trails.map((t) => (t.spots || []).find((s) => s.photo_url)).find(Boolean)?.photo_url;
 
   const ld = [
     {
-      '@context': 'https://schema.org', '@type': 'CollectionPage', name: `Екопътеки край ${city}`, url, description, inLanguage: 'bg',
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: `Екопътеки в ${city}`, url, description, inLanguage: 'bg',
       mainEntity: { '@type': 'ItemList', itemListElement: trails.map((t, i) => ({
         '@type': 'ListItem', position: i + 1, url: `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`, name: L.trailH1(t) })) }
     },
     {
       '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Начало', item: L.SITE + '/' },
-        { '@type': 'ListItem', position: 2, name: `Екопътеки край ${city}`, item: url }
+        { '@type': 'ListItem', position: 2, name: `Екопътеки в ${city}`, item: url }
       ]
     }
   ];
@@ -38,16 +38,16 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
     const photo = (t.spots || []).find((s) => s.photo_url);
     const h = L.trailH1(t);
     return `<a class="card" href="/pateki/${encodeURIComponent(t.slug)}">
-<div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ' край ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
+<div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
   }).join('');
 
   const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]) }));
   const body = `<main>
-<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки край ${esc(city)}</nav>
-<h1>Екопътеки край ${esc(city)}</h1>
-<p class="lead">${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата около ${esc(city)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.</p>
-<div id="map" role="region" aria-label="Карта на екопътеките край ${esc(city)}"></div>
+<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки в ${esc(city)}</nav>
+<h1>Екопътеки в ${esc(city)}</h1>
+<p class="lead">${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата в ${esc(city)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.</p>
+<div id="map" role="region" aria-label="Карта на екопътеките в ${esc(city)}"></div>
 <div class="cards">${cards}</div>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -55,7 +55,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
-  track('view_hub_page', { city: ${JSON.stringify(city)} });
+  track('view_hub_page', { region: ${JSON.stringify(regionId)} });
   const all = D.filter((t) => t.coords.length > 1);
   if (all.length) {
     const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
@@ -76,14 +76,14 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 }
 
 module.exports = async (req, res) => {
-  const citySlug = String((req.query && req.query.city) || '').toLowerCase();
+  const id = String((req.query && req.query.region) || '').toLowerCase();
   let out;
   try {
-    if (!/^[a-z0-9-]{1,60}$/.test(citySlug)) out = L.errorPage(404);
+    if (!L.REGIONS[id]) out = L.errorPage(404);
     else {
       const all = await L.sbGet('status=eq.published&select=*&order=name');
-      const trails = all.filter((t) => L.slugify(L.cityOf(t)) === citySlug);
-      out = trails.length ? hubPage(L.cityOf(trails[0]), citySlug, trails) : L.errorPage(404);
+      const trails = all.filter((t) => L.regionId(t) === id);
+      out = trails.length ? hubPage(L.REGIONS[id], id, trails) : L.errorPage(404);
     }
   } catch (err) {
     console.error(err);

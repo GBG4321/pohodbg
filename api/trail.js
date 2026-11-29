@@ -4,21 +4,20 @@ const { esc, fmtKm } = L;
 
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
-  const city = L.cityOf(t);
-  const region = L.regionLabel(t);
+  const region = L.regionName(t);
   const base = L.baseName(t.name);
   const km = fmtKm(t.km);
   const title = L.trailTitle(t);
   const h1 = L.trailH1(t);
   const level = t.level ? t.level.toLowerCase() : '';
-  const description = L.shorten(`${h1}${city ? ' край ' + city : ''}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
-  const lead = `Екопътека (еко пътека)${region ? ' в ' + region : ''}${city ? (region ? ', край ' : ' край ') + city : ''}.`;
+  const description = L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
+  const lead = `Екопътека (еко пътека) в ${region}.`;
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
   const spots = Array.isArray(t.spots) ? t.spots : [];
   const start = coords[0];
-  const hubUrl = city ? '/ekopateki/' + L.slugify(city) : '/';
-  const hubName = city ? 'Екопътеки край ' + city : 'Пътеки';
-  const alt = (s) => `${s.name} – екопътека ${base}${city ? ' край ' + city : ''}`;
+  const hubUrl = '/ekopateki/' + L.regionId(t);
+  const hubName = 'Екопътеки в ' + region;
+  const alt = (s) => `${s.name} – екопътека ${base}, ${region}`;
 
   const ld = [
     {
@@ -56,7 +55,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const spotsHtml = spots.length ? `<h2>Забележителности по пътя</h2><div class="spots">${spots.map((s, i) => `
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}</div></article>`).join('')}</div>` : '';
-  const othersHtml = others.length ? `<h2>${city ? 'Още екопътеки край ' + esc(city) : 'Още пътеки'}</h2><ul class="more">${others.map((o) =>
+  const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
   const data = { name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [] };
@@ -76,7 +75,6 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   <button class="btn second" type="button" id="gpx">Свали GPX</button>
 </div>
 ${sec('За маршрута', t.about)}
-${sec('Как да стигнеш', t.access)}
 ${sec('Терен', t.terrain)}
 ${sec('Какво ще видиш', t.see)}
 ${spotsHtml}
@@ -126,9 +124,9 @@ module.exports = async (req, res) => {
       ]);
       if (!rows.length) out = L.errorPage(404);
       else {
-        const t = rows[0], city = L.cityOf(t);
-        // "още пътеки": първо от същия град
-        const others = all.filter((o) => o.slug !== slug).sort((a, b) => (L.cityOf(b) === city) - (L.cityOf(a) === city));
+        const t = rows[0], reg = L.regionId(t);
+        // "още пътеки": първо от същия регион
+        const others = all.filter((o) => o.slug !== slug).sort((a, b) => (L.regionId(b) === reg) - (L.regionId(a) === reg));
         out = trailPage(t, others.map((o) => ({ slug: o.slug, name: o.name, km: o.km, hours: o.hours })));
       }
     }

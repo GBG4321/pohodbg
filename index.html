@@ -67,7 +67,7 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 .card{background:#fff;box-shadow:0 2px 12px rgba(20,30,25,.14)}
 
-header{position:absolute;top:16px;left:16px;z-index:2}
+header{position:absolute;top:16px;left:16px;z-index:4}
 .brand{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px}
 .brand b{font-size:15px;padding-right:8px}
 .region{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--soft);font-size:14px;font-weight:500}
@@ -99,8 +99,12 @@ h3{margin:0 0 6px;font-size:14px}
 .p-body p{margin:0;font-size:14px;line-height:1.6;color:#3E4540;white-space:pre-line}
 .facts{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#3E4540}
 .facts li+li{margin-top:4px}
-.hub-links{margin:10px 8px 0;font-size:13px;font-weight:600}
-.hub-links a{color:var(--accent)}
+.region-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:230px;padding:6px;border-radius:16px;display:flex;flex-direction:column}
+.region-menu[hidden]{display:none}
+.region-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;font-size:15px;font-weight:500;text-align:left}
+.region-menu button:hover,.region-menu button:focus-visible{background:var(--soft);outline:none}
+.region-menu button[aria-checked="true"]{color:var(--accent);font-weight:700}
+.region-menu .n{font-size:12px;font-weight:500;color:var(--muted)}
 .page-link{font-size:14px;font-weight:600;color:var(--accent)}
 .p-foot{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;font-size:15px;font-weight:600;text-decoration:none}
@@ -131,14 +135,15 @@ h3{margin:0 0 6px;font-size:14px}
   <div class="brand card">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
     <b>Pohod.bg</b>
-    <button class="region" type="button">Русенски Лом
+    <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Русенски Лом</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
     </button>
   </div>
+  <div class="region-menu card" id="region-menu" role="menu" hidden></div>
 </header>
 
 <section id="list" class="card">
-  <h1>Пътеки в Русенски Лом <span id="count"></span></h1>
+  <h1>Пътеки в <span id="list-region">Русенски Лом</span> <span id="count"></span></h1>
   <div id="trail-list"><p class="empty">Зареждане…</p></div>
 </section>
 
@@ -146,7 +151,7 @@ h3{margin:0 0 6px;font-size:14px}
   <span class="grab" aria-hidden="true"></span>
   <div class="p-head">
     <div>
-      <div class="kicker">Природен парк „Русенски Лом“</div>
+      <div class="kicker" id="p-kicker"></div>
       <h2 id="p-name"></h2>
     </div>
     <button class="x" type="button" id="close" aria-label="Затвори пътеката">
@@ -210,6 +215,7 @@ h3{margin:0 0 6px;font-size:14px}
     const t = TRAILS.find((x) => x.n === n);
     history.replaceState(null, '', '#' + t.slug);
     track('select_trail', { trail_name: t.name, trail_slug: t.slug });
+    $('p-kicker').textContent = EKO.regionOf(t.region).name;
     $('p-name').textContent = t.name;
     $('p-km').textContent = t.km;
     $('p-hours').textContent = t.hours;
@@ -257,6 +263,52 @@ h3{margin:0 0 6px;font-size:14px}
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected !== null) select(null); });
 
+  /* ---------- региони (падащото меню горе) ---------- */
+  let region = EKO.DEFAULT_REGION;
+  try { const saved = localStorage.getItem('pohod-region'); if (saved && EKO.REGIONS.some((r) => r.id === saved)) region = saved; } catch (e) {}
+
+  function renderRegionMenu() {
+    $('region-menu').innerHTML = EKO.REGIONS.map((r) => {
+      const k = TRAILS.filter((t) => t.region === r.id).length;
+      return '<button type="button" role="menuitemradio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '">' + esc(r.name) +
+        '<span class="n">' + (k ? (k === 1 ? '1 маршрут' : k + ' маршрута') : 'скоро') + '</span></button>';
+    }).join('');
+  }
+  function toggleMenu(open) {
+    $('region-menu').hidden = !open;
+    $('region-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { renderRegionMenu(); const cur = $('region-menu').querySelector('[aria-checked="true"]'); if (cur) cur.focus(); }
+  }
+  function setRegion(id, fly, initial) {
+    region = EKO.regionOf(id).id;
+    try { localStorage.setItem('pohod-region', region); } catch (e) {}
+    const R = EKO.regionOf(region);
+    $('region-name').textContent = R.name;
+    $('list-region').textContent = R.name;
+    const list = TRAILS.filter((t) => t.region === region);
+    if (selected !== null && !list.some((t) => t.n === selected)) select(null);
+    $('count').textContent = list.length === 1 ? '1 маршрут' : list.length + ' маршрута';
+    $('trail-list').innerHTML = list.length ? list.map((t, i) =>
+      '<button class="trail-btn" type="button" data-n="' + t.n + '"><span class="num" style="background:' + t.color + '">' + (i + 1) + '</span>' +
+      '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
+      esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></button>').join('')
+      : '<p class="empty">Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.</p>';
+    EKO.setTrails(map, list);
+    if (fly) {
+      const pts = list.flatMap((t) => t.coords);
+      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900 });
+      else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900 });
+    }
+    if (!initial) track('select_region', { region: region });
+  }
+  $('region-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('region-menu').hidden); });
+  $('region-menu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-region]'); if (!b) return;
+    toggleMenu(false); setRegion(b.dataset.region, true);
+  });
+  document.addEventListener('click', (e) => { if (!$('region-menu').hidden && !e.target.closest('#region-menu')) toggleMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('region-menu').hidden) { toggleMenu(false); $('region-btn').focus(); } });
+
   (async () => {
     let rows;
     try {
@@ -273,28 +325,15 @@ h3{margin:0 0 6px;font-size:14px}
     }
     TRAILS = rows.map((r, i) => EKO.fromRow(r, i + 1)).filter((t) => t.coords.length > 1);
 
-    $('count').textContent = TRAILS.length === 1 ? '1 маршрут' : TRAILS.length + ' маршрута';
-    $('trail-list').innerHTML = TRAILS.length ? TRAILS.map((t) =>
-      '<button class="trail-btn" type="button" data-n="' + t.n + '"><span class="num" style="background:' + t.color + '">' + t.n + '</span>' +
-      '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
-      esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></button>').join('')
-      : '<p class="empty">Още няма публикувани пътеки.</p>';
-    // линкове към страниците "Екопътеки край <град>"
-    const TR = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya' };
-    const slug = (s) => s.toLowerCase().split('').map((c) => TR[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    const cities = [...new Set(rows.map((r) => (r.city || (r.region === 'rusenski-lom' ? 'Русе' : '')).trim()).filter(Boolean))];
-    if (cities.length) $('trail-list').insertAdjacentHTML('beforeend', '<p class="hub-links">' + cities.map((c) =>
-      '<a href="/ekopateki/' + slug(c) + '">Всички екопътеки край ' + esc(c) + ' →</a>').join('<br>') + '</p>');
-
     EKO.addLayers(map);
-    EKO.setTrails(map, TRAILS);
     map.on('click', 'eko-hit', (e) => select(e.features[0].id));
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
 
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);
-    if (fromHash) select(fromHash.n);
+    if (fromHash) { setRegion(fromHash.region, false); select(fromHash.n); }
+    else setRegion(region, true, true);
   })();
 }
 </script>

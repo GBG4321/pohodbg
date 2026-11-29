@@ -11,6 +11,17 @@ window.EKO = (() => {
   ];
   const DEFAULT_COLOR = PALETTE[0].hex;
 
+  // региони: id се пази в базата (колона region) и е част от адреса /ekopateki/<id>
+  const REGIONS = [
+    { id: 'rusenski-lom',      name: 'Русенски Лом',     center: [26.00, 43.66], zoom: 11 },
+    { id: 'rila',              name: 'Рила',             center: [23.55, 42.15], zoom: 9.6 },
+    { id: 'pirin',             name: 'Пирин',            center: [23.45, 41.75], zoom: 9.6 },
+    { id: 'tsentralen-balkan', name: 'Централен Балкан', center: [24.90, 42.72], zoom: 9.2 },
+    { id: 'iztochen-balkan',   name: 'Източен Балкан',   center: [26.60, 42.80], zoom: 9 }
+  ];
+  const DEFAULT_REGION = REGIONS[0].id;
+  const regionOf = (id) => REGIONS.find((r) => r.id === id) || REGIONS[0];
+
   const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   const POI = {
     bridge:   { name: 'Мост',   svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 12Q12 2 20 12"/><path d="M2 19Q12 8 22 19"/><path d="M4 12v5M9.3 6.6v7M14.7 6.6v7M20 12v5"/></svg>' },
@@ -35,7 +46,7 @@ window.EKO = (() => {
   function fromRow(r, n) {
     const all = Array.isArray(r.pois) ? r.pois : [];
     return {
-      n, uuid: r.id, slug: r.slug, name: r.name, status: r.status,
+      n, uuid: r.id, slug: r.slug, name: r.name, status: r.status, region: regionOf(r.region).id,
       kmNum: r.km == null ? null : Number(r.km), km: fmtKm(r.km == null ? null : Number(r.km)),
       hours: r.hours || '—', level: r.level || '—',
       about: r.about || '', terrain: r.terrain || '', see: r.see || '', facts: r.facts || [],
@@ -139,5 +150,5 @@ window.EKO = (() => {
     return h;
   }
 
-  return { PALETTE, DEFAULT_COLOR, POI, DEF_FLAG, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
