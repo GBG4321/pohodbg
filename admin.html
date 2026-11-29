@@ -842,7 +842,7 @@ h3{margin:0 0 6px;font-size:14px}
     [['start', c[0]], ['finish', c[c.length - 1]]].forEach(([k, at]) => {
       const f = ed[k];
       if (!f.show || !f.text.trim()) return;
-      flagMarkers.push(new maplibregl.Marker({ element: EKO.flagEl(k, f.text, f.icon), anchor: 'bottom' }).setLngLat([at[0], at[1]]).addTo(map));
+      flagMarkers.push(new maplibregl.Marker({ element: EKO.flagEl(k, f.text, f.icon, f.style), anchor: 'bottom' }).setLngLat([at[0], at[1]]).addTo(map));
     });
   }
   function renderFlagForm() {
@@ -852,6 +852,9 @@ h3{margin:0 0 6px;font-size:14px}
         '<input type="text" data-f="text" maxlength="30" value="' + esc(f.text) + '" aria-label="Текст">' +
         '<div class="row" style="margin-top:8px;gap:16px"><label class="check"><input type="checkbox" data-f="show"' + (f.show ? ' checked' : '') + '>Покажи</label>' +
         '<label class="check"><input type="checkbox" data-f="icon"' + (f.icon ? ' checked' : '') + '>С иконка</label></div>' +
+        '<div class="field" style="margin:8px 0 0"><label>Вид</label><select data-f="style">' +
+          '<option value=""' + (f.style !== 'parking' ? ' selected' : '') + '>Знак „' + (k === 'start' ? 'Старт' : 'Финиш') + '“</option>' +
+          '<option value="parking"' + (f.style === 'parking' ? ' selected' : '') + '>Паркинг</option></select></div>' +
         (f._open || f.photo_url || f._preview ? photoFields(f, k, '') : '<button class="btn ghost small" type="button" data-fphoto="' + k + '" style="margin-top:8px">+ Снимка</button>') + '</div>';
     }).join('');
   }
@@ -946,6 +949,7 @@ h3{margin:0 0 6px;font-size:14px}
           ...ed.pois.map((p) => ({ type: p.type, at: p.at,
             ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim() } : {}) })),
           ...['start', 'finish'].map((k) => ({ type: k, text: ed[k].text.trim(), icon: !!ed[k].icon, show: !!ed[k].show,
+            ...(ed[k].style === 'parking' ? { style: 'parking' } : {}),
             ...(ed[k].photo_url ? { photo_url: ed[k].photo_url, side: ed[k].side === 'l' ? 'l' : 'r', ptext: (ed[k].ptext || '').trim() } : {}) })),
           ...ed.labels.filter((l) => l.text.trim()).map((l) => ({ type: 'label', text: l.text.trim(), at: l.at }))
         ]

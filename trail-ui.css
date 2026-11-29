@@ -28,6 +28,7 @@
 .eko-flag .dot{width:10px;height:10px;border-radius:999px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .eko-flag.start .pill,.eko-flag.start .stem,.eko-flag.start .dot{background:#2F6B4F}
 .eko-flag.finish .pill,.eko-flag.finish .stem,.eko-flag.finish .dot{background:#1C211E}
+.eko-flag.parking .pill,.eko-flag.parking .stem,.eko-flag.parking .dot{background:#1E5FB4}
 .eko-flag.label .pill{background:#fff;color:#1C211E;border:1.5px solid #1C211E;padding:3px 9px}
 .eko-flag.label .stem,.eko-flag.label .dot{background:#1C211E}
 .eko-flag.drag{pointer-events:auto;cursor:grab}

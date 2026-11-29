@@ -48,7 +48,7 @@ window.EKO = (() => {
   function flagOf(list, kind) {
     const f = list.find((p) => p.type === kind);
     return f ? { text: f.text ?? DEF_FLAG[kind].text, icon: f.icon !== false, show: f.show !== false,
-      photo_url: f.photo_url || null, ptext: f.ptext || '', side: f.side === 'l' ? 'l' : 'r' } : { ...DEF_FLAG[kind] };
+      photo_url: f.photo_url || null, ptext: f.ptext || '', side: f.side === 'l' ? 'l' : 'r', style: f.style === 'parking' ? 'parking' : '' } : { ...DEF_FLAG[kind] };
   }
 
   // ред от базата → обект за изгледа
@@ -123,11 +123,12 @@ window.EKO = (() => {
     el.setAttribute('role', 'img'); el.setAttribute('aria-label', POI[type].name);
     return el;
   }
-  // kind: 'start' | 'finish' | 'label'; icon=false → само текст
-  function flagEl(kind, text, icon) {
+  // kind: 'start' | 'finish' | 'label'; icon=false → само текст; style='parking' → синьо с „P“
+  const FLAG_PARKING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19V5h4.5a4 4 0 0 1 0 8H9"/></svg>';
+  function flagEl(kind, text, icon, style) {
     const el = document.createElement('div');
-    el.className = 'eko-flag ' + kind;
-    const ic = icon && kind === 'start' ? FLAG_START : icon && kind === 'finish' ? FLAG_FINISH : '';
+    el.className = 'eko-flag ' + kind + (style === 'parking' ? ' parking' : '');
+    const ic = !icon ? '' : style === 'parking' ? FLAG_PARKING : kind === 'start' ? FLAG_START : kind === 'finish' ? FLAG_FINISH : '';
     el.innerHTML = '<span class="pill">' + ic + '<span>' + esc(text) + '</span></span><span class="stem"></span><span class="dot"></span>';
     return el;
   }
@@ -162,7 +163,7 @@ window.EKO = (() => {
     });
     [['start', t.coords[0]], ['finish', t.coords[t.coords.length - 1]]].forEach(([k, at]) => {
       const f = t[k];
-      if (f.show && f.text) add(flagEl(k, f.text, f.icon), at, 'bottom');
+      if (f.show && f.text) add(flagEl(k, f.text, f.icon, f.style), at, 'bottom');
       if (f.photo_url) {
         const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, extra: 'flagcard' });
         front(el); add(el, at);
