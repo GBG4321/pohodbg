@@ -104,6 +104,7 @@ h3{margin:0 0 6px;font-size:14px}
 .region-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;font-size:15px;font-weight:500;text-align:left}
 .region-menu button:hover,.region-menu button:focus-visible{background:var(--soft);outline:none}
 .region-menu button[aria-checked="true"]{color:var(--accent);font-weight:700}
+.region-menu button[data-region="all"]{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0;margin-bottom:4px}
 .region-menu .n{font-size:12px;font-weight:500;color:var(--muted)}
 .filter-btn{position:relative;width:36px;height:36px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;margin-left:4px}
 .filter-btn:hover{background:#E6EAE2}
@@ -149,7 +150,7 @@ h3{margin:0 0 6px;font-size:14px}
   <div class="brand card">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
     <b>Pohod.bg</b>
-    <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Русенски Лом</span>
+    <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Всички региони</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
     </button>
     <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
@@ -165,7 +166,7 @@ h3{margin:0 0 6px;font-size:14px}
 </header>
 
 <section id="list" class="card">
-  <h1><span>Пътеки в <span id="list-region">Русенски Лом</span></span> <span id="count"></span></h1>
+  <h1><span id="list-title">Всички пътеки</span> <span id="count"></span></h1>
   <div id="trail-list"><p class="empty">Зареждане…</p></div>
 </section>
 
@@ -291,12 +292,14 @@ h3{margin:0 0 6px;font-size:14px}
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected !== null) select(null); });
 
   /* ---------- региони (падащото меню горе) ---------- */
-  let region = EKO.DEFAULT_REGION;
-  try { const saved = localStorage.getItem('pohod-region'); if (saved && EKO.REGIONS.some((r) => r.id === saved)) region = saved; } catch (e) {}
+  // 'all' = всички региони (по подразбиране при влизане)
+  const ALL = { id: 'all', name: 'Всички региони', center: [25.3, 42.7], zoom: 6.6 };
+  let region = 'all';
+  const regionInfo = (id) => id === 'all' ? ALL : EKO.regionOf(id);
 
   function renderRegionMenu() {
-    $('region-menu').innerHTML = EKO.REGIONS.map((r) => {
-      const k = TRAILS.filter((t) => t.region === r.id).length;
+    $('region-menu').innerHTML = [ALL, ...EKO.REGIONS].map((r) => {
+      const k = r.id === 'all' ? TRAILS.length : TRAILS.filter((t) => t.region === r.id).length;
       return '<button type="button" role="menuitemradio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '">' + esc(r.name) +
         '<span class="n">' + (k ? (k === 1 ? '1 маршрут' : k + ' маршрута') : 'скоро') + '</span></button>';
     }).join('');
@@ -307,12 +310,11 @@ h3{margin:0 0 6px;font-size:14px}
     if (open) { renderRegionMenu(); const cur = $('region-menu').querySelector('[aria-checked="true"]'); if (cur) cur.focus(); }
   }
   function setRegion(id, fly, initial) {
-    region = EKO.regionOf(id).id;
-    try { localStorage.setItem('pohod-region', region); } catch (e) {}
-    const R = EKO.regionOf(region);
+    region = regionInfo(id).id;
+    const R = regionInfo(region);
     $('region-name').textContent = R.name;
-    $('list-region').textContent = R.name;
-    const inRegion = TRAILS.filter((t) => t.region === region);
+    $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки в ' + R.name;
+    const inRegion = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
     const list = inRegion.filter((t) => !levels.size || levels.has(t.level));
     if (selected !== null && !list.some((t) => t.n === selected)) select(null);
     $('count').textContent = list.length === 1 ? '1 маршрут' : list.length + ' маршрута';
@@ -321,7 +323,7 @@ h3{margin:0 0 6px;font-size:14px}
       '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
       esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></a>').join('')
       : inRegion.length ? '<p class="empty">Няма пътеки с избраната трудност.</p>'
-      : '<p class="empty">Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.</p>';
+      : '<p class="empty">' + (region === 'all' ? 'Още няма публикувани пътеки.' : 'Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.') + '</p>';
     EKO.setTrails(map, list);
     if (fly) {
       const pts = list.flatMap((t) => t.coords);
@@ -392,7 +394,7 @@ h3{margin:0 0 6px;font-size:14px}
 
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);
-    if (fromHash) { setRegion(fromHash.region, false); select(fromHash.n); }
+    if (fromHash) { setRegion('all', false, true); select(fromHash.n); }
     else setRegion(region, true, true);
   })();
 }
