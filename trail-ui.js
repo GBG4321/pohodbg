@@ -46,7 +46,8 @@ window.EKO = (() => {
   const DEF_FLAG = { start: { text: 'Старт', icon: true, show: true }, finish: { text: 'Финиш', icon: true, show: true } };
   function flagOf(list, kind) {
     const f = list.find((p) => p.type === kind);
-    return f ? { text: f.text ?? DEF_FLAG[kind].text, icon: f.icon !== false, show: f.show !== false } : { ...DEF_FLAG[kind] };
+    return f ? { text: f.text ?? DEF_FLAG[kind].text, icon: f.icon !== false, show: f.show !== false,
+      photo_url: f.photo_url || null, ptext: f.ptext || '', side: f.side === 'l' ? 'l' : 'r' } : { ...DEF_FLAG[kind] };
   }
 
   // ред от базата → обект за изгледа
@@ -122,23 +123,43 @@ window.EKO = (() => {
     el.innerHTML = '<span class="pill">' + ic + '<span>' + esc(text) + '</span></span><span class="stem"></span><span class="dot"></span>';
     return el;
   }
-  function spotEl(p, i) {
+  // карта със снимка до точка; anchor = HTML на самата точка (номер, иконка или нищо при Старт/Финиш)
+  function cardEl(o) {
     const el = document.createElement('div');
-    el.className = 'eko-spot ' + (p.side === 'l' ? 'l' : 'r');
-    const photo = p.photo_url ? '<img src="' + esc(p.photo_url) + '" alt="">' : 'Снимка';
-    el.innerHTML = '<button type="button" class="eko-card" aria-label="' + esc((i + 1) + '. ' + p.name) + '">' +
-      '<div class="eko-photo">' + photo + '</div><div class="eko-text"><b>' + (i + 1) + '. ' + esc(p.name) + '</b>' +
-      (p.text ? '<span>' + esc(p.text) + '</span>' : '') + '</div></button><span class="eko-pin" aria-hidden="true">' + (i + 1) + '</span>';
+    el.className = 'eko-spot ' + (o.side === 'l' ? 'l' : 'r') + (o.extra ? ' ' + o.extra : '');
+    const photo = o.photo_url ? '<img src="' + esc(o.photo_url) + '" alt="">' : 'Снимка';
+    el.innerHTML = '<button type="button" class="eko-card" aria-label="' + esc(o.title) + '">' +
+      '<div class="eko-photo">' + photo + '</div><div class="eko-text"><b>' + esc(o.title) + '</b>' +
+      (o.text ? '<span>' + esc(o.text) + '</span>' : '') + '</div></button>' + (o.anchor || '');
     return el;
+  }
+  function spotEl(p, i) {
+    return cardEl({ side: p.side, photo_url: p.photo_url, title: (i + 1) + '. ' + p.name, text: p.text,
+      anchor: '<span class="eko-pin" aria-hidden="true">' + (i + 1) + '</span>' });
   }
 
   // всички маркери на избрана пътека; връща функция за махане
   function showMarkers(map, t, onSpot) {
     const ms = [];
     const add = (el, at, anchor) => ms.push(new maplibregl.Marker({ element: el, anchor: anchor || 'center' }).setLngLat(at).addTo(map));
-    t.pois.forEach((p) => add(poiEl(p.type), p.at));
-    if (t.start.show && t.start.text) add(flagEl('start', t.start.text, t.start.icon), t.coords[0], 'bottom');
-    if (t.finish.show && t.finish.text) add(flagEl('finish', t.finish.text, t.finish.icon), t.coords[t.coords.length - 1], 'bottom');
+    const front = (el) => el.addEventListener('click', (e) => {
+      e.stopPropagation(); document.querySelectorAll('.eko-spot').forEach((m) => m.classList.toggle('front', m === el));
+    });
+    t.pois.forEach((p) => {
+      if (!p.photo_url) { add(poiEl(p.type), p.at); return; }
+      // обект със снимка: карта до иконката
+      const el = cardEl({ side: p.side, photo_url: p.photo_url, title: p.name || POI[p.type].name, text: p.text,
+        anchor: '<span class="eko-poi" role="img" aria-label="' + POI[p.type].name + '">' + POI[p.type].svg + '</span>' });
+      front(el); add(el, p.at);
+    });
+    [['start', t.coords[0]], ['finish', t.coords[t.coords.length - 1]]].forEach(([k, at]) => {
+      const f = t[k];
+      if (f.show && f.text) add(flagEl(k, f.text, f.icon), at, 'bottom');
+      if (f.photo_url) {
+        const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, extra: 'flagcard' });
+        front(el); add(el, at);
+      }
+    });
     t.labels.forEach((l) => add(flagEl('label', l.text, false), l.at, 'bottom'));
     t.spots.forEach((p, i) => {
       const el = spotEl(p, i);
@@ -275,5 +296,5 @@ window.EKO = (() => {
     });
   }
 
-  return { MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

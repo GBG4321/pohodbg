@@ -108,6 +108,10 @@ h3{margin:0 0 6px;font-size:14px}
 .spot-edit .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .spot-edit .n{width:24px;height:24px;border-radius:999px;background:var(--pin);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .poi-edit{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.poi-wrap{margin-bottom:10px}
+.poi-wrap .poi-edit{margin-bottom:0}
+.photo-fields{border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:12px;margin-top:-6px;background:#FAFBF8}
+.lbl-edit .photo-fields{border:0;padding:10px 0 0;margin:0;background:none}
 .poi-edit b{flex:1;font-size:14px}
 .poi-add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .poi-add .btn{flex-direction:column;gap:4px;min-height:64px;font-size:13px}
@@ -787,13 +791,48 @@ h3{margin:0 0 6px;font-size:14px}
       mk.on('dragend', () => { const ll = mk.getLngLat(); p.at = [ll.lng, ll.lat]; });
       poiMarkers.push(mk);
     });
-    $('poi-list').innerHTML = ed.pois.map((p, i) =>
-      '<div class="poi-edit"><span class="eko-poi">' + EKO.POI[p.type].svg + '</span><b>' + EKO.POI[p.type].name + '</b>' +
-      '<button class="btn danger small" type="button" data-pdel="' + i + '">Премахни</button></div>').join('');
+    $('poi-list').innerHTML = ed.pois.map((p, i) => {
+      const open = p._open || p.photo_url || p._preview;
+      return '<div class="poi-wrap" data-pi="' + i + '"><div class="poi-edit"><span class="eko-poi">' + EKO.POI[p.type].svg + '</span><b>' + esc(p.name || EKO.POI[p.type].name) + '</b>' +
+        (open ? '' : '<button class="btn ghost small" type="button" data-ptoggle="' + i + '">+ Снимка</button>') +
+        '<button class="btn danger small" type="button" data-pdel="' + i + '">Премахни</button></div>' +
+        (open ? photoFields(p, 'p' + i, EKO.POI[p.type].name) : '') + '</div>';
+    }).join('');
   }
+  // общи полета "снимка по желание" за обекти, старт и финиш
+  function photoFields(o, key, ph) {
+    const src = o._preview || o.photo_url;
+    const isPoi = key[0] === 'p';
+    return '<div class="photo-fields" data-key="' + key + '">' +
+      '<div class="row" style="align-items:flex-start"><div class="field" style="flex:1"><label>Снимка (по желание)</label><div class="photo-box"><span class="ph">' +
+      (src ? '<img src="' + esc(src) + '" alt="">' : 'няма') + '</span><label class="btn ghost small" style="margin:0">Избери<input type="file" accept="image/*" data-pf="' + key + '" hidden></label>' +
+      (src ? '<button class="btn danger small" type="button" data-prm="' + key + '">Махни</button>' : '') + '</div></div>' +
+      '<div class="field" style="width:110px"><label>Карта</label><select data-pk="side"><option value="r"' + (o.side !== 'l' ? ' selected' : '') + '>Дясно</option><option value="l"' + (o.side === 'l' ? ' selected' : '') + '>Ляво</option></select></div></div>' +
+      (isPoi ? '<div class="field"><label>Име</label><input type="text" data-pk="name" maxlength="40" value="' + esc(o.name || '') + '" placeholder="' + esc(ph) + '"></div>' : '') +
+      '<div class="field"><label>Кратък текст</label><input type="text" data-pk="' + (isPoi ? 'text' : 'ptext') + '" maxlength="80" value="' + esc(isPoi ? (o.text || '') : (o.ptext || '')) + '"></div>' +
+      '<p class="help" style="margin:0">Без снимка се показва само иконката.</p></div>';
+  }
+  function photoTarget(key) { return key[0] === 'p' ? ed.pois[Number(key.slice(1))] : ed[key]; }
+  function rerenderFor(key) { if (key[0] === 'p') renderPois(); else { renderFlagForm(); renderFlags(); } }
+  document.addEventListener('input', (e) => {
+    const box = e.target.closest('.photo-fields'); const k = e.target.dataset.pk; if (!box || !k || !ed) return;
+    photoTarget(box.dataset.key)[k] = e.target.value;
+  });
+  document.addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-pf]'); if (!inp || !inp.files[0] || !ed) return;
+    const o = photoTarget(inp.dataset.pf);
+    try { o._blob = await shrink(inp.files[0]); o._preview = URL.createObjectURL(o._blob); rerenderFor(inp.dataset.pf); }
+    catch { toast('Тази снимка не може да се отвори.'); }
+  });
+  document.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-prm]'); if (!rm || !ed) return;
+    const o = photoTarget(rm.dataset.prm); o.photo_url = null; o._open = false; delete o._blob; delete o._preview; rerenderFor(rm.dataset.prm);
+  });
   $('poi-list').addEventListener('click', (e) => {
     const d = e.target.closest('[data-pdel]');
-    if (d) { ed.pois.splice(Number(d.dataset.pdel), 1); renderPois(); }
+    if (d) { ed.pois.splice(Number(d.dataset.pdel), 1); renderPois(); return; }
+    const tg = e.target.closest('[data-ptoggle]');
+    if (tg) { ed.pois[Number(tg.dataset.ptoggle)]._open = true; renderPois(); }
   });
 
   /* надписи: старт, финиш, свободни */
@@ -812,9 +851,14 @@ h3{margin:0 0 6px;font-size:14px}
       return '<div class="lbl-edit" data-flag="' + k + '"><div class="hd"><span class="tag" style="background:' + (k === 'start' ? '#2F6B4F' : '#1C211E') + '">' + (k === 'start' ? 'Начало' : 'Край') + '</span></div>' +
         '<input type="text" data-f="text" maxlength="30" value="' + esc(f.text) + '" aria-label="Текст">' +
         '<div class="row" style="margin-top:8px;gap:16px"><label class="check"><input type="checkbox" data-f="show"' + (f.show ? ' checked' : '') + '>Покажи</label>' +
-        '<label class="check"><input type="checkbox" data-f="icon"' + (f.icon ? ' checked' : '') + '>С иконка</label></div></div>';
+        '<label class="check"><input type="checkbox" data-f="icon"' + (f.icon ? ' checked' : '') + '>С иконка</label></div>' +
+        (f._open || f.photo_url || f._preview ? photoFields(f, k, '') : '<button class="btn ghost small" type="button" data-fphoto="' + k + '" style="margin-top:8px">+ Снимка</button>') + '</div>';
     }).join('');
   }
+  $('flag-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fphoto]'); if (!b) return;
+    ed[b.dataset.fphoto]._open = true; renderFlagForm();
+  });
   $('flag-list').addEventListener('input', (e) => {
     const box = e.target.closest('[data-flag]'); const k = e.target.dataset.f; if (!box || !k) return;
     ed[box.dataset.flag][k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -873,8 +917,9 @@ h3{margin:0 0 6px;font-size:14px}
     const btns = ['publish', 'save-draft']; btns.forEach((b) => { $(b).disabled = true; });
     try {
       let slug = ed.slug || slugify(name);
-      for (let i = 0; i < ed.spots.length; i++) {
-        const s = ed.spots[i];
+      const withPhotos = [...ed.spots, ...ed.pois, ed.start, ed.finish];
+      for (let i = 0; i < withPhotos.length; i++) {
+        const s = withPhotos[i];
         if (!s._blob) continue;
         const isWebp = s._blob.type === 'image/webp';
         const path = slug + '/' + Date.now() + '-' + (i + 1) + (isWebp ? '.webp' : '.jpg');
@@ -898,9 +943,10 @@ h3{margin:0 0 6px;font-size:14px}
         geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },
         spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r' })),
         pois: [
-          ...ed.pois.map((p) => ({ type: p.type, at: p.at })),
-          { type: 'start', text: ed.start.text.trim(), icon: !!ed.start.icon, show: !!ed.start.show },
-          { type: 'finish', text: ed.finish.text.trim(), icon: !!ed.finish.icon, show: !!ed.finish.show },
+          ...ed.pois.map((p) => ({ type: p.type, at: p.at,
+            ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim() } : {}) })),
+          ...['start', 'finish'].map((k) => ({ type: k, text: ed[k].text.trim(), icon: !!ed[k].icon, show: !!ed[k].show,
+            ...(ed[k].photo_url ? { photo_url: ed[k].photo_url, side: ed[k].side === 'l' ? 'l' : 'r', ptext: (ed[k].ptext || '').trim() } : {}) })),
           ...ed.labels.filter((l) => l.text.trim()).map((l) => ({ type: 'label', text: l.text.trim(), at: l.at }))
         ]
       };
