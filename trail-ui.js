@@ -33,7 +33,8 @@ window.EKO = (() => {
   const POI = {
     bridge:   { name: 'Мост',   svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 12Q12 2 20 12"/><path d="M2 19Q12 8 22 19"/><path d="M4 12v5M9.3 6.6v7M14.7 6.6v7M20 12v5"/></svg>' },
     shelter:  { name: 'Заслон', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg>' },
-    fountain: { name: 'Чешма',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M12 3.5c3.4 4.3 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.2z"/></svg>' }
+    fountain: { name: 'Чешма',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M12 3.5c3.4 4.3 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.2z"/></svg>' },
+    parking:  { name: 'Паркинг', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3.2a2.7 2.7 0 0 1 0 5.4H10"/></svg>' }
   };
   const FLAG_START = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
   const FLAG_FINISH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4 2.5 4H5"/></svg>';
