@@ -128,14 +128,16 @@ window.EKO = (() => {
         geometry: { type: 'Point', coordinates: lm.at } })) } });
     // активната се вижда винаги; останалите — чак при приближаване, а при избор избледняват
     const st = (on, off) => ['case', ['boolean', ['feature-state', 'active'], false], 1, ['boolean', ['feature-state', 'faded'], false], off, on];
-    const layout = { 'icon-image': ['concat', 'eko-lm-', ['get', 'icon']], 'icon-size': 0.5, 'icon-allow-overlap': true, 'icon-ignore-placement': true };
-    if (font) Object.assign(layout, { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.5], 'text-optional': true, 'text-max-width': 10 });
-    Promise.all(Object.keys(LANDMARK).map((k) => lmImage(k).then((im) => { if (!map.hasImage('eko-lm-' + k)) map.addImage('eko-lm-' + k, im, { pixelRatio: 2 }); })))
+    const layout = { 'icon-image': ['concat', 'eko-lm-', ['get', 'icon']], 'icon-size': 1, 'icon-allow-overlap': true, 'icon-ignore-placement': true };
+    if (font) Object.assign(layout, { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.7], 'text-optional': true, 'text-max-width': 10 });
+    const ready = Promise.all(Object.keys(LANDMARK).map((k) => lmImage(k).then((im) => { if (!map.hasImage('eko-lm-' + k)) map.addImage('eko-lm-' + k, im, { pixelRatio: 2 }); })))
       .catch((e) => console.warn('иконки:', e));
-    map.addLayer({ id: 'eko-lms', type: 'symbol', source: 'eko-lms', layout,
+    const addLayer = () => { if (dead || map.getLayer('eko-lms')) return; map.addLayer({ id: 'eko-lms', type: 'symbol', source: 'eko-lms', layout,
       paint: { 'icon-opacity': ['step', ['zoom'], st(0, 0), LM_ICON_Z, st(1, 0.35)],
         'text-opacity': ['step', ['zoom'], st(0, 0), LM_NAME_Z, st(1, 0.35)],
         'text-color': '#1C211E', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6 } }, labelLayer(map));
+      if (active) focusNow(active); };
+    ready.then(addLayer);
     const visible = (f) => {
       const s = map.getFeatureState({ source: 'eko-lms', id: f.id }) || {};
       return s.active || map.getZoom() >= LM_ICON_Z;
@@ -146,7 +148,7 @@ window.EKO = (() => {
     map.on('click', 'eko-lms', onClick); map.on('mouseenter', 'eko-lms', onEnter); map.on('mouseleave', 'eko-lms', onLeave);
     return {
       // дали в тази точка има видима забележителност (за да не се отваря и пътеката отдолу)
-      hit: (point) => !dead && map.queryRenderedFeatures(point, { layers: ['eko-lms'] }).some(visible),
+      hit: (point) => !dead && !!map.getLayer('eko-lms') && map.queryRenderedFeatures(point, { layers: ['eko-lms'] }).some(visible),
       remove: () => {
         dead = true;
         map.off('click', 'eko-lms', onClick); map.off('mouseenter', 'eko-lms', onEnter); map.off('mouseleave', 'eko-lms', onLeave);
@@ -154,11 +156,12 @@ window.EKO = (() => {
         if (map.getSource('eko-lms')) map.removeSource('eko-lms');
       },
       // a: избраната забележителност (другите избледняват); null = всички нормални
-      focus: (a) => {
-        active = a;
-        list.forEach((lm, i) => map.setFeatureState({ source: 'eko-lms', id: i }, { active: !!a && lm.id === a.id, faded: !!a && lm.id !== a.id }));
-      }
+      focus: (a) => { active = a; focusNow(a); }
     };
+    function focusNow(a) {
+        if (!map.getSource('eko-lms')) return;
+      list.forEach((lm, i) => map.setFeatureState({ source: 'eko-lms', id: i }, { active: !!a && lm.id === a.id, faded: !!a && lm.id !== a.id }));
+    }
   }
 
   // съдържание на панела: снимки, описание, свързани пътеки
