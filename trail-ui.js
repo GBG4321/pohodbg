@@ -109,25 +109,58 @@ window.EKO = (() => {
     return el;
   }
   // маркери за всички забележителности; onPick(lm) при клик
+  // забележителностите като слой на картата — под имената на селата/градовете (не върху тях)
+  const LM_ICON_Z = 10.7, LM_NAME_Z = 11.7;   // от кой мащаб се виждат иконките / имената
+  function lmImage(kind) {
+    const k = lmKind(kind), px = 68;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + px + '" height="' + px + '" viewBox="0 0 34 34">' +
+      '<circle cx="17" cy="17" r="15.5" fill="' + k.color + '" stroke="#fff" stroke-width="2"/>' +
+      '<g transform="translate(5 5)" ' + W.replace('currentColor', '#fff') + '>' + k.svg.replace(/<svg[^>]*>|<\/svg>/g, '') + '</g></svg>';
+    return new Promise((res, rej) => { const im = new Image(px, px); im.onload = () => res(im); im.onerror = rej; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  }
   function landmarkMarkers(map, list, onPick) {
-    const ms = list.map((lm) => {
-      const el = landmarkEl(lm);
-      el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(lm); });
-      return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
-    });
-    // отдалеч не се виждат: иконките се появяват от мащаб 10.7, имената — от 11.7
-    const zoomCls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('eko-lm-far', z < 10.7); c.toggle('eko-lm-mid', z < 11.7); };
-    map.on('zoom', zoomCls); zoomCls();
+    let active = null, dead = false;
+    const layers = (map.getStyle() || {}).layers || [];
+    const fonts = layers.map((l) => l.layout && l.layout['text-font']).filter((f) => Array.isArray(f));
+    const font = fonts.find((f) => /bold/i.test(f[0])) || fonts[0];
+    map.addSource('eko-lms', { type: 'geojson', data: { type: 'FeatureCollection', features: list.map((lm, i) =>
+      ({ type: 'Feature', id: i, properties: { name: lm.name, icon: LANDMARK[lm.kind] ? lm.kind : 'peak' },
+        geometry: { type: 'Point', coordinates: lm.at } })) } });
+    // активната се вижда винаги; останалите — чак при приближаване, а при избор избледняват
+    const st = (on, off) => ['case', ['boolean', ['feature-state', 'active'], false], 1, ['boolean', ['feature-state', 'faded'], false], off, on];
+    const layout = { 'icon-image': ['concat', 'eko-lm-', ['get', 'icon']], 'icon-size': 0.5, 'icon-allow-overlap': true, 'icon-ignore-placement': true };
+    if (font) Object.assign(layout, { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.5], 'text-optional': true, 'text-max-width': 10 });
+    Promise.all(Object.keys(LANDMARK).map((k) => lmImage(k).then((im) => { if (!map.hasImage('eko-lm-' + k)) map.addImage('eko-lm-' + k, im, { pixelRatio: 2 }); })))
+      .catch((e) => console.warn('иконки:', e));
+    map.addLayer({ id: 'eko-lms', type: 'symbol', source: 'eko-lms', layout,
+      paint: { 'icon-opacity': ['step', ['zoom'], st(0, 0), LM_ICON_Z, st(1, 0.35)],
+        'text-opacity': ['step', ['zoom'], st(0, 0), LM_NAME_Z, st(1, 0.35)],
+        'text-color': '#1C211E', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6 } }, labelLayer(map));
+    const visible = (f) => {
+      const s = map.getFeatureState({ source: 'eko-lms', id: f.id }) || {};
+      return s.active || map.getZoom() >= LM_ICON_Z;
+    };
+    const onClick = (e) => { const f = e.features.find(visible); if (f && onPick) { e.lmHit = true; onPick(list[f.id]); } };
+    const onEnter = (e) => { if (e.features.some(visible)) map.getCanvas().style.cursor = 'pointer'; };
+    const onLeave = () => { map.getCanvas().style.cursor = ''; };
+    map.on('click', 'eko-lms', onClick); map.on('mouseenter', 'eko-lms', onEnter); map.on('mouseleave', 'eko-lms', onLeave);
     return {
-      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
-      // active: избраната забележителност (другите избледняват); null = всички нормални
-      focus: (active) => ms.forEach((x) => {
-        const el = x.m.getElement();
-        el.classList.toggle('faded', !!active && x.lm.id !== active.id);
-        el.classList.toggle('active', !!active && x.lm.id === active.id);   // избраната се вижда винаги
-      })
+      // дали в тази точка има видима забележителност (за да не се отваря и пътеката отдолу)
+      hit: (point) => !dead && map.queryRenderedFeatures(point, { layers: ['eko-lms'] }).some(visible),
+      remove: () => {
+        dead = true;
+        map.off('click', 'eko-lms', onClick); map.off('mouseenter', 'eko-lms', onEnter); map.off('mouseleave', 'eko-lms', onLeave);
+        if (map.getLayer('eko-lms')) map.removeLayer('eko-lms');
+        if (map.getSource('eko-lms')) map.removeSource('eko-lms');
+      },
+      // a: избраната забележителност (другите избледняват); null = всички нормални
+      focus: (a) => {
+        active = a;
+        list.forEach((lm, i) => map.setFeatureState({ source: 'eko-lms', id: i }, { active: !!a && lm.id === a.id, faded: !!a && lm.id !== a.id }));
+      }
     };
   }
+
   // съдържание на панела: снимки, описание, свързани пътеки
   function landmarkHtml(lm, trails) {
     return galleryHtml(lm, 'h3') +

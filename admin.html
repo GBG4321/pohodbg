@@ -425,7 +425,7 @@ h3{margin:0 0 6px;font-size:14px}
       map.on('click', onLmMapClick);
       map.on('click', 'eko-hit', (e) => {
         if (lm) { if (!lmPlacing) toggleLmTrail(e.features[0].id); return; }
-        if (!ed) openPreview(views.find((v) => v.n === e.features[0].id));
+        if (!ed && !(lmListMarkers && lmListMarkers.hit(e.point))) openPreview(views.find((v) => v.n === e.features[0].id));
       });
       res();
     }));
