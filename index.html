@@ -495,7 +495,7 @@ h3{margin:0 0 6px;font-size:14px}
     TRAILS = rows.map((r, i) => EKO.fromRow(r, i + 1)).filter((t) => t.coords.length > 1);
 
     EKO.addLayers(map);
-    map.on('click', 'eko-hit', (e) => { if (!(lmMarkers && lmMarkers.hit(e.point))) select(e.features[0].id); });
+    map.on('click', 'eko-hit', (e) => select(e.features[0].id));
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
 
