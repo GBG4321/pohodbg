@@ -112,3 +112,18 @@
   .eko-text{padding:6px 9px 8px}
   .eko-text span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
+
+/* забележителности (върхове, крепости…) */
+.eko-lm{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;cursor:pointer;transition:opacity .3s}
+.eko-lm-ic{width:34px;height:34px;border-radius:999px;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.eko-lm-ic svg{width:20px;height:20px;display:block}
+.eko-lm-name{max-width:150px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.2);font:700 12px/1.3 Inter,system-ui,sans-serif;color:#1C211E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eko-lm:hover .eko-lm-ic{transform:scale(1.08)}
+.eko-lm.faded{opacity:.35}
+.eko-lm-far .eko-lm-name{display:none}
+.eko-lm-trails{display:flex;flex-direction:column;gap:6px}
+.eko-lm-trail{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid #E6E9E2;border-radius:12px;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.eko-lm-trail:hover{background:#F2F4EF}
+.eko-lm-trail i{flex:none;width:12px;height:12px;border-radius:999px}
+.eko-lm-trail b{display:block;font-size:14px}
+.eko-lm-trail small{display:block;font-size:13px;color:#5B635D}

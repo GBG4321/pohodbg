@@ -226,6 +226,8 @@ h3{margin:0 0 6px;font-size:14px}
   let TRAILS = [];
   let selected = null;
   let removeMarkers = null;
+  let LMS = [], curLm = null, lmMarkers = null;   // забележителности
+  let currentList = [];                           // пътеките, видими в момента (регион + трудност)
 
   const map = new maplibregl.Map({
     container: 'map', style: CFG.MAP_STYLE, center: CFG.START_CENTER, zoom: CFG.START_ZOOM,
@@ -246,6 +248,11 @@ h3{margin:0 0 6px;font-size:14px}
 
   let tags = null;   // етикетите с имената на пътеките
   function select(n) {
+    if (curLm) {   // от забележителност към пътека
+      closeLandmark(true);
+      if (n !== null && !currentList.some((t) => t.n === n)) { levels.clear(); renderFilter(); setRegion('all', false, true); }
+      else setRegion(region, false, true);
+    }
     selected = n;
     const on = n !== null;
     EKO.setFocus(map, n);
@@ -278,6 +285,58 @@ h3{margin:0 0 6px;font-size:14px}
     });
     requestAnimationFrame(() => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900 }));
   }
+
+  /* ---------- забележителности ---------- */
+  function panelMode(m) {
+    const lm = m === 'lm';
+    document.querySelector('#panel .stats').style.display = lm ? 'none' : '';
+    $('more').style.display = lm ? 'none' : '';
+    $('p-gpx').style.display = lm ? 'none' : '';
+    $('p-nav').textContent = lm ? 'Навигация до тук' : 'Навигация до старта';
+    $('close').setAttribute('aria-label', lm ? 'Затвори' : 'Затвори пътеката');
+  }
+  function openLandmark(lm) {
+    if (selected !== null) select(null);
+    curLm = lm;
+    const linked = TRAILS.filter((t) => lm.trails.includes(t.uuid));
+    EKO.setTrails(map, TRAILS);                 // свързаните пътеки се виждат, дори да са извън избрания регион
+    EKO.setFocus(map, linked.map((t) => t.n));
+    if (tags) tags.show(false);
+    if (lmMarkers) lmMarkers.focus(lm);
+    $('list').style.display = 'none';
+    $('panel').classList.add('open');
+    panelMode('lm');
+    setExpanded(true);
+    $('p-kicker').textContent = EKO.lmKicker(lm);
+    $('p-name').textContent = lm.name;
+    $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + lm.at[1] + ',' + lm.at[0];
+    $('p-body').innerHTML = EKO.landmarkHtml(lm, linked) || '<p>Още няма повече информация за това място.</p>';
+    EKO.bindGallery($('p-body'), lm, (i) => track('view_gallery', { landmark_name: lm.name, photo: i + 1 }));
+    track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
+    const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
+    requestAnimationFrame(() => {
+      if (linked.length) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 14, duration: 900 });
+      else map.easeTo({ center: lm.at, zoom: Math.max(map.getZoom(), 13), padding: padding(), duration: 900 });
+    });
+  }
+  // keep=true: само нулира състоянието (следва избор на пътека или нов регион)
+  function closeLandmark(keep) {
+    curLm = null;
+    panelMode('trail');
+    if (lmMarkers) lmMarkers.focus(null);
+    if (keep) return;
+    $('panel').classList.remove('open');
+    $('list').style.display = '';
+    setExpanded(false);
+    EKO.setFocus(map, null);
+    setRegion(region, false, true);
+  }
+  $('p-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lt]'); if (!b) return;
+    const t = TRAILS.find((x) => x.n === Number(b.dataset.lt));
+    if (curLm && t) track('landmark_trail_click', { landmark_name: curLm.name, trail_slug: t.slug });
+    select(Number(b.dataset.lt));
+  });
 
   $('p-gpx').addEventListener('click', () => {
     const t = TRAILS.find((x) => x.n === selected);
@@ -315,7 +374,7 @@ h3{margin:0 0 6px;font-size:14px}
     e.preventDefault();
     select(Number(b.dataset.n));
   });
-  $('close').addEventListener('click', () => select(null));
+  $('close').addEventListener('click', () => { if (curLm) closeLandmark(); else select(null); });
   $('more').addEventListener('click', () => {
     const open = !$('panel').classList.contains('expanded');
     setExpanded(open);
@@ -326,7 +385,11 @@ h3{margin:0 0 6px;font-size:14px}
     const t = TRAILS.find((x) => x.n === selected);
     if (t) track('start_navigation', { trail_name: t.name, trail_slug: t.slug });
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected !== null) select(null); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.querySelector('.eko-lb:not([hidden])')) return;
+    if (e.key === 'Escape' && curLm) closeLandmark();
+    else if (e.key === 'Escape' && selected !== null) select(null);
+  });
 
   /* ---------- региони (падащото меню горе) ---------- */
   // 'all' = всички региони (по подразбиране при влизане)
@@ -347,12 +410,14 @@ h3{margin:0 0 6px;font-size:14px}
     if (open) { renderRegionMenu(); const cur = $('region-menu').querySelector('[aria-checked="true"]'); if (cur) cur.focus(); }
   }
   function setRegion(id, fly, initial) {
+    if (curLm) { closeLandmark(true); $('panel').classList.remove('open'); $('list').style.display = ''; setExpanded(false); EKO.setFocus(map, null); }
     region = regionInfo(id).id;
     const R = regionInfo(region);
     $('region-name').textContent = R.name;
     $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки в ' + R.name;
     const inRegion = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
     const list = inRegion.filter((t) => !levels.size || levels.has(t.level));
+    currentList = list;
     if (selected !== null && !list.some((t) => t.n === selected)) select(null);
     $('count').textContent = list.length === 1 ? '1 маршрут' : list.length + ' маршрута';
     $('trail-list').innerHTML = list.length ? list.map((t, i) =>
@@ -432,6 +497,13 @@ h3{margin:0 0 6px;font-size:14px}
     map.on('click', 'eko-hit', (e) => select(e.features[0].id));
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
+
+    // забележителности (ако таблицата още я няма — картата работи и без тях)
+    sb.from('landmarks').select('*').eq('status', 'published').then(({ data, error }) => {
+      if (error || !data) return;
+      LMS = data.map(EKO.lmFromRow);
+      lmMarkers = EKO.landmarkMarkers(map, LMS, openLandmark);
+    });
 
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);

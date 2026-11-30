@@ -85,6 +85,53 @@ window.EKO = (() => {
     return l ? l.id : undefined;
   }
 
+  /* ---------- забележителности (върхове, крепости…) ---------- */
+  const W = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const LANDMARK = {
+    peak:     { name: 'Връх',    color: '#3D5266', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 10 6.5l4.2 6.8 2.3-3.3 5 9.5Z"/><path d="M7.4 11l1.6 1.4 1.8-1.5 1.7 1.3"/></svg>' },
+    fortress: { name: 'Крепост', color: '#8A4B2D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 20V7.5h3.4V10h2.9V7.5h3.4V10h2.9V7.5H20V20Z"/><path d="M9.8 20v-3.6a2.2 2.2 0 0 1 4.4 0V20"/></svg>' }
+  };
+  const lmKind = (k) => LANDMARK[k] || LANDMARK.peak;
+  function lmFromRow(r) {
+    return { id: r.id, kind: LANDMARK[r.kind] ? r.kind : 'peak', name: r.name || '', at: [Number(r.lng), Number(r.lat)],
+      ele: r.elevation == null ? null : Number(r.elevation), about: r.about || '', status: r.status || 'published',
+      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
+      trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], altPrefix: 'Снимка: ' };
+  }
+  function lmKicker(lm) { return lmKind(lm.kind).name + (lm.ele ? ' · ' + lm.ele + ' м' : ''); }
+  function landmarkEl(lm, withName) {
+    const k = lmKind(lm.kind);
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'eko-lm';
+    el.setAttribute('aria-label', k.name + ' ' + lm.name);
+    el.innerHTML = '<span class="eko-lm-ic" style="background:' + k.color + '">' + k.svg + '</span>' +
+      (withName === false ? '' : '<span class="eko-lm-name">' + esc(lm.name) + '</span>');
+    return el;
+  }
+  // маркери за всички забележителности; onPick(lm) при клик
+  function landmarkMarkers(map, list, onPick) {
+    const ms = list.map((lm) => {
+      const el = landmarkEl(lm);
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(lm); });
+      return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
+    });
+    const zoomCls = () => map.getContainer().classList.toggle('eko-lm-far', map.getZoom() < 9.5);
+    map.on('zoom', zoomCls); zoomCls();
+    return {
+      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
+      // active: избраната забележителност (другите избледняват); null = всички нормални
+      focus: (active) => ms.forEach((x) => x.m.getElement().classList.toggle('faded', !!active && x.lm.id !== active.id))
+    };
+  }
+  // съдържание на панела: снимки, описание, свързани пътеки
+  function landmarkHtml(lm, trails) {
+    return galleryHtml(lm, 'h3') +
+      (lm.about ? '<div><h3>За мястото</h3><p>' + esc(lm.about) + '</p></div>' : '') +
+      (trails.length ? '<div><h3>Пътеки до тук</h3><div class="eko-lm-trails">' + trails.map((t) =>
+        '<button type="button" class="eko-lm-trail" data-lt="' + t.n + '"><i style="background:' + t.color + '"></i><span><b>' + esc(t.name) + '</b>' +
+        '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
+  }
+
   /* ---------- изохипси (линии на височината) ---------- */
   // данни за релефа: отворените Terrain Tiles на AWS (без ключ); линиите се смятат в браузъра от maplibre-contour
   let dem = null;
@@ -174,14 +221,16 @@ window.EKO = (() => {
       type: 'Feature', id: t.n, properties: { color: t.color, status: t.status || 'published', name: t.name },
       geometry: { type: 'LineString', coordinates: t.coords } })) });
   }
-  let focused = null;
+  let focused = [];
+  // n: номер на пътека, масив от номера (свързани пътеки) или null (без фокус)
   function setFocus(map, n) {
-    if (focused !== null) map.setFeatureState({ source: 'eko-trails', id: focused }, { selected: false });
-    focused = n;
-    if (n !== null) map.setFeatureState({ source: 'eko-trails', id: n }, { selected: true });
-    const op = n === null ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
+    focused.forEach((id) => map.setFeatureState({ source: 'eko-trails', id }, { selected: false }));
+    const on = n !== null && n !== undefined;
+    focused = !on ? [] : Array.isArray(n) ? n.slice() : [n];
+    focused.forEach((id) => map.setFeatureState({ source: 'eko-trails', id }, { selected: true }));
+    const op = !on ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
-    map.setPaintProperty('eko-dim', 'fill-opacity', n === null ? 0 : 0.5);
+    map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
 
   // елементи на маркерите
@@ -222,7 +271,7 @@ window.EKO = (() => {
     const h = heading || 'h3';
     return '<div class="eko-gallery"><' + h + '>Снимки</' + h + '><div class="eko-gal-grid">' + t.gallery.map((g, i) =>
       '<button type="button" class="eko-gal-item" data-gi="' + i + '" aria-label="Отвори снимка ' + (i + 1) + '">' +
-      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ('Снимка от екопътека ' + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
+      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ((t.altPrefix || 'Снимка от екопътека ') + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
   }
   let lb = null;
   function openLightbox(items, start) {
@@ -452,5 +501,5 @@ window.EKO = (() => {
     });
   }
 
-  return { galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
