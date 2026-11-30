@@ -125,7 +125,7 @@ window.EKO = (() => {
   /* ---------- хижи от OpenStreetMap ---------- */
   // взима хижите (tourism=alpine_hut / wilderness_hut) от слоя "poi" на картата и ги показва с наша иконка
   function hutIcon() {
-    const r = 2, w = 22 * r, c = document.createElement('canvas'); c.width = c.height = w;
+    const r = 4, w = 22 * r, c = document.createElement('canvas'); c.width = c.height = w;
     const g = c.getContext('2d'); g.scale(r, r);
     g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(11, 11, 10.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#7A4A1E'; g.beginPath(); g.arc(11, 11, 9, 0, Math.PI * 2); g.fill();
@@ -139,7 +139,7 @@ window.EKO = (() => {
     const style = map.getStyle() || {}, layers = style.layers || [];
     const poi = layers.find((l) => l['source-layer'] === 'poi');
     if (!poi || map.getLayer('eko-huts')) return;
-    if (!map.hasImage('eko-hut')) map.addImage('eko-hut', hutIcon(), { pixelRatio: 2 });
+    if (!map.hasImage('eko-hut')) map.addImage('eko-hut', hutIcon(), { pixelRatio: 4 });
     const font = layers.map((l) => l.layout && l.layout['text-font']).find((f) => Array.isArray(f));
     const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 13, 1.7],
       'icon-allow-overlap': true, 'symbol-sort-key': 0 };
