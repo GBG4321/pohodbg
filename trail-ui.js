@@ -141,10 +141,10 @@ window.EKO = (() => {
     if (!poi || map.getLayer('eko-huts')) return;
     if (!map.hasImage('eko-hut')) map.addImage('eko-hut', hutIcon(), { pixelRatio: 2 });
     const font = layers.map((l) => l.layout && l.layout['text-font']).find((f) => Array.isArray(f));
-    const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.75, 13, 1],
+    const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 1.35],
       'icon-allow-overlap': true, 'symbol-sort-key': 0 };
     if (font) Object.assign(layout, { 'text-field': ['step', ['zoom'], '', 11, ['coalesce', ['get', 'name:bg'], ['get', 'name']]],
-      'text-font': font, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true });
+      'text-font': font, 'text-size': 11, 'text-offset': [0, 1.4], 'text-anchor': 'top', 'text-optional': true });
     map.addLayer({ id: 'eko-huts', type: 'symbol', source: poi.source, 'source-layer': 'poi',
       filter: ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]],
       layout, paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
