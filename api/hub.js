@@ -51,6 +51,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <div class="cards">${cards}</div>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script src="/trail-ui.js"></script>
 <script>
 {

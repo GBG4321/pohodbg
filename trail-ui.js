@@ -85,9 +85,39 @@ window.EKO = (() => {
     return l ? l.id : undefined;
   }
 
-  // слоеве: сиво покривало + пътеки (публикувани плътни, чернови на пунктир)
+  /* ---------- изохипси (линии на височината) ---------- */
+  // данни за релефа: отворените Terrain Tiles на AWS (без ключ); линиите се смятат в браузъра от maplibre-contour
+  let dem = null;
+  function addContours(map, before) {
+    if (!window.mlcontour || map.getSource('eko-contours')) return;
+    if (!dem) {
+      dem = new mlcontour.DemSource({
+        url: 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png',
+        encoding: 'terrarium', maxzoom: 13, worker: true
+      });
+      dem.setupMaplibre(maplibregl);
+    }
+    map.addSource('eko-contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
+      thresholds: { 11: [100, 500], 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] },
+      contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level'
+    })] });
+    map.addLayer({ id: 'eko-contour-lines', type: 'line', source: 'eko-contours', 'source-layer': 'contours', minzoom: 11,
+      paint: {
+        'line-color': '#8C6239',
+        'line-opacity': ['match', ['get', 'level'], 1, 0.55, 0.3],
+        'line-width': ['match', ['get', 'level'], 1, 1.1, 0.6]
+      } }, before);
+    const font = (map.getStyle().layers || []).map((l) => l.layout && l.layout['text-font']).find((f) => Array.isArray(f));
+    if (font) map.addLayer({ id: 'eko-contour-labels', type: 'symbol', source: 'eko-contours', 'source-layer': 'contours', minzoom: 12,
+      filter: ['>', ['get', 'level'], 0],
+      layout: { 'symbol-placement': 'line', 'text-size': 10, 'text-font': font, 'text-field': ['number-format', ['get', 'ele'], {}] },
+      paint: { 'text-color': '#7A5530', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 } }, before);
+  }
+
+  // слоеве: изохипси + сиво покривало + пътеки (публикувани плътни, чернови на пунктир)
   function addLayers(map) {
     const below = labelLayer(map);
+    try { addContours(map, below); } catch (e) { console.warn('изохипси:', e); }
     map.addSource('eko-world', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon',
       coordinates: [[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]] } } });
     map.addLayer({ id: 'eko-dim', type: 'fill', source: 'eko-world',
