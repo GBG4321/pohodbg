@@ -122,6 +122,34 @@ window.EKO = (() => {
       paint: { 'text-color': '#7A5530', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 } }, before);
   }
 
+  /* ---------- хижи от OpenStreetMap ---------- */
+  // взима хижите (tourism=alpine_hut / wilderness_hut) от слоя "poi" на картата и ги показва с наша иконка
+  function hutIcon() {
+    const r = 2, w = 22 * r, c = document.createElement('canvas'); c.width = c.height = w;
+    const g = c.getContext('2d'); g.scale(r, r);
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(11, 11, 10.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#7A4A1E'; g.beginPath(); g.arc(11, 11, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#FFFFFF'; g.beginPath();
+    g.moveTo(5, 11.5); g.lineTo(11, 5.5); g.lineTo(17, 11.5); g.lineTo(15.5, 11.5); g.lineTo(15.5, 16);
+    g.lineTo(6.5, 16); g.lineTo(6.5, 11.5); g.closePath(); g.fill();
+    g.fillStyle = '#7A4A1E'; g.fillRect(9.7, 12.3, 2.6, 3.7);
+    return { width: w, height: w, data: g.getImageData(0, 0, w, w).data };
+  }
+  function addHuts(map) {
+    const style = map.getStyle() || {}, layers = style.layers || [];
+    const poi = layers.find((l) => l['source-layer'] === 'poi');
+    if (!poi || map.getLayer('eko-huts')) return;
+    if (!map.hasImage('eko-hut')) map.addImage('eko-hut', hutIcon(), { pixelRatio: 2 });
+    const font = layers.map((l) => l.layout && l.layout['text-font']).find((f) => Array.isArray(f));
+    const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.75, 13, 1],
+      'icon-allow-overlap': true, 'symbol-sort-key': 0 };
+    if (font) Object.assign(layout, { 'text-field': ['step', ['zoom'], '', 11, ['coalesce', ['get', 'name:bg'], ['get', 'name']]],
+      'text-font': font, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true });
+    map.addLayer({ id: 'eko-huts', type: 'symbol', source: poi.source, 'source-layer': 'poi',
+      filter: ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]],
+      layout, paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
+  }
+
   // слоеве: изохипси + сиво покривало + пътеки (публикувани плътни, чернови на пунктир)
   function addLayers(map) {
     const below = labelLayer(map);
@@ -139,6 +167,7 @@ window.EKO = (() => {
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
       layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-dasharray': [2, 1.5] } }, below);
     map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
+    try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
   }
   function setTrails(map, trails) {
     map.getSource('eko-trails').setData({ type: 'FeatureCollection', features: trails.filter((t) => t.coords.length > 1).map((t) => ({
