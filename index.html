@@ -136,7 +136,7 @@ h3{margin:0 0 6px;font-size:14px}
   .list-head{margin-bottom:6px}
   /* 3 пътеки се виждат цели, а четвъртата се подава наполовина — ясно е, че има още надолу */
   #trail-list{max-height:175px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  #trail-list.more{-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent);mask-image:linear-gradient(to bottom,#000 72%,transparent)}
+  #trail-list.has-more{-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent);mask-image:linear-gradient(to bottom,#000 72%,transparent)}
   .trail-btn{min-height:48px;padding:4px 6px}
   #panel{top:auto;left:0;bottom:0;width:100%;max-width:100%;max-height:78%;border-radius:20px 20px 0 0}
   #panel:not(.expanded) .p-body,#panel:not(.expanded) .p-foot{display:none}
@@ -287,7 +287,7 @@ h3{margin:0 0 6px;font-size:14px}
   // избледняване отдолу, докато има още пътеки за скролване
   function updateListFade() {
     const el = $('trail-list');
-    el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    el.classList.toggle('has-more', el.scrollHeight - el.scrollTop - el.clientHeight > 4);
   }
   $('trail-list').addEventListener('scroll', updateListFade, { passive: true });
   window.addEventListener('resize', updateListFade);
