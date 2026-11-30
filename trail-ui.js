@@ -97,6 +97,14 @@ window.EKO = (() => {
       });
       dem.setupMaplibre(maplibregl);
     }
+    // сенки на релефа (hillshade) – от същите данни, под изохипсите
+    try {
+      map.addSource('eko-dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 13,
+        tiles: ['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'] });
+      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem',
+        paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4A3B2A',
+          'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#6B5A45' } }, before);
+    } catch (e) { console.warn('сенки:', e); }
     map.addSource('eko-contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
       thresholds: { 11: [100, 500], 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] },
       contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level'
