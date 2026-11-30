@@ -81,7 +81,8 @@ window.EKO = (() => {
 
   // първият слой с надписи (имена на села, върхове…) — нашите линии влизат под него, за да не ги закриват
   function labelLayer(map) {
-    const l = (map.getStyle().layers || []).find((x) => x.type === 'symbol');
+    // първият слой с надписи от самата карта (нашите eko-* слоеве се прескачат)
+    const l = (map.getStyle().layers || []).find((x) => x.type === 'symbol' && !x.id.startsWith('eko-'));
     return l ? l.id : undefined;
   }
 
