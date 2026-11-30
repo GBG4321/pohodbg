@@ -246,7 +246,7 @@ h3{margin:0 0 6px;font-size:14px}
           <button class="btn ghost small" type="button" id="reverse">⇄ Обърни посоката</button>
           <button class="btn ghost small" type="button" id="clear">Изчисти</button>
           <label class="btn ghost small" style="margin:0">Качи GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden></label>
-          <button class="btn ghost small" type="button" id="split-gpx" hidden>Раздели GPX на точки</button>
+          <button class="btn ghost small" type="button" id="split-gpx" hidden>Раздели на точки</button>
         </div>
         <p class="help" style="margin:-10px 0 16px">Клик върху линията на маршрута добавя точка там. Влачи точка, за да коригираш участъка.</p>
         <h3>Цвят на пътеката</h3>
@@ -842,7 +842,8 @@ h3{margin:0 0 6px;font-size:14px}
     if (!ed) return;
     const p = [e.lngLat.lng, e.lngLat.lat];
     if (tool === 'route') {
-      const onLine = ed.waypoints.length > 1 && map.queryRenderedFeatures(e.point, { layers: ['edit-halo'] }).length;
+      const r = 12, pt = e.point;   // ±12 px около линията се брои за клик върху нея
+      const onLine = ed.waypoints.length > 1 && map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers: ['edit-halo'] }).length;
       if (!(onLine && insertOnLine(p))) addWaypoint(p);
     }
     else if (tool === 'spot-add') {
@@ -918,7 +919,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('st-km').textContent = EKO.fmtKm(st.km);
     $('st-up').textContent = st.up == null ? '—' : st.up + ' м';
     $('st-time').textContent = st.km ? estHours(st.km, st.up) : '—';
-    $('split-gpx').hidden = !hasLongFixed();
+    $('split-gpx').hidden = !hasLongSeg();
 
     renderFlags();
     wpMarkers.forEach((m) => m.remove()); wpMarkers = [];
@@ -989,51 +990,65 @@ h3{margin:0 0 6px;font-size:14px}
     renderRoute(); fitRoute();
     toast('GPX е зареден: ' + ed.waypoints.length + ' точки за редакция. Влачи ги, за да коригираш маршрута.', 5000);
   });
-  /* GPX → точки за редакция: дългите участъци от GPX се разделят на точки през ~300–500 м.
-     Линията остава точно като в GPX; само преместената/махнатата точка прекарва съседните участъци по пътеките. */
+  /* Разделяне на точки: всеки участък (от GPX или начертан) се разделя на точки през ~100 м
+     (при много дълги маршрути — до ~150 точки на участък). Линията остава същата;
+     само преместена/махната точка прекарва съседните участъци наново по пътеките. */
+  const SPLIT_M = 100;
   function splitFixed() {
-    const W = [], M = [], S = [];
+    const W = [ed.waypoints[0]], M = [], S = [];
     ed.segs.forEach((seg, i) => {
-      if (!W.length) W.push(ed.waypoints[i]);
-      if (ed.modes[i] !== 'fixed' || seg.length < 3) { M.push(ed.modes[i]); S.push(seg); W.push(ed.waypoints[i + 1]); return; }
-      const total = lineStats(seg).km * 1000;
-      const step = Math.max(300, total / 40);   // най-много ~40 точки на участък
-      let acc = 0, from = 0;
-      for (let k = 1; k < seg.length; k++) {
-        acc += dist(seg[k - 1], seg[k]);
-        const isLast = k === seg.length - 1;
-        if ((acc >= step && seg.length - 1 - k > 1 && total - acc > step / 2) || isLast) {
-          S.push(seg.slice(from, k + 1)); M.push('fixed');
-          W.push(isLast ? ed.waypoints[i + 1] : [seg[k][0], seg[k][1]]);
-          from = k; acc = 0;
+      const end = ed.waypoints[i + 1];
+      if (seg.length < 3) { M.push(ed.modes[i]); S.push(seg); W.push(end); return; }
+      const cum = [0];
+      for (let k = 1; k < seg.length; k++) cum.push(cum[k - 1] + dist(seg[k - 1], seg[k]));
+      const total = cum[cum.length - 1], step = Math.max(SPLIT_M, total / 150);
+      let from = 0, next = step;
+      for (let k = 1; k < seg.length - 1; k++) {
+        if (cum[k] >= next && total - cum[k] >= step / 2) {
+          S.push(seg.slice(from, k + 1)); M.push('fixed'); W.push([seg[k][0], seg[k][1]]);
+          from = k; next = cum[k] + step;
         }
       }
+      S.push(seg.slice(from)); M.push(from === 0 ? ed.modes[i] : 'fixed'); W.push(end);
     });
     ed.waypoints = W; ed.modes = M; ed.segs = S;
   }
-  // има ли дълъг GPX участък, който още не е разделен на точки
-  function hasLongFixed() { return !!ed && ed.segs.some((sg, i) => ed.modes[i] === 'fixed' && lineStats(sg).km > 0.8); }
+  // има ли участък, по-дълъг от ~2 стъпки, който може да се раздели
+  function hasLongSeg() { return !!ed && ed.segs.some((sg) => sg.length > 2 && lineStats(sg).km * 1000 > SPLIT_M * 2.5); }
   $('split-gpx').addEventListener('click', () => {
     if (!ed) return;
     const before = ed.waypoints.length; splitFixed(); renderRoute();
     toast('Готово: ' + (ed.waypoints.length - before) + ' нови точки. Влачи ги, за да коригираш маршрута.', 4000);
   });
-  // клик върху линията на маршрута → нова точка на това място (без да се мени линията)
+  // клик върху линията на маршрута → нова точка точно там (линията не се променя)
   function insertOnLine(p) {
+    const kx = Math.cos(p[1] * Math.PI / 180);
     let best = null;
-    ed.segs.forEach((sg, i) => sg.forEach((c, k) => {
-      const d = dist(c, p);
-      if (!best || d < best.d) best = { i, k, d };
-    }));
+    ed.segs.forEach((sg, i) => {
+      for (let k = 0; k < sg.length - 1; k++) {
+        const ax = sg[k][0] * kx, ay = sg[k][1], bx = sg[k + 1][0] * kx, by = sg[k + 1][1], px = p[0] * kx, py = p[1];
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+        const qx = ax + t * dx, qy = ay + t * dy, d = (px - qx) ** 2 + (py - qy) ** 2;
+        if (!best || d < best.d) best = { i, k, t, d, q: [qx / kx, qy] };
+      }
+    });
     if (!best) return false;
-    const { i, k } = best, sg = ed.segs[i];
-    if (k === 0 || k === sg.length - 1) return false;   // съвпада със съществуваща точка
+    const { i, k, t } = best, sg = ed.segs[i];
+    let at;   // индекс на новата точка в участъка
+    if (t <= 0.02 && k > 0) at = k;
+    else if (t >= 0.98 && k + 1 < sg.length - 1) at = k + 1;
+    else {
+      const a = sg[k], b = sg[k + 1], q = best.q.slice();
+      if (a.length > 2 && b.length > 2) q.push(a[2] + (b[2] - a[2]) * t);
+      sg.splice(k + 1, 0, q); at = k + 1;
+    }
+    if (at <= 0 || at >= sg.length - 1) return false;
     const keep = ed.modes[i] === 'line' ? 'line' : 'fixed';
-    ed.segs.splice(i, 1, sg.slice(0, k + 1), sg.slice(k));
+    ed.segs.splice(i, 1, sg.slice(0, at + 1), sg.slice(at));
     ed.modes.splice(i, 1, keep, keep);
-    ed.waypoints.splice(i + 1, 0, [sg[k][0], sg[k][1]]);
+    ed.waypoints.splice(i + 1, 0, [sg[at][0], sg[at][1]]);
     renderRoute();
-    toast('Добавена точка по маршрута. Влачи я, за да го коригираш.', 2500);
     return true;
   }
 
