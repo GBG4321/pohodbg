@@ -146,6 +146,7 @@ h3{margin:0 0 6px;font-size:14px}
   #list.folded .list-head{margin-bottom:0}
   #panel{top:auto;left:0;bottom:0;width:100%;max-width:100%;max-height:78%;border-radius:20px 20px 0 0}
   #panel:not(.expanded) .p-body,#panel:not(.expanded) .p-foot{display:none}
+  #panel.lm-mode{max-height:50%}   /* забележителност: само половината екран */
   .grab{display:block;width:40px;height:5px;border-radius:9px;background:#D4D8CF;margin:8px auto 0}
   .p-head{padding-top:8px}
   .stats{padding-top:12px}
@@ -289,6 +290,7 @@ h3{margin:0 0 6px;font-size:14px}
   /* ---------- забележителности ---------- */
   function panelMode(m) {
     const lm = m === 'lm';
+    $('panel').classList.toggle('lm-mode', lm);
     document.querySelector('#panel .stats').style.display = lm ? 'none' : '';
     $('more').style.display = lm ? 'none' : '';
     $('p-gpx').style.display = lm ? 'none' : '';
