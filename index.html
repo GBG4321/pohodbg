@@ -294,7 +294,7 @@ h3{margin:0 0 6px;font-size:14px}
     document.querySelector('#panel .stats').style.display = lm ? 'none' : '';
     $('more').style.display = lm ? 'none' : '';
     $('p-gpx').style.display = lm ? 'none' : '';
-    $('p-nav').textContent = lm ? 'Навигация до тук' : 'Навигация до старта';
+    document.querySelector('#panel .p-foot').style.display = lm ? 'none' : '';   // без бутони за забележителност
     $('close').setAttribute('aria-label', lm ? 'Затвори' : 'Затвори пътеката');
   }
   function openLandmark(lm) {
@@ -311,7 +311,6 @@ h3{margin:0 0 6px;font-size:14px}
     setExpanded(true);
     $('p-kicker').textContent = EKO.lmKicker(lm);
     $('p-name').textContent = lm.name;
-    $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + lm.at[1] + ',' + lm.at[0];
     $('p-body').innerHTML = EKO.landmarkHtml(lm, linked) || '<p>Още няма повече информация за това място.</p>';
     EKO.bindGallery($('p-body'), lm, (i) => track('view_gallery', { landmark_name: lm.name, photo: i + 1 }));
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
