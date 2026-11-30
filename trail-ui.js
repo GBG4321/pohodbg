@@ -115,8 +115,8 @@ window.EKO = (() => {
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(lm); });
       return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
     });
-    // отдалеч не се виждат: иконките се появяват от мащаб 10, имената — от 11
-    const zoomCls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('eko-lm-far', z < 10); c.toggle('eko-lm-mid', z < 11); };
+    // отдалеч не се виждат: иконките се появяват от мащаб 11.5, имената — от 12.5
+    const zoomCls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('eko-lm-far', z < 11.5); c.toggle('eko-lm-mid', z < 12.5); };
     map.on('zoom', zoomCls); zoomCls();
     return {
       remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
