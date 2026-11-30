@@ -120,7 +120,8 @@
 .eko-lm-name{max-width:150px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.2);font:700 12px/1.3 Inter,system-ui,sans-serif;color:#1C211E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eko-lm:hover .eko-lm-ic{transform:scale(1.08)}
 .eko-lm.faded{opacity:.35}
-.eko-lm-far .eko-lm-name{display:none}
+.eko-lm-far .eko-lm:not(.active){display:none}
+.eko-lm-mid .eko-lm:not(.active) .eko-lm-name{display:none}
 .eko-lm-trails{display:flex;flex-direction:column;gap:6px}
 .eko-lm-trail{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid #E6E9E2;border-radius:12px;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .eko-lm-trail:hover{background:#F2F4EF}

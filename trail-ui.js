@@ -115,12 +115,17 @@ window.EKO = (() => {
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(lm); });
       return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
     });
-    const zoomCls = () => map.getContainer().classList.toggle('eko-lm-far', map.getZoom() < 9.5);
+    // отдалеч не се виждат: иконките се появяват от мащаб 10, имената — от 11
+    const zoomCls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('eko-lm-far', z < 10); c.toggle('eko-lm-mid', z < 11); };
     map.on('zoom', zoomCls); zoomCls();
     return {
       remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
       // active: избраната забележителност (другите избледняват); null = всички нормални
-      focus: (active) => ms.forEach((x) => x.m.getElement().classList.toggle('faded', !!active && x.lm.id !== active.id))
+      focus: (active) => ms.forEach((x) => {
+        const el = x.m.getElement();
+        el.classList.toggle('faded', !!active && x.lm.id !== active.id);
+        el.classList.toggle('active', !!active && x.lm.id === active.id);   // избраната се вижда винаги
+      })
     };
   }
   // съдържание на панела: снимки, описание, свързани пътеки
