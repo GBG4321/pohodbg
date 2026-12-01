@@ -103,6 +103,7 @@ h3{margin:0 0 6px;font-size:14px}
 .swatches{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
 .swatch{width:44px;height:44px;border-radius:12px;border:3px solid transparent;padding:0;display:flex;align-items:center;justify-content:center}
 .swatch.on{border-color:var(--ink)}
+.wp.from{background:#F2B705 !important;width:22px !important;height:22px !important}
 .swatch span{width:30px;height:30px;border-radius:8px;display:block}
 .section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .spot-edit,.poi-edit{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
@@ -251,6 +252,10 @@ h3{margin:0 0 6px;font-size:14px}
         <p class="help" style="margin:-10px 0 16px">Клик върху линията на маршрута добавя точка там. Влачи точка, за да коригираш участъка.</p>
         <h3>Цвят на пътеката</h3>
         <div class="swatches" id="swatches" role="radiogroup" aria-label="Цвят на пътеката"></div>
+        <h3>Участък в друг цвят</h3>
+        <p class="help">Когато маркировката се сменя по пътя: избери цвят, после кликни върху линията там, където започва участъкът, и там, където свършва. „Основен“ връща участъка в цвета на пътеката.</p>
+        <div class="swatches" id="part-swatches" role="radiogroup" aria-label="Цвят на участък"></div>
+        <button class="btn ghost small" type="button" id="part-reset" hidden>Целият маршрут в основния цвят</button>
       </div>
 
       <div data-panel="points" hidden>
@@ -423,7 +428,7 @@ h3{margin:0 0 6px;font-size:14px}
       EKO.addLayers(map);
       map.addSource('edit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } }, EKO.labelLayer(map));
-      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': EKO.DEFAULT_COLOR, 'line-width': 5 } }, EKO.labelLayer(map));
+      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } }, EKO.labelLayer(map));
       map.on('click', onMapClick);
       map.on('click', onLmMapClick);
       map.on('click', 'eko-hit', (e) => {
@@ -796,6 +801,7 @@ h3{margin:0 0 6px;font-size:14px}
     const g = row?.geometry || {};
     if (g.editor && g.editor.waypoints) {
       ed.waypoints = g.editor.waypoints; ed.modes = g.editor.modes; ed.segs = g.editor.segs;
+      ed.cols = Array.isArray(g.editor.cols) ? g.editor.cols : [];
     } else if (g.coordinates && g.coordinates.length > 1) {
       ed.waypoints = [g.coordinates[0], g.coordinates[g.coordinates.length - 1]].map((c) => [c[0], c[1]]);
       ed.modes = ['fixed']; ed.segs = [g.coordinates];
@@ -822,7 +828,8 @@ h3{margin:0 0 6px;font-size:14px}
     EKO.setTrails(map, views.filter((v) => v.uuid !== ed.id));
     EKO.setFocus(map, null);
     setTab('route');
-    renderSwatches(); renderRoute(); renderSpots(); renderPois(); renderFlagForm(); renderLabels();
+    paintColor = null; paintFrom = null;
+    renderSwatches(); renderRoute(); renderPartSwatches(); renderSpots(); renderPois(); renderFlagForm(); renderLabels();
     if (ed.waypoints.length > 1) fitRoute();
   }
   function closeEditor() {
@@ -840,13 +847,15 @@ h3{margin:0 0 6px;font-size:14px}
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
     tool = name === 'route' ? 'route' : 'none';
-    updateBadge();
+    paintColor = null; paintFrom = null;
+    updateBadge(); if (ed) renderPartSwatches();
   }
   document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   function updateBadge() {
     const badge = $('mode-badge');
     let text = '';
     if (ed && tool === 'route') text = 'Кликни, за да добавиш точка от маршрута';
+    else if (ed && tool === 'paint') text = paintFrom ? 'Сега кликни върху линията, където свършва участъкът' : 'Кликни върху линията, където започва участъкът';
     else if (ed && tool === 'spot-add') text = 'Кликни на картата, където е акцентът';
     else if (ed && tool === 'label-add') text = 'Кликни на картата, където да е надписът';
     else if (ed && tool.startsWith('poi:')) text = 'Кликни на картата, където е обектът: ' + EKO.POI[tool.slice(4)].name.toLowerCase();
@@ -857,6 +866,7 @@ h3{margin:0 0 6px;font-size:14px}
   function onMapClick(e) {
     if (!ed) return;
     const p = [e.lngLat.lng, e.lngLat.lat];
+    if (tool === 'paint') { paintClick(p, e.point); return; }
     if (tool === 'route') {
       const r = 12, pt = e.point;   // ±12 px около линията се брои за клик върху нея
       const onLine = ed.waypoints.length > 1 && map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers: ['edit-halo'] }).length;
@@ -882,9 +892,60 @@ h3{margin:0 0 6px;font-size:14px}
   function renderSwatches() {
     $('swatches').innerHTML = EKO.PALETTE.map((c) =>
       '<button type="button" class="swatch' + (c.hex === ed.color ? ' on' : '') + '" data-color="' + c.hex + '" role="radio" aria-checked="' + (c.hex === ed.color) + '" aria-label="' + c.name + '" title="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('');
-    map.setPaintProperty('edit-line', 'line-color', ed.color);
+    if (ed.segs) renderRoute();
   }
   $('swatches').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ed.color = b.dataset.color; renderSwatches(); } });
+
+  /* участъци в друг цвят: два клика по линията = начало и край */
+  let paintColor = null, paintFrom = null;   // paintColor: '#hex' | '' (основен) | null (изкл.)
+  function renderPartSwatches() {
+    const on = tool === 'paint';
+    $('part-swatches').innerHTML = EKO.PALETTE.map((c) =>
+      '<button type="button" class="swatch' + (on && paintColor === c.hex ? ' on' : '') + '" data-pcolor="' + c.hex + '" title="' + c.name + '" aria-label="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('') +
+      '<button type="button" class="swatch' + (on && paintColor === '' ? ' on' : '') + '" data-pcolor="" title="Основен цвят" aria-label="Основен цвят"><span style="background:repeating-linear-gradient(135deg,#fff 0 4px,#D5DAD1 4px 8px);border:1px solid #C9CEC5"></span></button>';
+    $('part-reset').hidden = !(ed && ed.cols && ed.cols.some((c) => c));
+  }
+  $('part-swatches').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pcolor]'); if (!b || !ed) return;
+    const c = b.dataset.pcolor;
+    if (tool === 'paint' && paintColor === c) { tool = 'route'; paintColor = null; }   // повторен клик = изключи
+    else { tool = 'paint'; paintColor = c; }
+    paintFrom = null; updateBadge(); renderPartSwatches(); renderRoute();
+  });
+  $('part-reset').addEventListener('click', () => { if (!ed) return; ed.cols = ed.cols.map(() => null); renderRoute(); renderPartSwatches(); });
+  // индекс на точка от маршрута в мястото на клика: съществуваща (до 14 px) или нова върху линията
+  function routePointAt(p, pt) {
+    let best = -1, bd = 14 * 14;
+    ed.waypoints.forEach((w, i) => { const q = map.project(w), d = (q.x - pt.x) ** 2 + (q.y - pt.y) ** 2; if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) return best;
+    const r = 12;
+    if (!map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers: ['edit-halo'] }).length) return -1;
+    const k = insertOnLine(p);
+    return k === false ? -1 : k;
+  }
+  function paintClick(p, pt, forced) {
+    if (ed.waypoints.length < 2) { toast('Първо начертай маршрута.'); return; }
+    const k = forced != null ? forced : routePointAt(p, pt);
+    if (k < 0) { toast('Кликни върху линията на маршрута.'); return; }
+    if (!paintFrom) { paintFrom = ed.waypoints[k]; updateBadge(); renderRoute(); return; }
+    const a0 = ed.waypoints.indexOf(paintFrom);
+    paintFrom = null;
+    if (a0 < 0 || a0 === k) { updateBadge(); renderRoute(); toast('Кликни на друго място за края на участъка.'); return; }
+    const a = Math.min(a0, k), b = Math.max(a0, k);
+    for (let j = a; j < b; j++) ed.cols[j] = paintColor || null;
+    updateBadge(); renderRoute(); renderPartSwatches();
+    toast('Участъкът е оцветен. Избери пак начало за следващ или натисни цвета, за да спреш.', 3500);
+  }
+  // участъците за запис: [{ i: индекс на първата точка в coordinates, c: цвят | null }]
+  function colorParts() {
+    const parts = []; let off = 0;
+    ed.segs.forEach((sg, k) => {
+      const c = ed.cols[k] && ed.cols[k] !== ed.color ? ed.cols[k] : null;
+      if (!parts.length || parts[parts.length - 1].c !== c) parts.push({ i: off, c });
+      off += sg.length - 1;
+    });
+    return parts.some((x) => x.c) ? { parts } : {};
+  }
 
   /* маршрут */
   async function routeSnap(a, b) {
@@ -929,8 +990,11 @@ h3{margin:0 0 6px;font-size:14px}
     return out;
   }
   function renderRoute() {
-    map.getSource('edit').setData({ type: 'FeatureCollection', features: ed.segs.map((s) => ({
-      type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.map((c) => [c[0], c[1]]) } })) });
+    if (!ed.cols) ed.cols = [];
+    while (ed.cols.length < ed.segs.length) ed.cols.push(null);
+    ed.cols.length = ed.segs.length;
+    map.getSource('edit').setData({ type: 'FeatureCollection', features: ed.segs.map((s, i) => ({
+      type: 'Feature', properties: { color: ed.cols[i] || ed.color }, geometry: { type: 'LineString', coordinates: s.map((c) => [c[0], c[1]]) } })) });
     const st = lineStats(fullCoords());
     $('st-km').textContent = EKO.fmtKm(st.km);
     $('st-up').textContent = st.up == null ? '—' : st.up + ' м';
@@ -956,7 +1020,11 @@ h3{margin:0 0 6px;font-size:14px}
         renderRoute(); await Promise.all(jobs); renderRoute();
         setTimeout(() => { moved = false; }, 0);
       });
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); if (!moved) removeWaypoint(i); });
+      if (p === paintFrom) el.classList.add('from');
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation(); if (moved) return;
+        if (tool === 'paint') paintClick(null, null, i); else removeWaypoint(i);
+      });
       wpMarkers.push(mk);
     });
   }
@@ -965,6 +1033,7 @@ h3{margin:0 0 6px;font-size:14px}
     if (ed.waypoints.length > 1) {
       const i = ed.waypoints.length - 2;
       ed.modes[i] = 'snap'; ed.segs[i] = [ed.waypoints[i], p];
+      ed.cols[i] = i > 0 ? ed.cols[i - 1] || null : null;   // продължава цвета на предишния участък
       renderRoute(); await computeSeg(i);
     }
     renderRoute();
@@ -972,20 +1041,20 @@ h3{margin:0 0 6px;font-size:14px}
   async function removeWaypoint(i) {
     const n = ed.waypoints.length;
     ed.waypoints.splice(i, 1);
-    if (n <= 2) { ed.modes = []; ed.segs = []; renderRoute(); return; }
-    if (i === 0) { ed.modes.shift(); ed.segs.shift(); }
-    else if (i === n - 1) { ed.modes.pop(); ed.segs.pop(); }
+    if (n <= 2) { ed.modes = []; ed.segs = []; ed.cols = []; renderRoute(); return; }
+    if (i === 0) { ed.modes.shift(); ed.segs.shift(); ed.cols.shift(); }
+    else if (i === n - 1) { ed.modes.pop(); ed.segs.pop(); ed.cols.pop(); }
     else {
-      ed.modes.splice(i, 1); ed.segs.splice(i, 1);
+      ed.modes.splice(i, 1); ed.segs.splice(i, 1); ed.cols.splice(i, 1);
       ed.modes[i - 1] = 'snap'; renderRoute(); await computeSeg(i - 1);
     }
     renderRoute();
   }
   $('undo').addEventListener('click', () => { if (ed && ed.waypoints.length) removeWaypoint(ed.waypoints.length - 1); });
-  $('clear').addEventListener('click', () => { if (!ed) return; ed.waypoints = []; ed.modes = []; ed.segs = []; renderRoute(); });
+  $('clear').addEventListener('click', () => { if (!ed) return; ed.waypoints = []; ed.modes = []; ed.segs = []; ed.cols = []; renderRoute(); });
   $('reverse').addEventListener('click', () => {
     if (!ed) return;
-    ed.waypoints.reverse(); ed.modes.reverse(); ed.segs = ed.segs.reverse().map((s) => s.slice().reverse());
+    ed.waypoints.reverse(); ed.modes.reverse(); ed.cols.reverse(); ed.segs = ed.segs.reverse().map((s) => s.slice().reverse());
     renderRoute();
   });
   $('gpx').addEventListener('change', async (e) => {
@@ -1001,7 +1070,7 @@ h3{margin:0 0 6px;font-size:14px}
     }).filter((c) => !isNaN(c[0]) && !isNaN(c[1]));
     if (coords.length < 2) { toast('В този GPX файл няма маршрут.'); return; }
     ed.waypoints = [[coords[0][0], coords[0][1]], [coords[coords.length - 1][0], coords[coords.length - 1][1]]];
-    ed.modes = ['fixed']; ed.segs = [coords];
+    ed.modes = ['fixed']; ed.segs = [coords]; ed.cols = [null];
     splitFixed();
     renderRoute(); fitRoute();
     toast('GPX е зареден: ' + ed.waypoints.length + ' точки за редакция. Влачи ги, за да коригираш маршрута.', 5000);
@@ -1011,23 +1080,23 @@ h3{margin:0 0 6px;font-size:14px}
      само преместена/махната точка прекарва съседните участъци наново по пътеките. */
   const SPLIT_M = 100;
   function splitFixed() {
-    const W = [ed.waypoints[0]], M = [], S = [];
+    const W = [ed.waypoints[0]], M = [], S = [], C = [];
     ed.segs.forEach((seg, i) => {
-      const end = ed.waypoints[i + 1];
-      if (seg.length < 3) { M.push(ed.modes[i]); S.push(seg); W.push(end); return; }
+      const end = ed.waypoints[i + 1], col = (ed.cols || [])[i] || null;
+      if (seg.length < 3) { M.push(ed.modes[i]); S.push(seg); C.push(col); W.push(end); return; }
       const cum = [0];
       for (let k = 1; k < seg.length; k++) cum.push(cum[k - 1] + dist(seg[k - 1], seg[k]));
       const total = cum[cum.length - 1], step = Math.max(SPLIT_M, total / 150);
       let from = 0, next = step;
       for (let k = 1; k < seg.length - 1; k++) {
         if (cum[k] >= next && total - cum[k] >= step / 2) {
-          S.push(seg.slice(from, k + 1)); M.push('fixed'); W.push([seg[k][0], seg[k][1]]);
+          S.push(seg.slice(from, k + 1)); M.push('fixed'); C.push(col); W.push([seg[k][0], seg[k][1]]);
           from = k; next = cum[k] + step;
         }
       }
-      S.push(seg.slice(from)); M.push(from === 0 ? ed.modes[i] : 'fixed'); W.push(end);
+      S.push(seg.slice(from)); M.push(from === 0 ? ed.modes[i] : 'fixed'); C.push(col); W.push(end);
     });
-    ed.waypoints = W; ed.modes = M; ed.segs = S;
+    ed.waypoints = W; ed.modes = M; ed.segs = S; ed.cols = C;
   }
   // има ли участък, по-дълъг от ~2 стъпки, който може да се раздели
   function hasLongSeg() { return !!ed && ed.segs.some((sg) => sg.length > 2 && lineStats(sg).km * 1000 > SPLIT_M * 2.5); }
@@ -1063,9 +1132,11 @@ h3{margin:0 0 6px;font-size:14px}
     const keep = ed.modes[i] === 'line' ? 'line' : 'fixed';
     ed.segs.splice(i, 1, sg.slice(0, at + 1), sg.slice(at));
     ed.modes.splice(i, 1, keep, keep);
+    if (!ed.cols) ed.cols = [];
+    ed.cols.splice(i, 1, ed.cols[i] || null, ed.cols[i] || null);
     ed.waypoints.splice(i + 1, 0, [sg[at][0], sg[at][1]]);
     renderRoute();
-    return true;
+    return i + 1;   // индекс на новата точка
   }
 
   function fitRoute() {
@@ -1301,7 +1372,7 @@ h3{margin:0 0 6px;font-size:14px}
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
         region: $('f-region').value,
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
-        geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },
+        geometry: { type: 'LineString', coordinates: coords, ...colorParts(), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
         spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r',
           ...(s.photo_url && (s.credit || '').trim() ? { credit: s.credit.trim() } : {}) })),
         pois: [

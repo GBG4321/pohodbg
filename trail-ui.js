@@ -66,6 +66,8 @@ window.EKO = (() => {
       about: r.about || '', terrain: r.terrain || '', see: r.see || '', facts: r.facts || [],
       color: isColor(r.color) ? r.color : DEFAULT_COLOR,
       coords: (r.geometry?.coordinates || []).map((c) => [c[0], c[1]]),
+      // участъци в друг цвят: [{ i: индекс на първата точка, c: цвят или null = основният }]
+      parts: Array.isArray(r.geometry?.parts) ? r.geometry.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [],
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
@@ -228,10 +230,19 @@ window.EKO = (() => {
     map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
   }
+  // разделя линията на парчета по цвят (участъци с различна маркировка)
+  function colorPieces(t) {
+    const parts = (t.parts || []).filter((p) => p.i >= 0 && p.i < t.coords.length - 1).sort((a, b) => a.i - b.i);
+    if (!parts.length) return [{ color: t.color, coords: t.coords }];
+    if (parts[0].i > 0) parts.unshift({ i: 0, c: null });
+    return parts.map((p, k) => ({ color: p.c || t.color, coords: t.coords.slice(p.i, k + 1 < parts.length ? parts[k + 1].i + 1 : t.coords.length) }))
+      .filter((x) => x.coords.length > 1);
+  }
   function setTrails(map, trails) {
-    map.getSource('eko-trails').setData({ type: 'FeatureCollection', features: trails.filter((t) => t.coords.length > 1).map((t) => ({
-      type: 'Feature', id: t.n, properties: { color: t.color, status: t.status || 'published', name: t.name },
-      geometry: { type: 'LineString', coordinates: t.coords } })) });
+    // всички парчета на една пътека имат едно и също id → избирането/осветяването работи за цялата пътека
+    map.getSource('eko-trails').setData({ type: 'FeatureCollection', features: trails.filter((t) => t.coords.length > 1).flatMap((t) =>
+      colorPieces(t).map((pc) => ({ type: 'Feature', id: t.n, properties: { color: pc.color, status: t.status || 'published', name: t.name },
+        geometry: { type: 'LineString', coordinates: pc.coords } }))) });
   }
   let focused = [];
   // n: номер на пътека, масив от номера (свързани пътеки) или null (без фокус)

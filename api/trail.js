@@ -69,7 +69,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
+  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots, pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null,
     marking_season: Array.isArray(t.marking_season) ? t.marking_season : [] };
@@ -140,7 +140,7 @@ ${othersHtml}
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
       EKO.addLayers(map);
-      const t = EKO.fromRow({ name: D.name, slug: D.slug, color: D.color, status: 'published', geometry: { coordinates: D.coords }, spots: D.spots, pois: D.pois }, 1);
+      const t = EKO.fromRow({ name: D.name, slug: D.slug, color: D.color, status: 'published', geometry: { coordinates: D.coords, parts: D.parts }, spots: D.spots, pois: D.pois }, 1);
       EKO.setTrails(map, [t]);
       EKO.showMarkers(map, t, (p) => track('view_spot', { trail_slug: D.slug, spot_name: p.name }));
     });

@@ -42,7 +42,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
   }).join('');
 
-  const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]) }));
+  const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [] }));
   const body = `<main>
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки в ${esc(city)}</nav>
 <h1>Екопътеки в ${esc(city)}</h1>
@@ -64,7 +64,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
       EKO.addLayers(map);
-      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords } }, i + 1));
+      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: t.parts } }, i + 1));
       EKO.setTrails(map, views);
       map.on('click', 'eko-hit', (e) => { const v = views.find((x) => x.n === e.features[0].id); if (v) location.href = '/pateki/' + encodeURIComponent(v.slug); });
       map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
