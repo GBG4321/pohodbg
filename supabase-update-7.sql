@@ -5,7 +5,7 @@
 -- =========================================================
 create table if not exists public.landmarks (
   id         uuid primary key default gen_random_uuid(),
-  kind       text not null default 'peak',              -- peak | fortress (ще добавяме още)
+  kind       text not null default 'peak',              -- peak | fortress | cave (ще добавяме още)
   name       text not null,
   lng        double precision not null,
   lat        double precision not null,

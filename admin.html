@@ -586,7 +586,7 @@ h3{margin:0 0 6px;font-size:14px}
         '<span class="chip ' + (x.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(EKO.lmKicker(x)) + ' · ' +
         (x.trails.length === 1 ? '1 пътека' : x.trails.length + ' пътеки') + '</span></div>' +
         '<button class="btn primary small" type="button" data-lmedit="' + i + '">Редактирай</button></div>';
-    }).join('') : '<p class="sub">Още няма. Добави връх или крепост.</p>';
+    }).join('') : '<p class="sub">Още няма. Добави връх, крепост или пещера.</p>';
     await mapReady;
     if (lmListMarkers) lmListMarkers.remove();
     lmListMarkers = lm ? null : EKO.landmarkMarkers(map, lms, (x) => { if (!ed && !lm) openLm(x); });
