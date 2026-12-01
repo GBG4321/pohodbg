@@ -48,7 +48,7 @@ window.EKO = (() => {
   function flagOf(list, kind) {
     const f = list.find((p) => p.type === kind);
     return f ? { text: f.text ?? DEF_FLAG[kind].text, icon: f.icon !== false, show: f.show !== false,
-      photo_url: f.photo_url || null, ptext: f.ptext || '', side: f.side === 'l' ? 'l' : 'r', style: f.style === 'parking' ? 'parking' : '' } : { ...DEF_FLAG[kind] };
+      photo_url: f.photo_url || null, ptext: f.ptext || '', credit: f.credit || '', side: f.side === 'l' ? 'l' : 'r', style: f.style === 'parking' ? 'parking' : '' } : { ...DEF_FLAG[kind] };
   }
 
   // ред от базата → обект за изгледа
@@ -256,17 +256,32 @@ window.EKO = (() => {
     return el;
   }
   // карта със снимка до точка; anchor = HTML на самата точка (номер, иконка или нищо при Старт/Финиш)
+  /* кредит за снимка: "Кредит: сайт" — ако е линк, показва само домейна */
+  function creditInfo(c) {
+    c = String(c || '').trim(); if (!c) return null;
+    let url = null, label = c;
+    if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(c)) {
+      url = /^https?:/i.test(c) ? c : 'https://' + c;
+      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch { url = null; }
+    }
+    return { url, label };
+  }
+  function creditHtml(c, asText) {
+    const k = creditInfo(c); if (!k) return '';
+    const v = k.url && !asText ? '<a href="' + esc(k.url) + '" target="_blank" rel="nofollow noopener">' + esc(k.label) + '</a>' : esc(k.label);
+    return '<small class="eko-credit">Кредит: ' + v + '</small>';
+  }
   function cardEl(o) {
     const el = document.createElement('div');
     el.className = 'eko-spot ' + (o.side === 'l' ? 'l' : 'r') + (o.extra ? ' ' + o.extra : '');
     const photo = o.photo_url ? '<img src="' + esc(o.photo_url) + '" alt="">' : 'Снимка';
     el.innerHTML = '<button type="button" class="eko-card" aria-label="' + esc(o.title) + '">' +
       '<div class="eko-photo">' + photo + '</div><div class="eko-text"><b>' + esc(o.title) + '</b>' +
-      (o.text ? '<span>' + esc(o.text) + '</span>' : '') + '</div></button>' + (o.anchor || '');
+      (o.text ? '<span>' + esc(o.text) + '</span>' : '') + (o.photo_url ? creditHtml(o.credit, true) : '') + '</div></button>' + (o.anchor || '');
     return el;
   }
   function spotEl(p, i) {
-    return cardEl({ side: p.side, photo_url: p.photo_url, title: (i + 1) + '. ' + p.name, text: p.text,
+    return cardEl({ side: p.side, photo_url: p.photo_url, title: (i + 1) + '. ' + p.name, text: p.text, credit: p.credit,
       anchor: '<span class="eko-pin" aria-hidden="true">' + (i + 1) + '</span>' });
   }
 
@@ -285,7 +300,7 @@ window.EKO = (() => {
       lb = document.createElement('div');
       lb.className = 'eko-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Снимки');
       lb.innerHTML = '<button type="button" class="eko-lb-x" aria-label="Затвори">×</button>' +
-        '<button type="button" class="eko-lb-prev" aria-label="Предишна">‹</button><figure><img alt=""><figcaption></figcaption></figure>' +
+        '<button type="button" class="eko-lb-prev" aria-label="Предишна">‹</button><figure><img alt=""><figcaption></figcaption><div class="eko-lb-credit"></div></figure>' +
         '<button type="button" class="eko-lb-next" aria-label="Следваща">›</button><span class="eko-lb-n"></span>';
       document.body.appendChild(lb);
     }
@@ -293,6 +308,7 @@ window.EKO = (() => {
     const img = lb.querySelector('img'), cap = lb.querySelector('figcaption'), n = lb.querySelector('.eko-lb-n');
     const show = () => {
       const g = items[i]; img.src = g.url; img.alt = g.caption || ''; cap.textContent = g.caption || '';
+      lb.querySelector('.eko-lb-credit').innerHTML = creditHtml(g.credit);
       n.textContent = (i + 1) + ' / ' + items.length;
       lb.querySelector('.eko-lb-prev').hidden = lb.querySelector('.eko-lb-next').hidden = items.length < 2;
     };
@@ -359,7 +375,7 @@ window.EKO = (() => {
     t.pois.forEach((p) => {
       if (!p.photo_url) { add(poiEl(p.type), p.at); return; }
       // обект със снимка: карта до иконката
-      const el = cardEl({ side: p.side, photo_url: p.photo_url, title: p.name || POI[p.type].name, text: p.text,
+      const el = cardEl({ side: p.side, photo_url: p.photo_url, title: p.name || POI[p.type].name, text: p.text, credit: p.credit,
         anchor: '<span class="eko-poi" role="img" aria-label="' + POI[p.type].name + '">' + POI[p.type].svg + '</span>' });
       front(el); add(el, p.at);
     });
@@ -367,7 +383,7 @@ window.EKO = (() => {
       const f = t[k];
       if (f.show && f.text) add(flagEl(k, f.text, f.icon, f.style), at, 'bottom');
       if (f.photo_url) {
-        const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, extra: 'flagcard' });
+        const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, credit: f.credit, extra: 'flagcard' });
         front(el); add(el, at);
       }
     });
@@ -507,5 +523,5 @@ window.EKO = (() => {
     });
   }
 
-  return { LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

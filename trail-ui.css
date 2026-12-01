@@ -128,3 +128,9 @@
 .eko-lm-trail i{flex:none;width:12px;height:12px;border-radius:999px}
 .eko-lm-trail b{display:block;font-size:14px}
 .eko-lm-trail small{display:block;font-size:13px;color:#5B635D}
+
+/* кредит за снимка */
+.eko-credit{display:block;margin-top:3px;font:400 10.5px/1.3 Inter,system-ui,sans-serif;color:#8A918B}
+.eko-credit a{color:inherit;text-decoration:underline}
+.eko-text .eko-credit{font-size:10px}
+.eko-lb-credit .eko-credit{color:#B9C0B8;font-size:12px;text-align:center}

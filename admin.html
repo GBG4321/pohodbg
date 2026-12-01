@@ -470,6 +470,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('gal-edit').innerHTML = ed.gallery.map((g, i) =>
       '<div class="gal-item" data-g="' + i + '"><img src="' + esc(g._preview || g.url) + '" alt="">' +
       '<input type="text" data-gcap maxlength="100" value="' + esc(g.caption) + '" placeholder="Надпис (по желание)" aria-label="Надпис">' +
+      '<input type="text" data-gcred maxlength="200" value="' + esc(g.credit || '') + '" placeholder="Кредит: сайт (по желание)" aria-label="Кредит">' +
       '<div class="gal-tools"><button type="button" data-gmove="-1" aria-label="Наляво"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
       '<button type="button" class="del" data-gdel aria-label="Премахни">×</button>' +
       '<button type="button" data-gmove="1" aria-label="Надясно"' + (i === ed.gallery.length - 1 ? ' disabled' : '') + '>›</button></div></div>').join('');
@@ -483,7 +484,7 @@ h3{margin:0 0 6px;font-size:14px}
     renderGallery();
   });
   $('gal-edit').addEventListener('input', (e) => {
-    const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcap]')) ed.gallery[Number(box.dataset.g)].caption = e.target.value;
+    const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcap]')) ed.gallery[Number(box.dataset.g)].caption = e.target.value; if (box && e.target.matches('[data-gcred]')) ed.gallery[Number(box.dataset.g)].credit = e.target.value;
   });
   $('gal-edit').addEventListener('click', (e) => {
     const box = e.target.closest('[data-g]'); if (!box) return;
@@ -608,7 +609,7 @@ h3{margin:0 0 6px;font-size:14px}
     closePreviewMarkers(); previewing = null;
     if (lmListMarkers) { lmListMarkers.remove(); lmListMarkers = null; }
     lm = { id: x ? x.id : null, kind: x ? x.kind : 'peak', at: x ? x.at.slice() : null, status: x ? x.status : 'draft',
-      trails: new Set(x ? x.trails : []), gallery: (x ? x.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '' })) };
+      trails: new Set(x ? x.trails : []), gallery: (x ? x.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '', credit: g.credit || '' })) };
     $('lm-title').textContent = x ? 'Редактирай: ' + x.name : 'Нова забележителност';
     $('lm-name').value = x ? x.name : ''; $('lm-ele').value = x && x.ele ? x.ele : ''; $('lm-about').value = x ? x.about : '';
     $('lm-delete').hidden = !x; lmDisarm();
@@ -677,6 +678,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('lm-gal').innerHTML = lm.gallery.map((g, i) =>
       '<div class="gal-item" data-g="' + i + '"><img src="' + esc(g._preview || g.url) + '" alt="">' +
       '<input type="text" data-gcap maxlength="100" value="' + esc(g.caption) + '" placeholder="Надпис (по желание)" aria-label="Надпис">' +
+      '<input type="text" data-gcred maxlength="200" value="' + esc(g.credit || '') + '" placeholder="Кредит: сайт (по желание)" aria-label="Кредит">' +
       '<div class="gal-tools"><button type="button" data-gmove="-1" aria-label="Наляво"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
       '<button type="button" class="del" data-gdel aria-label="Премахни">×</button>' +
       '<button type="button" data-gmove="1" aria-label="Надясно"' + (i === lm.gallery.length - 1 ? ' disabled' : '') + '>›</button></div></div>').join('');
@@ -690,7 +692,7 @@ h3{margin:0 0 6px;font-size:14px}
     renderLmGallery();
   });
   $('lm-gal').addEventListener('input', (e) => {
-    const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcap]')) lm.gallery[Number(box.dataset.g)].caption = e.target.value;
+    const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcap]')) lm.gallery[Number(box.dataset.g)].caption = e.target.value; if (box && e.target.matches('[data-gcred]')) lm.gallery[Number(box.dataset.g)].credit = e.target.value;
   });
   $('lm-gal').addEventListener('click', (e) => {
     const box = e.target.closest('[data-g]'); if (!box) return;
@@ -719,7 +721,7 @@ h3{margin:0 0 6px;font-size:14px}
       const row = { name, status, kind: lm.kind, lng: lm.at[0], lat: lm.at[1],
         elevation: lm.kind === 'peak' && Number.isFinite(ele) ? ele : null,
         about: $('lm-about').value.trim(),
-        gallery: lm.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim() })),
+        gallery: lm.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim(), ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}) })),
         trail_ids: [...lm.trails].filter((id) => views.some((v) => v.uuid === id)) };
       const res = lm.id ? await sb.from('landmarks').update(row).eq('id', lm.id) : await sb.from('landmarks').insert(row);
       if (res.error) throw new Error(/landmarks/.test(res.error.message || '') ? 'Базата няма таблицата. Пусни supabase-update-7.sql в SQL Editor.' : res.error.message);
@@ -793,7 +795,7 @@ h3{margin:0 0 6px;font-size:14px}
     ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
     renderMarking();
     $('f-marking-note').value = row?.marking_note || '';
-    ed.gallery = (Array.isArray(row?.gallery) ? row.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '' }));
+    ed.gallery = (Array.isArray(row?.gallery) ? row.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '', credit: g.credit || '' }));
     ed.hadGallery = Array.isArray(row?.gallery);
     renderGallery();
     $('f-pass').value = row?.passability || '';
@@ -1074,7 +1076,8 @@ h3{margin:0 0 6px;font-size:14px}
         '<div class="field"><label>Име</label><input type="text" data-k="name" value="' + esc(s.name) + '" placeholder="напр. Извор „Чочана“"></div>' +
         '<div class="field"><label>Кратък текст (до 80 знака)</label><input type="text" data-k="text" maxlength="80" value="' + esc(s.text) + '"></div>' +
         '<div class="row" style="align-items:flex-start"><div class="field" style="flex:1"><label>Снимка</label><div class="photo-box"><span class="ph">' +
-        (src ? '<img src="' + esc(src) + '" alt="">' : 'няма') + '</span><label class="btn ghost small" style="margin:0">Избери<input type="file" accept="image/*" data-photo="' + i + '" hidden></label></div></div>' +
+        (src ? '<img src="' + esc(src) + '" alt="">' : 'няма') + '</span><label class="btn ghost small" style="margin:0">Избери<input type="file" accept="image/*" data-photo="' + i + '" hidden></label></div>' +
+        '<input type="text" data-k="credit" maxlength="200" value="' + esc(s.credit || '') + '" placeholder="Кредит: сайт (по желание)" aria-label="Кредит за снимката" style="margin-top:8px"></div>' +
         '<div class="field" style="width:120px"><label>Карта отстрани</label><select data-k="side"><option value="r"' + (s.side !== 'l' ? ' selected' : '') + '>Дясно</option><option value="l"' + (s.side === 'l' ? ' selected' : '') + '>Ляво</option></select></div></div></div>';
     }).join('') : '<p class="sub">Още няма акценти.</p>';
   }
@@ -1138,6 +1141,7 @@ h3{margin:0 0 6px;font-size:14px}
       '<div class="field" style="width:110px"><label>Карта</label><select data-pk="side"><option value="r"' + (o.side !== 'l' ? ' selected' : '') + '>Дясно</option><option value="l"' + (o.side === 'l' ? ' selected' : '') + '>Ляво</option></select></div></div>' +
       (isPoi ? '<div class="field"><label>Име</label><input type="text" data-pk="name" maxlength="40" value="' + esc(o.name || '') + '" placeholder="' + esc(ph) + '"></div>' : '') +
       '<div class="field"><label>Кратък текст</label><input type="text" data-pk="' + (isPoi ? 'text' : 'ptext') + '" maxlength="80" value="' + esc(isPoi ? (o.text || '') : (o.ptext || '')) + '"></div>' +
+      '<div class="field"><label>Кредит за снимката</label><input type="text" data-pk="credit" maxlength="200" value="' + esc(o.credit || '') + '" placeholder="Кредит: сайт (по желание)"></div>' +
       '<p class="help" style="margin:0">Без снимка се показва само иконката.</p></div>';
   }
   function photoTarget(key) { return key[0] === 'p' ? ed.pois[Number(key.slice(1))] : ed[key]; }
@@ -1271,7 +1275,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
       const st = lineStats(coords);
       const row = {
-        ...(ed.gallery.length || ed.hadGallery ? { gallery: ed.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim() })) } : {}),
+        ...(ed.gallery.length || ed.hadGallery ? { gallery: ed.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim(), ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}) })) } : {}),
         name, status, color: ed.color,
         km: Math.round(st.km * 100) / 100,
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
@@ -1283,13 +1287,16 @@ h3{margin:0 0 6px;font-size:14px}
         region: $('f-region').value,
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         geometry: { type: 'LineString', coordinates: coords, editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs } },
-        spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r' })),
+        spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r',
+          ...(s.photo_url && (s.credit || '').trim() ? { credit: s.credit.trim() } : {}) })),
         pois: [
           ...ed.pois.map((p) => ({ type: p.type, at: p.at,
-            ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim() } : {}) })),
+            ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim(),
+              ...((p.credit || '').trim() ? { credit: p.credit.trim() } : {}) } : {}) })),
           ...['start', 'finish'].map((k) => ({ type: k, text: ed[k].text.trim(), icon: !!ed[k].icon, show: !!ed[k].show,
             ...(ed[k].style === 'parking' ? { style: 'parking' } : {}),
-            ...(ed[k].photo_url ? { photo_url: ed[k].photo_url, side: ed[k].side === 'l' ? 'l' : 'r', ptext: (ed[k].ptext || '').trim() } : {}) })),
+            ...(ed[k].photo_url ? { photo_url: ed[k].photo_url, side: ed[k].side === 'l' ? 'l' : 'r', ptext: (ed[k].ptext || '').trim(),
+              ...((ed[k].credit || '').trim() ? { credit: ed[k].credit.trim() } : {}) } : {}) })),
           ...ed.labels.filter((l) => l.text.trim()).map((l) => ({ type: 'label', text: l.text.trim(), at: l.at }))
         ]
       };

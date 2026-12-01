@@ -52,10 +52,20 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="/trail-ui.css">`;
 
+  // кредит за снимка (линк → само домейна, rel=nofollow)
+  const credit = (c) => {
+    c = String(c || '').trim(); if (!c) return '';
+    let url = null, label = c;
+    if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(c)) {
+      url = /^https?:/i.test(c) ? c : 'https://' + c;
+      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch { url = null; }
+    }
+    return `<small class="eko-credit">Кредит: ${url ? `<a href="${esc(url)}" target="_blank" rel="nofollow noopener">${esc(label)}</a>` : esc(label)}</small>`;
+  };
   const sec = (h, txt) => txt ? `<h2>${h}</h2><p>${esc(txt)}</p>` : '';
   const spotsHtml = spots.length ? `<h2>Забележителности по пътя</h2><div class="spots">${spots.map((s, i) => `
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
-<div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}</div></article>`).join('')}</div>` : '';
+<div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.photo_url ? credit(s.credit) : ''}</div></article>`).join('')}</div>` : '';
   const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
