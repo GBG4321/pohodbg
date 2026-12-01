@@ -940,11 +940,11 @@ h3{margin:0 0 6px;font-size:14px}
   function colorParts() {
     const parts = []; let off = 0;
     ed.segs.forEach((sg, k) => {
-      const c = ed.cols[k] && ed.cols[k] !== ed.color ? ed.cols[k] : null;
+      const c = ed.cols[k] || null;   // оцветеният участък пази цвета си, дори да смениш основния
       if (!parts.length || parts[parts.length - 1].c !== c) parts.push({ i: off, c });
       off += sg.length - 1;
     });
-    return parts.some((x) => x.c) ? { parts } : {};
+    return parts.some((x) => x.c && x.c !== ed.color) ? { parts } : {};
   }
 
   /* маршрут */
