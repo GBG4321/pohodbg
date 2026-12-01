@@ -160,7 +160,7 @@ function errorPage(status) {
 function send(res, out, cache) {
   res.statusCode = out.status;
   res.setHeader('Content-Type', out.type || 'text/html; charset=utf-8');
-  if (out.status === 200) res.setHeader('Cache-Control', cache || 'public, s-maxage=300, stale-while-revalidate=86400');
+  if (out.status === 200) res.setHeader('Cache-Control', cache || 'public, s-maxage=60, stale-while-revalidate=30');
   res.end(out.html);
 }
 
