@@ -239,17 +239,26 @@ window.EKO = (() => {
       .filter((x) => x.coords.length > 1);
   }
   function setTrails(map, trails) {
-    // всички парчета на една пътека имат едно и също id → избирането/осветяването работи за цялата пътека
+    // всяко цветно парче има свое id (n*1000 + k); properties.n е номерът на пътеката.
+    // setFocus осветява всички парчета на пътеката.
+    const pieces = {};
     map.getSource('eko-trails').setData({ type: 'FeatureCollection', features: trails.filter((t) => t.coords.length > 1).flatMap((t) =>
-      colorPieces(t).map((pc) => ({ type: 'Feature', id: t.n, properties: { color: pc.color, status: t.status || 'published', name: t.name },
-        geometry: { type: 'LineString', coordinates: pc.coords } }))) });
+      colorPieces(t).map((pc, k) => {
+        const id = t.n * 1000 + k; (pieces[t.n] = pieces[t.n] || []).push(id);
+        return { type: 'Feature', id, properties: { n: t.n, color: pc.color, status: t.status || 'published', name: t.name },
+          geometry: { type: 'LineString', coordinates: pc.coords } };
+      })) });
+    map._ekoPieces = pieces;
+    if (focused.length) setFocus(map, focusedN);   // запазва осветяването след смяна на данните
   }
-  let focused = [];
+  let focused = [], focusedN = null;   // focused: id-та на парчетата; focusedN: каквото е подадено на setFocus
   // n: номер на пътека, масив от номера (свързани пътеки) или null (без фокус)
   function setFocus(map, n) {
     focused.forEach((id) => map.setFeatureState({ source: 'eko-trails', id }, { selected: false }));
     const on = n !== null && n !== undefined;
-    focused = !on ? [] : Array.isArray(n) ? n.slice() : [n];
+    focusedN = on ? n : null;
+    const P = map._ekoPieces || {};
+    focused = (!on ? [] : Array.isArray(n) ? n : [n]).flatMap((x) => P[x] || [x * 1000]);
     focused.forEach((id) => map.setFeatureState({ source: 'eko-trails', id }, { selected: true }));
     const op = !on ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
@@ -542,5 +551,7 @@ window.EKO = (() => {
     });
   }
 
-  return { creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  // номер на пътеката от кликнат обект на картата
+  const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
+  return { trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

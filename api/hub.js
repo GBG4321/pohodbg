@@ -66,7 +66,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
       EKO.addLayers(map);
       const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: t.parts } }, i + 1));
       EKO.setTrails(map, views);
-      map.on('click', 'eko-hit', (e) => { const v = views.find((x) => x.n === e.features[0].id); if (v) location.href = '/pateki/' + encodeURIComponent(v.slug); });
+      map.on('click', 'eko-hit', (e) => { const v = views.find((x) => x.n === EKO.trailN(e.features[0])); if (v) location.href = '/pateki/' + encodeURIComponent(v.slug); });
       map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
     });
