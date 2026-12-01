@@ -71,10 +71,14 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 
   const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, spots, pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
-    passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null };
+    passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null,
+    marking_season: Array.isArray(t.marking_season) ? t.marking_season : [] };
   const MARK = { 'Червена': '#C62828', 'Синя': '#1E5FB4', 'Зелена': '#2E7D32', 'Жълта': '#F2B705', 'Без маркировка': null };
   const marks = (Array.isArray(t.marking) ? t.marking : []).filter((m) => m in MARK);
-  const markingBlock = marks.length || t.marking_note ? `<div class="eko-marking"><h2>Маркировка</h2><div class="eko-mark-row">${marks.map((m) =>
+  const SEASON_ICON = { 'Лятна': '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#E0A100" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>', 'Зимна': '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#3A8DD8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5"/></svg>' };
+  const seasons = (Array.isArray(t.marking_season) ? t.marking_season : []).filter((m) => m === 'Лятна' || m === 'Зимна');
+  const markingBlock = marks.length || t.marking_note || seasons.length ? `<div class="eko-marking"><h2>Маркировка</h2>${
+    seasons.length ? `<div class="eko-season">${seasons.map((x) => `<span>${SEASON_ICON[x]}${esc(x)} маркировка</span>`).join('')}</div>` : ''}<div class="eko-mark-row">${marks.map((m) =>
     `<span class="eko-mark-item"><span class="eko-mark${MARK[m] ? '' : ' none'}" aria-hidden="true">${MARK[m] ? `<i style="background:${MARK[m]}"></i>` : ''}</span>${esc(m)}</span>`).join('')}</div>${
     t.marking_note ? `<p class="eko-mark-note">${esc(t.marking_note)}</p>` : ''}</div>` : '';
   // блокът се рисува в браузъра от trail-ui.js; тук е текстов вариант за Google

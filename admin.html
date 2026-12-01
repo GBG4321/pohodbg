@@ -285,6 +285,7 @@ h3{margin:0 0 6px;font-size:14px}
             <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
         </div>
         <div class="field"><label>Маркировка</label><div class="mark-chips" id="f-marking" role="group" aria-label="Маркировка"></div></div>
+        <div class="field"><label>Сезон на маркировката (по желание)</label><div class="mark-chips" id="f-season" role="group" aria-label="Сезон на маркировката"></div></div>
         <div class="field"><label for="f-marking-note">Бележка за маркировката (по желание)</label><input id="f-marking-note" type="text" maxlength="120" placeholder="напр. На места избеляла след моста"></div>
         <div class="field"><label for="f-pass">Проходимост</label><select id="f-pass"><option value="">— няма информация —</option></select></div>
         <button class="btn ghost small" type="button" id="calc-time" style="margin:-4px 0 14px">Попълни времето от маршрута</button>
@@ -499,6 +500,16 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-marking').innerHTML = EKO.MARKING.map((m) =>
       '<button type="button" data-mark="' + m.id + '" aria-pressed="' + ed.marking.includes(m.id) + '">' + EKO.markSwatch(m) + m.id + '</button>').join('');
   }
+  function renderSeason() {
+    $('f-season').innerHTML = EKO.SEASONS.map((m) =>
+      '<button type="button" data-season="' + m.id + '" aria-pressed="' + ed.season.includes(m.id) + '">' + m.icon + m.id + '</button>').join('');
+  }
+  $('f-season').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-season]'); if (!b || !ed) return;
+    const id = b.dataset.season;
+    ed.season = ed.season.includes(id) ? ed.season.filter((x) => x !== id) : [...ed.season, id];
+    renderSeason();
+  });
   $('f-marking').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mark]'); if (!b || !ed) return;
     const id = b.dataset.mark;
@@ -794,6 +805,9 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-region').value = EKO.regionOf(row?.region).id;
     ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
     renderMarking();
+    ed.season = Array.isArray(row?.marking_season) ? row.marking_season.slice() : [];
+    ed.hadSeason = Array.isArray(row?.marking_season);
+    renderSeason();
     $('f-marking-note').value = row?.marking_note || '';
     ed.gallery = (Array.isArray(row?.gallery) ? row.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '', credit: g.credit || '' }));
     ed.hadGallery = Array.isArray(row?.gallery);
@@ -1281,6 +1295,7 @@ h3{margin:0 0 6px;font-size:14px}
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
         level: $('f-level').value,
         marking: ed.marking, marking_note: $('f-marking-note').value.trim() || null,
+        ...(ed.season.length || ed.hadSeason ? { marking_season: ed.season } : {}),
         ...(($('f-pass').value || '') !== ed.passOrig
           ? { passability: $('f-pass').value || null, passability_by: null, passability_comment: null, passability_photo: null,
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
@@ -1311,7 +1326,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
       if (res.error) {
         const m = res.error.message || '';
-        throw new Error(/gallery/.test(m) ? 'Базата няма полето за галерия. Пусни supabase-update-6.sql в SQL Editor.' : /marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
+        throw new Error(/marking_season/.test(m) ? 'Базата няма полето за лятна/зимна маркировка. Пусни supabase-update-8.sql в SQL Editor.' : /gallery/.test(m) ? 'Базата няма полето за галерия. Пусни supabase-update-6.sql в SQL Editor.' : /marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
       }
       toast(status === 'published' ? 'Публикувано: ' + res.data.name : 'Черновата е запазена.');
       closeEditor();

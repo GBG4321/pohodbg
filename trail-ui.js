@@ -10,6 +10,11 @@ window.EKO = (() => {
     { name: 'Черен',   hex: '#1C211E' }
   ];
   const DEFAULT_COLOR = PALETTE[0].hex;
+  // сезон на маркировката (по желание): лятна / зимна
+  const SEASONS = [
+    { id: 'Лятна', icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#E0A100" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>' },
+    { id: 'Зимна', icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#3A8DD8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5"/></svg>' }
+  ];
   const MARKING = [
     { id: 'Червена', hex: '#C62828' },
     { id: 'Синя',    hex: '#1E5FB4' },
@@ -65,6 +70,7 @@ window.EKO = (() => {
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
       marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '',
+      markingSeason: Array.isArray(r.marking_season) ? r.marking_season.filter((m) => SEASONS.some((x) => x.id === m)) : [],
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
@@ -406,10 +412,12 @@ window.EKO = (() => {
     return '<span class="eko-mark" aria-hidden="true"><i style="background:' + m.hex + '"></i></span>';
   }
   function markingHtml(t) {
-    if (!t.marking.length && !t.markingNote) return '';
+    const seasons = (t.markingSeason || []).map((id) => SEASONS.find((x) => x.id === id)).filter(Boolean);
+    if (!t.marking.length && !t.markingNote && !seasons.length) return '';
     const items = t.marking.map((id) => MARKING.find((x) => x.id === id));
-    return '<div class="eko-marking"><h3>Маркировка</h3><div class="eko-mark-row">' +
-      items.map((m) => '<span class="eko-mark-item">' + markSwatch(m) + esc(m.id) + '</span>').join('') + '</div>' +
+    return '<div class="eko-marking"><h3>Маркировка</h3>' +
+      (seasons.length ? '<div class="eko-season">' + seasons.map((x) => '<span>' + x.icon + esc(x.id) + ' маркировка</span>').join('') + '</div>' : '') +
+      (items.length ? '<div class="eko-mark-row">' + items.map((m) => '<span class="eko-mark-item">' + markSwatch(m) + esc(m.id) + '</span>').join('') + '</div>' : '') +
       (t.markingNote ? '<p class="eko-mark-note">' + esc(t.markingNote) + '</p>' : '') + '</div>';
   }
 
@@ -523,5 +531,5 @@ window.EKO = (() => {
     });
   }
 
-  return { creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
