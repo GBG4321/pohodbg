@@ -426,7 +426,7 @@ window.EKO = (() => {
   // етикети с имената на пътеките върху картата; onPick(t) при клик; връща { remove, show(bool) }
   // табелки с имената: отдалеч (под TAG_Z) са скрити, за да не претрупват картата;
   // при посочване на пътека с мишката табелката ѝ се показва веднага
-  const TAG_Z = 12;
+  const TAG_Z = 11;
   function nameTags(map, trails, onPick) {
     const byN = {};
     const ms = trails.filter((t) => t.coords.length > 1).map((t) => {
