@@ -32,6 +32,18 @@ const regionId = (t) => (REGIONS[t.region] ? t.region : 'rusenski-lom');
 const regionName = (t) => REGIONS[regionId(t)];
 // маршрут до връх (в името има "връх", "вр." или "в.") → "Маршрут", иначе "Екопътека"
 const isPeakRoute = (t) => /връх|(^|[\s(–-])вр?\.\s*\S/i.test(String(t && t.name || ''));
+// върхът от името (последният, т.е. целта): "в. Ботев" → "връх Ботев", "Царев връх" → "Царев връх"
+const peakOf = (t) => {
+  const segs = String(t && t.name || '').split(/\s*[–—]\s*|\s+-\s*|\s*-\s+/);
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i].trim();
+    let m = s.match(/(?:^|\s)(?:връх|вр\.|в\.)\s*(\S.*)$/i);
+    if (m) return 'връх ' + m[1].trim();
+    m = s.match(/(\S+\s+връх)(?=\s|$)/i);
+    if (m) return m[1];
+  }
+  return '';
+};
 const trailKind = (t) => (isPeakRoute(t) ? 'Маршрут' : 'Екопътека');
 // шаблонът за всички пътеки: "<Екопътека|Маршрут> <име> в <регион> | Pohod.bg"
 const trailTitle = (t) => trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
@@ -171,4 +183,4 @@ function send(res, out, cache) {
 
 // "↑ 750 м · ↓ 120 м" от geometry.elev (ако е изчислена)
 const elevTxt = (t) => { const e = t && t.geometry && t.geometry.elev; return e && Number.isFinite(e.up) ? '↑ ' + e.up + ' м · ↓ ' + e.down + ' м' : ''; };
-module.exports = { isPeakRoute, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
+module.exports = { peakOf, isPeakRoute, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
