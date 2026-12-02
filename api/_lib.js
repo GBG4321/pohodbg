@@ -131,6 +131,8 @@ p{margin:0 0 12px;max-width:68ch;white-space:pre-line}
 .card .meta{font-size:14px;color:var(--muted);margin:0 0 8px}
 .card p{font-size:15px;margin:0;color:#3E4540;white-space:normal}
 footer{max-width:860px;margin:0 auto;padding:24px 20px 40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+footer p{margin:0 0 4px}
+footer a{color:inherit}
 @media(max-width:600px){
   body{font-size:16px}
   #map{height:320px;border-radius:14px}
@@ -159,7 +161,7 @@ ${ANALYTICS}
 <body>
 <header class="top"><div class="in"><a class="brand" href="/">${LOGO}Pohod.bg</a><a class="map-link" href="/">Карта на пътеките</a></div></header>
 ${body}
-<footer>Pohod.bg · Поход за всеки</footer>
+<footer><p>© Copyright Pohod.bg 2026. Всички права запазени.</p><p>Контакт: <a href="mailto:pohodbg@gmail.com">pohodbg@gmail.com</a></p></footer>
 </body>
 </html>` };
 }
