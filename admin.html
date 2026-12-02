@@ -1343,7 +1343,8 @@ h3{margin:0 0 6px;font-size:14px}
   function seoPreview() {
     const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '');
     const region = EKO.regionOf($('f-region').value).name;
-    $('seo-preview').textContent = base ? 'В Google: Екопътека ' + base + ' в ' + region + ' | Pohod.bg' : '';
+    const kind = /връх|(^|[\s(–-])вр?\.\s*\S/i.test(base) ? 'Маршрут' : 'Екопътека';
+    $('seo-preview').textContent = base ? 'В Google: ' + kind + ' ' + base + ' в ' + region + ' | Pohod.bg' : '';
   }
   $('f-name').addEventListener('input', seoPreview);
   $('f-region').innerHTML = EKO.REGIONS.map((r) => '<option value="' + r.id + '">' + r.name + '</option>').join('');

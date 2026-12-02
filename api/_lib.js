@@ -30,9 +30,12 @@ function shorten(text, max) {
 const baseName = (name) => String(name || '').replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '').trim();
 const regionId = (t) => (REGIONS[t.region] ? t.region : 'rusenski-lom');
 const regionName = (t) => REGIONS[regionId(t)];
-// шаблонът за всички пътеки: "Екопътека <име> в <регион> | Pohod.bg"
-const trailTitle = (t) => 'Екопътека ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
-const trailH1 = (t) => 'Екопътека ' + baseName(t.name);
+// маршрут до връх (в името има "връх", "вр." или "в.") → "Маршрут", иначе "Екопътека"
+const isPeakRoute = (t) => /връх|(^|[\s(–-])вр?\.\s*\S/i.test(String(t && t.name || ''));
+const trailKind = (t) => (isPeakRoute(t) ? 'Маршрут' : 'Екопътека');
+// шаблонът за всички пътеки: "<Екопътека|Маршрут> <име> в <регион> | Pohod.bg"
+const trailTitle = (t) => trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
+const trailH1 = (t) => trailKind(t) + ' ' + baseName(t.name);
 
 async function sbGet(query) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/trails?' + query, { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
@@ -168,4 +171,4 @@ function send(res, out, cache) {
 
 // "↑ 750 м · ↓ 120 м" от geometry.elev (ако е изчислена)
 const elevTxt = (t) => { const e = t && t.geometry && t.geometry.elev; return e && Number.isFinite(e.up) ? '↑ ' + e.up + ' м · ↓ ' + e.down + ' м' : ''; };
-module.exports = { elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
+module.exports = { isPeakRoute, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };

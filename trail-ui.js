@@ -363,7 +363,7 @@ window.EKO = (() => {
     const h = heading || 'h3';
     return '<div class="eko-gallery"><' + h + '>Снимки</' + h + '><div class="eko-gal-grid">' + t.gallery.map((g, i) =>
       '<button type="button" class="eko-gal-item" data-gi="' + i + '" aria-label="Отвори снимка ' + (i + 1) + '">' +
-      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ((t.altPrefix || 'Снимка от екопътека ') + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
+      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ((t.altPrefix || (/връх|(^|[\s(–-])вр?\.\s*\S/i.test(t.name || '') ? 'Снимка от маршрут ' : 'Снимка от екопътека ')) + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
   }
   let lb = null;
   function openLightbox(items, start) {

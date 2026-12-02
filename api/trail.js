@@ -27,13 +27,13 @@ function trailPage(t, others) {
   const h1 = L.trailH1(t);
   const level = t.level ? t.level.toLowerCase() : '';
   const description = L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
-  const lead = `Екопътека (еко пътека) в ${region}.`;
+  const lead = L.isPeakRoute(t) ? `Маршрут в ${region}.` : `Екопътека (еко пътека) в ${region}.`;
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
   const spots = Array.isArray(t.spots) ? t.spots : [];
   const start = coords[0];
   const hubUrl = '/ekopateki/' + L.regionId(t);
   const hubName = 'Екопътеки в ' + region;
-  const alt = (s) => `${s.name} – екопътека ${base}, ${region}`;
+  const alt = (s) => `${s.name} – ${L.trailKind(t).toLowerCase()} ${base}, ${region}`;
 
   const ld = [
     {
