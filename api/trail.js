@@ -2,6 +2,22 @@
 const L = require('./_lib');
 const { esc, fmtKm } = L;
 
+// до ~40 равномерно взети точки от линията (за бързо сравнение на разстояния)
+function sample(c) {
+  c = Array.isArray(c) ? c : [];
+  const step = Math.max(1, Math.floor(c.length / 40));
+  return c.filter((_, i) => i % step === 0 || i === c.length - 1);
+}
+// най-малкото разстояние (в км) между две пътеки
+function closest(a, b) {
+  if (!a.length || !b.length) return Infinity;
+  let best = Infinity;
+  for (const p of a) for (const q of b) {
+    const kx = Math.cos(((p[1] + q[1]) / 2) * Math.PI / 180) * 111.32, dx = (p[0] - q[0]) * kx, dy = (p[1] - q[1]) * 110.57;
+    const d = dx * dx + dy * dy; if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
   const region = L.regionName(t);
@@ -66,7 +82,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const spotsHtml = spots.length ? `<h2>Забележителности по пътя</h2><div class="spots">${spots.map((s, i) => `
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.photo_url ? credit(s.credit) : ''}</div></article>`).join('')}</div>` : '';
-  const othersHtml = others.length ? `<h2>Още екопътеки</h2><ul class="more">${others.map((o) =>
+  const othersHtml = others.length ? `<h2>Още пътеки в ${esc(L.regionName(t))}</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
 
   const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots, pois: t.pois || [],
@@ -158,13 +174,16 @@ module.exports = async (req, res) => {
     else {
       const [rows, all] = await Promise.all([
         L.sbGet('slug=eq.' + encodeURIComponent(slug) + '&status=eq.published&select=*&limit=1'),
-        L.sbGet('status=eq.published&select=*&order=name')
+        L.sbGet('status=eq.published&select=slug,name,km,hours,region,geometry&order=name')
       ]);
       if (!rows.length) out = L.errorPage(404);
       else {
         const t = rows[0], reg = L.regionId(t);
-        // "още пътеки": първо от същия регион
-        const others = all.filter((o) => o.slug !== slug).sort((a, b) => (L.regionId(b) === reg) - (L.regionId(a) === reg));
+        // "още пътеки": до 5 от същия регион, най-близките до тази пътека
+        const here = sample(t.geometry?.coordinates);
+        const others = all.filter((o) => o.slug !== slug && L.regionId(o) === reg)
+          .map((o) => ({ o, d: closest(here, sample(o.geometry?.coordinates)) }))
+          .sort((a, b) => a.d - b.d).slice(0, 5).map((x) => x.o);
         out = trailPage(t, others.map((o) => ({ slug: o.slug, name: o.name, km: o.km, hours: o.hours })));
       }
     }
