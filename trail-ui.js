@@ -265,13 +265,16 @@ window.EKO = (() => {
     map.addLayer({ id: 'eko-dim', type: 'fill', source: 'eko-world',
       paint: { 'fill-color': '#7C817D', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 400 } } }, below);
     map.addSource('eko-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    const width = ['case', ['boolean', ['feature-state', 'selected'], false], 6, 4];
+    // вид "маркировка": бяла лента с тънък тъмен кант и пунктир в цвета на маркировката
+    const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
+    map.addLayer({ id: 'eko-case', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': 'rgba(28,33,30,0.35)', 'line-width': sel(11, 8) } }, below);
     map.addLayer({ id: 'eko-halo', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 12, 8] } }, below);
+      paint: { 'line-color': '#ffffff', 'line-width': sel(9, 6.5) } }, below);
     map.addLayer({ id: 'eko-line', type: 'line', source: 'eko-trails', filter: ['!=', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width } }, below);
+      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'color'], 'line-width': sel(5, 3.5), 'line-dasharray': [1.6, 1.1] } }, below);
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-dasharray': [2, 1.5] } }, below);
+      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'color'], 'line-width': sel(5, 3.5), 'line-dasharray': [0.5, 1.2] } }, below);
     map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
   }
@@ -306,7 +309,7 @@ window.EKO = (() => {
     focused = (!on ? [] : Array.isArray(n) ? n : [n]).flatMap((x) => P[x] || [x * 1000]);
     focused.forEach((id) => map.setFeatureState({ source: 'eko-trails', id }, { selected: true }));
     const op = !on ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
-    ['eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
+    ['eko-case', 'eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
     map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
 
