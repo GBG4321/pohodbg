@@ -139,3 +139,7 @@
 .eko-season{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .eko-season span{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 8px;border-radius:999px;background:#F2F4EF;font-size:13px;font-weight:600;color:#1C211E}
 .eko-season svg{flex:none}
+
+/* табелки с имена: скрити отдалеч, показват се при посочване */
+.eko-tags-far .eko-tag:not(.peek){display:none}
+.eko-tag.peek{z-index:3}

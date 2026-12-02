@@ -421,20 +421,38 @@ window.EKO = (() => {
     return coords[coords.length - 1];
   }
   // етикети с имената на пътеките върху картата; onPick(t) при клик; връща { remove, show(bool) }
+  // табелки с имената: отдалеч (под TAG_Z) са скрити, за да не претрупват картата;
+  // при посочване на пътека с мишката табелката ѝ се показва веднага
+  const TAG_Z = 12;
   function nameTags(map, trails, onPick) {
+    const byN = {};
     const ms = trails.filter((t) => t.coords.length > 1).map((t) => {
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'eko-tag';
       el.innerHTML = '<i style="background:' + t.color + '"></i><span>' + esc(t.name) + '</span>';
       el.setAttribute('aria-label', 'Отвори ' + t.name);
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(t); });
-      return new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);
+      const m = new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);
+      byN[t.n] = el;
+      return m;
     });
+    const box = map.getContainer();
+    const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
+    let peek = null;
+    const setPeek = (el) => { if (peek === el) return; if (peek) peek.classList.remove('peek'); peek = el; if (el) el.classList.add('peek'); };
+    const onMove = (e) => setPeek(byN[trailN(e.features[0])] || null);
+    const onLeave = () => setPeek(null);
+    map.on('zoom', onZoom); onZoom();
+    if (map.getLayer('eko-hit')) { map.on('mousemove', 'eko-hit', onMove); map.on('mouseleave', 'eko-hit', onLeave); }
     return {
-      remove: () => ms.forEach((m) => m.remove()),
+      remove: () => {
+        ms.forEach((m) => m.remove());
+        map.off('zoom', onZoom); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
+      },
       show: (on) => ms.forEach((m) => { m.getElement().style.display = on ? '' : 'none'; })
     };
   }
+
 
   // всички маркери на избрана пътека; връща функция за махане
   function showMarkers(map, t, onSpot) {
