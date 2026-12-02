@@ -67,6 +67,7 @@ window.EKO = (() => {
       color: isColor(r.color) ? r.color : DEFAULT_COLOR,
       coords: (r.geometry?.coordinates || []).map((c) => [c[0], c[1]]),
       // участъци в друг цвят: [{ i: индекс на първата точка, c: цвят или null = основният }]
+      elev: r.geometry?.elev && Number.isFinite(r.geometry.elev.up) ? r.geometry.elev : null,
       parts: Array.isArray(r.geometry?.parts) ? r.geometry.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [],
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
@@ -92,6 +93,50 @@ window.EKO = (() => {
     const l = (map.getStyle().layers || []).find((x) => x.type === 'symbol');
     return l ? l.id : undefined;
   }
+
+  /* ---------- денивелация от релефните данни (Terrain Tiles, terrarium) ---------- */
+  const DEM_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png', DEM_Z = 13;
+  const demTiles = new Map();
+  function demTile(x, y) {
+    const key = x + '/' + y;
+    if (!demTiles.has(key)) demTiles.set(key, (async () => {
+      const r = await fetch(DEM_URL.replace('{z}', DEM_Z).replace('{x}', x).replace('{y}', y), { mode: 'cors' });
+      if (!r.ok) throw new Error('DEM ' + r.status);
+      const bmp = await createImageBitmap(await r.blob());
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+      return { w: c.width, d: g.getImageData(0, 0, c.width, c.height).data };
+    })());
+    return demTiles.get(key);
+  }
+  async function demAt(lng, lat) {
+    const n = 2 ** DEM_Z, fx = (lng + 180) / 360 * n;
+    const rad = lat * Math.PI / 180, fy = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+    const tx = Math.floor(fx), ty = Math.floor(fy), t = await demTile(tx, ty);
+    const px = (fx - tx) * t.w - 0.5, py = (fy - ty) * t.w - 0.5;
+    const h = (x, y) => { x = Math.min(t.w - 1, Math.max(0, x)); y = Math.min(t.w - 1, Math.max(0, y)); const i = (y * t.w + x) * 4; return t.d[i] * 256 + t.d[i + 1] + t.d[i + 2] / 256 - 32768; };
+    const x0 = Math.floor(px), y0 = Math.floor(py), ax = px - x0, ay = py - y0;
+    return h(x0, y0) * (1 - ax) * (1 - ay) + h(x0 + 1, y0) * ax * (1 - ay) + h(x0, y0 + 1) * (1 - ax) * ay + h(x0 + 1, y0 + 1) * ax * ay;
+  }
+  const geoDist = (a, b) => { const k = Math.cos((a[1] + b[1]) / 2 * Math.PI / 180) * 111320, dx = (a[0] - b[0]) * k, dy = (a[1] - b[1]) * 110570; return Math.sqrt(dx * dx + dy * dy); };
+  // изкачване/спускане (м) по линията: точки през ~25 м, изглаждане и праг 4 м срещу "шума" на данните
+  async function elevationOf(coords) {
+    if (!coords || coords.length < 2) return null;
+    const pts = [coords[0]];
+    for (let i = 1; i < coords.length; i++) {
+      const a = coords[i - 1], b = coords[i], d = geoDist(a, b), n = Math.floor(d / 25);
+      for (let k = 1; k <= n; k++) pts.push([a[0] + (b[0] - a[0]) * k / (n + 1), a[1] + (b[1] - a[1]) * k / (n + 1)]);
+      pts.push(b);
+    }
+    const step = Math.max(1, Math.ceil(pts.length / 4000));   // най-много ~4000 точки
+    const P = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const raw = await Promise.all(P.map((p) => demAt(p[0], p[1])));
+    const sm = raw.map((_, i) => { let s = 0, c = 0; for (let k = Math.max(0, i - 2); k <= Math.min(raw.length - 1, i + 2); k++) { s += raw[k]; c++; } return s / c; });
+    let up = 0, down = 0, ref = sm[0];
+    for (const h of sm) { if (h - ref >= 4) { up += h - ref; ref = h; } else if (ref - h >= 4) { down += ref - h; ref = h; } }
+    return { up: Math.round(up), down: Math.round(down), min: Math.round(Math.min(...sm)), max: Math.round(Math.max(...sm)) };
+  }
+  const elevTxt = (e) => (e && Number.isFinite(e.up) ? '↑ ' + e.up + ' м · ↓ ' + e.down + ' м' : '');
 
   /* ---------- забележителности (върхове, крепости…) ---------- */
   const W = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -553,5 +598,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

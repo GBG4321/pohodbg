@@ -83,7 +83,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.photo_url ? credit(s.credit) : ''}</div></article>`).join('')}</div>` : '';
   const othersHtml = others.length ? `<h2>Още пътеки в ${esc(L.regionName(t))}</h2><ul class="more">${others.map((o) =>
-    `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}</span></a></li>`).join('')}</ul>` : '';
+    `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}${L.elevTxt(o) ? ' · ' + esc(L.elevTxt(o).split(' · ')[0]) : ''}</span></a></li>`).join('')}</ul>` : '';
 
   const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots, pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
@@ -104,7 +104,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <h1>${esc(h1)}</h1>
 <p class="lead">${esc(lead)}</p>
 <div class="stats">
-  <div class="stat"><span>Дължина</span><b>${esc(km)}</b></div>
+  <div class="stat"><span>Дължина</span><b>${esc(km)}</b>${L.elevTxt(t) ? `<small class="elev">${esc(L.elevTxt(t))}</small>` : ''}</div>
   <div class="stat"><span>Време</span><b>${esc(t.hours || '—')}</b></div>
   <div class="stat level"><span>Трудност</span><b>${esc(t.level || '—')}</b></div>
 </div>
@@ -184,7 +184,7 @@ module.exports = async (req, res) => {
         const others = all.filter((o) => o.slug !== slug && L.regionId(o) === reg)
           .map((o) => ({ o, d: closest(here, sample(o.geometry?.coordinates)) }))
           .sort((a, b) => a.d - b.d).slice(0, 5).map((x) => x.o);
-        out = trailPage(t, others.map((o) => ({ slug: o.slug, name: o.name, km: o.km, hours: o.hours })));
+        out = trailPage(t, others.map((o) => ({ slug: o.slug, name: o.name, km: o.km, hours: o.hours, geometry: { elev: o.geometry?.elev } })));
       }
     }
   } catch (err) {

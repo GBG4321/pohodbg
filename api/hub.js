@@ -39,7 +39,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
     const h = L.trailH1(t);
     return `<a class="card" href="/pateki/${encodeURIComponent(t.slug)}">
 <div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
-<div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
+<div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}${L.elevTxt(t) ? ' · ' + esc(L.elevTxt(t).split(' · ')[0]) : ''}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
   }).join('');
 
   const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [] }));

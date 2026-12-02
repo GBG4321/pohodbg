@@ -188,6 +188,7 @@ h3{margin:0 0 6px;font-size:14px}
         <button class="btn primary small" type="button" id="new-trail">+ Добави нова пътека</button>
       </div>
       <button class="reports-link" type="button" id="open-reports" hidden></button>
+      <button class="btn ghost small" type="button" id="calc-elev" hidden style="margin:0 0 12px"></button>
       <div id="trail-items"><p class="sub">Зареждане…</p></div>
       <div class="row" style="justify-content:space-between;margin:24px 0 14px">
         <h2 style="margin:0">Забележителности</h2>
@@ -445,6 +446,7 @@ h3{margin:0 0 6px;font-size:14px}
     const { data, error } = await sb.from('trails').select('*').order('updated_at', { ascending: false });
     if (error) { $('trail-items').innerHTML = '<p class="sub">Грешка при зареждане: ' + esc(error.message) + '</p>'; return; }
     rows = data;
+    updateElevBtn();
     loadReports();
     loadLandmarks();
     views = rows.map((r, i) => EKO.fromRow(r, i + 1));
@@ -587,6 +589,33 @@ h3{margin:0 0 6px;font-size:14px}
     reports = reports.filter((x) => x.id !== id);
     $('open-reports').innerHTML = 'Отзиви за проходимост <span class="cnt">' + reports.length + '</span>';
     renderReports();
+  });
+
+  /* ---------- денивелация за всички пътеки без нея ---------- */
+  const noElev = () => rows.filter((r) => !(r.geometry?.elev && Number.isFinite(r.geometry.elev.up)) && (r.geometry?.coordinates || []).length > 1);
+  function updateElevBtn() {
+    const n = noElev().length;
+    $('calc-elev').hidden = !n;
+    $('calc-elev').textContent = 'Изчисли денивелацията (' + n + (n === 1 ? ' пътека' : ' пътеки') + ' без нея)';
+  }
+  $('calc-elev').addEventListener('click', async () => {
+    const list = noElev(); if (!list.length) return;
+    const b = $('calc-elev'); b.disabled = true;
+    let ok = 0, fail = 0;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      b.textContent = 'Изчислявам… ' + (i + 1) + ' / ' + list.length;
+      try {
+        const elev = await EKO.elevationOf(r.geometry.coordinates.map((c) => [c[0], c[1]]));
+        if (!elev) throw new Error('няма данни');
+        const { error } = await sb.from('trails').update({ geometry: { ...r.geometry, elev } }).eq('id', r.id);
+        if (error) throw error;
+        r.geometry = { ...r.geometry, elev }; ok++;
+      } catch (e) { console.warn(r.name, e); fail++; }
+    }
+    b.disabled = false;
+    toast('Готово: ' + ok + ' пътеки' + (fail ? ', ' + fail + ' не успяха (пробвай пак)' : '') + '.', 6000);
+    refreshList();
   });
 
   /* ---------- забележителности ---------- */
@@ -1330,6 +1359,7 @@ h3{margin:0 0 6px;font-size:14px}
   /* запис */
   async function save(status) {
     if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    let elev = null;
     const name = $('f-name').value.trim();
     const coords = fullCoords();
     if (!name) { setTab('info'); $('f-name').focus(); toast('Попълни име на пътеката.'); return; }
@@ -1337,6 +1367,7 @@ h3{margin:0 0 6px;font-size:14px}
     const btns = ['publish', 'save-draft']; btns.forEach((b) => { $(b).disabled = true; });
     try {
       let slug = ed.slug || slugify(name);
+      try { elev = await EKO.elevationOf(coords.map((c) => [c[0], c[1]])); } catch (e) { console.warn('денивелация:', e); }
       const withPhotos = [...ed.spots, ...ed.pois, ed.start, ed.finish];
       for (let i = 0; i < withPhotos.length; i++) {
         const s = withPhotos[i];
@@ -1372,7 +1403,7 @@ h3{margin:0 0 6px;font-size:14px}
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
         region: $('f-region').value,
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
-        geometry: { type: 'LineString', coordinates: coords, ...colorParts(), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
+        geometry: { type: 'LineString', coordinates: coords, ...colorParts(), ...(elev ? { elev } : {}), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
         spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r',
           ...(s.photo_url && (s.credit || '').trim() ? { credit: s.credit.trim() } : {}) })),
         pois: [
