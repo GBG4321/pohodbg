@@ -103,10 +103,11 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › <a href="${esc(hubUrl)}">${esc(hubName)}</a> › ${esc(h1)}</nav>
 <h1>${esc(h1)}</h1>
 <p class="lead">${esc(lead)}</p>
-<div class="stats">
-  <div class="stat"><span>Дължина</span><b>${esc(km)}</b>${L.elevTxt(t) ? `<small class="elev">${esc(L.elevTxt(t))}</small>` : ''}</div>
+<div class="stats${L.elevTxt(t) ? ' four' : ''}">
+  <div class="stat"><span>Дължина</span><b>${esc(km)}</b></div>
   <div class="stat"><span>Време</span><b>${esc(t.hours || '—')}</b></div>
-  <div class="stat level"><span>Трудност</span><b>${esc(t.level || '—')}</b></div>
+  <div class="stat level"><span>Трудност</span><b>${esc(t.level || '—')}</b></div>${L.elevTxt(t) ? `
+  <div class="stat"><span>Денивелация</span><b>${esc(L.elevTxt(t).replace(' · ', '  '))}</b></div>` : ''}
 </div>
 <div id="map" role="region" aria-label="Карта на ${esc(h1)}"></div>
 <div class="actions">

@@ -81,7 +81,8 @@ h1{margin:4px 0 8px;font-size:clamp(28px,5vw,40px);line-height:1.12;letter-spaci
 .stat span{display:block;font-size:13px;color:var(--muted)}
 .stat b{font-size:20px;white-space:nowrap}
 .stat.level b{color:#9A5B00}
-.stat .elev{display:block;margin-top:3px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:640px){.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #map{position:relative;height:420px;border-radius:18px;overflow:hidden;background:#E9ECE4;margin-bottom:12px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 32px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;font-size:15px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
