@@ -381,7 +381,17 @@ window.EKO = (() => {
         const other = O[Math.floor((a + b) / 2)];
         const sameCol = other.color === col;
         // еднакъв цвят: пътеката с по-малък номер остава точно както е; другата "лепва" върху нея → една линия
-        if (sameCol && t.n < other.n) { push(P.slice(from === a ? a : a, b + 1), 0, SH_W); from = b; return; }
+        if (sameCol && t.n < other.n) { push(P.slice(a, b + 1), 0, SH_W); from = b; return; }
+        // еднакъв цвят, втората пътека: на общия участък не се рисува изобщо (вижда се само първата);
+        // в двата края – къса права връзка до първата линия, за да не остава "висящ" край
+        if (sameCol) {
+          let qa = null, qb = null;
+          for (let k = a; k <= b && !qa; k++) if (O[k] && O[k].q) qa = O[k].q;
+          for (let k = b; k >= a && !qb; k--) if (O[k] && O[k].q) qb = O[k].q;
+          if (qa && a > 0) push([P[a], ll(qa)], 0, SH_W);
+          if (qb && b < P.length - 1) push([ll(qb), P[b]], 0, SH_W);
+          from = b; return;
+        }
         // различен цвят: средна линия между двете пътеки (изгладена); еднакъв цвят: точно върху другата линия
         const mid = [];
         for (let k = a; k <= b; k++) {
