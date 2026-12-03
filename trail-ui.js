@@ -268,7 +268,7 @@ window.EKO = (() => {
     // вид "маркировка" като на туристическа карта: плътен цвят, насечен от тънки тъмни чертички, с лек тъмен кант
     const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
     // дебелината (и изместването на успоредните) зависят от мащаба: отдалеч тънки, отблизо – пълни
-    const Z = (v) => ['interpolate', ['linear'], ['zoom'], 7, ['*', v, 0.3], 10, ['*', v, 0.5], 13, ['*', v, 0.85], 15, v];
+    const Z = (v) => ['interpolate', ['linear'], ['zoom'], 7, ['*', v, 0.18], 10, ['*', v, 0.3], 12, ['*', v, 0.5], 14, ['*', v, 0.75], 16, v];
     const W = Z(sel(8, 5.5)), TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)', TICK_Z = 11;
     map.addLayer({ id: 'eko-case', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': Z(sel(10, 7)) } }, below);
