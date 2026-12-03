@@ -267,24 +267,26 @@ window.EKO = (() => {
     map.addSource('eko-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // вид "маркировка" като на туристическа карта: плътен цвят, насечен от тънки тъмни чертички, с лек тъмен кант
     const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
-    const W = sel(8, 5.5), TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)';
+    // дебелината (и изместването на успоредните) зависят от мащаба: отдалеч тънки, отблизо – пълни
+    const Z = (v) => ['interpolate', ['linear'], ['zoom'], 7, ['*', v, 0.3], 10, ['*', v, 0.5], 13, ['*', v, 0.85], 15, v];
+    const W = Z(sel(8, 5.5)), TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)', TICK_Z = 11;
     map.addLayer({ id: 'eko-case', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': sel(10, 7) } }, below);
+      paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': Z(sel(10, 7)) } }, below);
     map.addLayer({ id: 'eko-halo', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': W } }, below);
-    map.addLayer({ id: 'eko-line', type: 'line', source: 'eko-trails', filter: ['!=', ['get', 'status'], 'draft'],
+    map.addLayer({ id: 'eko-line', type: 'line', source: 'eko-trails', filter: ['!=', ['get', 'status'], 'draft'], minzoom: TICK_Z,
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': W, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': W, 'line-dasharray': [0.5, 1.2] } }, below);
     // изгледът без избрана пътека: всяка пътека пак е една цяла линия, но там, където върви заедно с друга,
     // минава по общата средна линия, изместена встрани (off, в пиксели) – така двете вървят успоредно на еднакво разстояние
     map.addSource('eko-cut', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    const cw = ['get', 'w'], coff = ['get', 'off'];
+    const cw = Z(['get', 'w']), coff = Z(['get', 'off']);
     map.addLayer({ id: 'eko-c-case', type: 'line', source: 'eko-cut', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': ['+', cw, 1.5], 'line-offset': coff } }, below);
+      paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': Z(['+', ['get', 'w'], 1.5]), 'line-offset': coff } }, below);
     map.addLayer({ id: 'eko-c-halo', type: 'line', source: 'eko-cut', layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': cw, 'line-offset': coff } }, below);
-    map.addLayer({ id: 'eko-c-line', type: 'line', source: 'eko-cut', filter: ['!=', ['get', 'status'], 'draft'],
+    map.addLayer({ id: 'eko-c-line', type: 'line', source: 'eko-cut', filter: ['!=', ['get', 'status'], 'draft'], minzoom: TICK_Z,
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': cw, 'line-offset': coff, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-c-draft', type: 'line', source: 'eko-cut', filter: ['==', ['get', 'status'], 'draft'],
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': cw, 'line-offset': coff, 'line-dasharray': [0.5, 1.2] } }, below);
