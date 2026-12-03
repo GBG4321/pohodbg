@@ -307,45 +307,44 @@ window.EKO = (() => {
     return parts.map((p, k) => ({ color: p.c || t.color, coords: t.coords.slice(p.i, k + 1 < parts.length ? parts[k + 1].i + 1 : t.coords.length) }))
       .filter((x) => x.coords.length > 1);
   }
-  /* ---------- общи участъци: там, където две пътеки вървят заедно ----------
-     Всяка пътека се разделя на точки през ~SH_STEP м. Точка е "обща", ако друга пътека е на до SH_NEAR м.
-     Общите отрязъци (поне SH_MIN м) се махат от единичните линии и се рисуват веднъж – по средната линия
-     между двете пътеки (изгладена), като две успоредни линии на еднакво разстояние една от друга. */
-  const SH_NEAR = 22, SH_STEP = 15, SH_MIN = 120;
+  /* ---------- общи участъци: там, където пътеки вървят заедно ----------
+     1) Две пътеки с РАЗЛИЧЕН цвят, които вървят заедно (до SH_NEAR м, в една посока, поне SH_MIN м),
+        се рисуват веднъж – по изгладената средна линия, като две успоредни линии на еднакво разстояние.
+     2) Пътеки с ЕДНАКЪВ цвят, които вървят заедно, се рисуват като една линия.
+     3) Част от пътека се скрива САМО ако на нейно място вече е нарисувано нещо в нейния цвят –
+        така никъде не остава празно място. */
+  const SH_NEAR = 22, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.85;
   function splitShared(trails) {
     const k0 = Math.cos(42.5 * Math.PI / 180) * 111320, k1 = 110570, CELL = 60;
     const xy = (p) => [p[0] * k0, p[1] * k1], ll = (q) => [q[0] / k0, q[1] / k1];
-    const grid = new Map(), segs = [];
-    const pieces = trails.map((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })));
-    pieces.forEach((ps) => ps.forEach((pc) => {
-      for (let i = 1; i < pc.coords.length; i++) {
-        const a = xy(pc.coords[i - 1]), b = xy(pc.coords[i]), id = segs.length;
-        segs.push({ a, b, n: pc.t.n, color: pc.color });
-        const x0 = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL);
-        const y0 = Math.floor(Math.min(a[1], b[1]) / CELL), y1 = Math.floor(Math.max(a[1], b[1]) / CELL);
-        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) continue;
-        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-          const key = x + ',' + y; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(id);
-        }
+    // решетка от отсечки за бързо търсене на близки линии
+    const mkGrid = () => ({ cells: new Map(), segs: [] });
+    const addSeg = (G, a, b, info) => {
+      const id = G.segs.length; G.segs.push(Object.assign({ a, b }, info));
+      const x0 = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL);
+      const y0 = Math.floor(Math.min(a[1], b[1]) / CELL), y1 = Math.floor(Math.max(a[1], b[1]) / CELL);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const key = x + ',' + y; if (!G.cells.has(key)) G.cells.set(key, []); G.cells.get(key).push(id);
       }
-    }));
-    // най-близката точка от сегмент, който минава филтъра ok(sg): { n, color, q } или null
-    const nearF = (p, ok) => {
+    };
+    // най-близката точка от отсечка, минаваща филтъра; dir (по желание) – само отсечки в почти същата посока
+    const nearIn = (G, p, maxD, ok, dir) => {
       const cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL);
-      let best = null, bd = SH_NEAR * SH_NEAR;
+      let best = null, bd = maxD * maxD;
       for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
-        for (const id of grid.get(x + ',' + y) || []) {
-          const sg = segs[id]; if (!ok(sg)) continue;
+        for (const id of G.cells.get(x + ',' + y) || []) {
+          const sg = G.segs[id]; if (!ok(sg)) continue;
           const dx = sg.b[0] - sg.a[0], dy = sg.b[1] - sg.a[1], L = dx * dx + dy * dy;
+          if (dir && L) { const c = Math.abs(dx * dir[0] + dy * dir[1]) / Math.sqrt(L); if (c < SH_COS) continue; }
           const u = L ? Math.max(0, Math.min(1, ((p[0] - sg.a[0]) * dx + (p[1] - sg.a[1]) * dy) / L)) : 0;
           const q = [sg.a[0] + u * dx, sg.a[1] + u * dy], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
-          if (d < bd) { bd = d; best = { n: sg.n, color: sg.color, q }; }
+          if (d < bd) { bd = d; best = Object.assign({ q }, sg); }
         }
       }
       return best;
     };
-    // серии от поредни true (с допуск за единична дупка), поне SH_MIN м
-    const runsOf = (flag, X) => {
+    const runsOf = (flag, X, minLen) => {
       flag = flag.slice();
       for (let i = 1; i < flag.length - 1; i++) if (!flag[i] && flag[i - 1] && flag[i + 1]) flag[i] = true;
       const runs = []; let r0 = -1;
@@ -353,61 +352,72 @@ window.EKO = (() => {
         if (i < flag.length && flag[i]) { if (r0 < 0) r0 = i; }
         else if (r0 >= 0) {
           let len = 0; for (let k = r0 + 1; k < i; k++) len += Math.hypot(X[k][0] - X[k - 1][0], X[k][1] - X[k - 1][1]);
-          if (len >= SH_MIN && i - r0 >= 3) runs.push([r0, i - 1]);
+          if (len >= minLen && i - r0 >= 3) runs.push([r0, i - 1]);
           r0 = -1;
         }
       }
       return runs;
     };
-    const single = [], shared = [];
-    pieces.forEach((ps) => ps.forEach((pc) => {
-      // 1) точки през ~SH_STEP м (оригиналните върхове се запазват)
+    // всички парчета, разделени на точки през ~SH_STEP м; посока във всяка точка
+    const T = new Map(trails.map((t) => [t.n, t]));
+    const pcs = [];
+    const all = mkGrid();
+    trails.slice().sort((a, b) => a.n - b.n).forEach((t) => colorPieces(t).forEach((pc) => {
       const P = [pc.coords[0]];
       for (let i = 1; i < pc.coords.length; i++) {
         const A = pc.coords[i - 1], B = pc.coords[i], a = xy(A), b = xy(B);
         const st = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / SH_STEP));
         for (let k = 1; k <= st; k++) P.push([A[0] + (B[0] - A[0]) * k / st, A[1] + (B[1] - A[1]) * k / st]);
       }
-      const X = P.map(xy), me = pc.t.n, col = pc.color;
-      // 2) същият цвят: ако друга пътека в същия цвят (с по-малък номер) върви тук, линията се рисува само веднъж – от нея
-      const dupRuns = runsOf(X.map((x) => !!nearF(x, (sg) => sg.color === col && sg.n < me)), X);
-      const dup = new Array(P.length).fill(false);
-      dupRuns.forEach(([a, b]) => { for (let k = a; k <= b; k++) dup[k] = true; });
-      // 3) друг цвят: успоредни линии
-      const O = X.map((x, i) => (dup[i] ? null : nearF(x, (sg) => sg.color !== col)));
-      let pairRuns = runsOf(O.map((o) => !!o), X);
-      const drawRuns = [];
-      pairRuns = pairRuns.filter(([a, b]) => {
-        const o = O[Math.floor((a + b) / 2)] || O[a] || O[b]; if (!o) return false;
-        if (col < o.color) { drawRuns.push([a, b, o]); return true; }   // ние рисуваме двойката
-        // рисува другият цвят – махаме оттук само ако и от негова страна най-близкият друг цвят сме ние
-        const back = nearF(o.q, (sg) => sg.color !== o.color);
-        return !!back && back.color === col;
+      const X = P.map(xy);
+      const D = X.map((x, i) => {
+        const a = X[Math.max(0, i - 2)], b = X[Math.min(X.length - 1, i + 2)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        return [dx / L, dy / L];
       });
-      // 4) единичните части: всичко извън скритите серии (с общ връх на границата, без процеп)
-      const hide = dupRuns.concat(pairRuns).sort((x, y) => x[0] - y[0]);
-      let from = 0;
-      hide.forEach(([a, b]) => {
-        if (a - from >= 1) single.push({ t: pc.t, color: col, coords: P.slice(from, a + 1) });
-        from = Math.max(from, b);
-      });
-      if (P.length - 1 - from >= 1) single.push({ t: pc.t, color: col, coords: P.slice(from) });
-      // 5) двойките: по изгладената средна линия между двете пътеки
-      drawRuns.forEach(([a, b, other]) => {
+      for (let i = 1; i < X.length; i++) addSeg(all, X[i - 1], X[i], { n: t.n, color: pc.color });
+      pcs.push({ t, color: pc.color, P, X, D });
+    }));
+    // 1) двойки: рисува ги пътеката с "по-малкия" цвят; от пътеките в един цвят – тази с по-малък номер
+    const shared = [], ov = mkGrid();
+    pcs.forEach((pc) => {
+      const { X, D, color: col } = pc, me = pc.t.n;
+      const dup = X.map((x, i) => !!nearIn(all, x, SH_NEAR, (sg) => sg.color === col && sg.n < me, D[i]));
+      const O = X.map((x, i) => (dup[i] ? null : nearIn(all, x, SH_NEAR, (sg) => sg.color !== col, D[i])));
+      runsOf(O.map((o) => !!o && col < o.color), X, SH_MIN).forEach(([a, b]) => {
+        const other = O[Math.floor((a + b) / 2)] || O[a] || O[b]; if (!other) return;
         const mid = [];
-        for (let k = a; k <= b; k++) { const o = O[k] || other; mid.push([(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2]); }
-        mid[0] = X[a]; mid[mid.length - 1] = X[b];   // краищата съвпадат с единичната линия
+        for (let k = a; k <= b; k++) { const o = O[k] && O[k].color === other.color ? O[k] : null; mid.push(o ? [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2] : X[k]); }
+        mid[0] = X[a]; mid[mid.length - 1] = X[b];
         const sm = mid.map((p, k) => {
           if (k === 0 || k === mid.length - 1) return p;
           let sx = 0, sy = 0, c = 0;
           for (let m = Math.max(0, k - 3); m <= Math.min(mid.length - 1, k + 3); m++) { sx += mid[m][0]; sy += mid[m][1]; c++; }
           return [sx / c, sy / c];
         });
+        for (let k = 1; k < sm.length; k++) addSeg(ov, sm[k - 1], sm[k], { c1: col, c2: other.color });
         shared.push({ type: 'Feature', properties: { c1: col, c2: other.color }, geometry: { type: 'LineString', coordinates: sm.map(ll) } });
       });
-    }));
+    });
+    // 2) единичните линии: точка се скрива само ако на нейно място вече има нарисувано нещо в нейния цвят
+    const single = [], drawn = mkGrid();
+    pcs.forEach((pc) => {
+      const { P, X, D, color: col } = pc;
+      const covered = X.map((x, i) =>
+        !!nearIn(ov, x, SH_NEAR * 0.8, (sg) => sg.c1 === col || sg.c2 === col, D[i]) ||
+        !!nearIn(drawn, x, SH_NEAR * 0.8, (sg) => sg.color === col, D[i]));
+      const hide = runsOf(covered, X, SH_MIN);
+      let from = 0;
+      const out = [];
+      hide.forEach(([a, b]) => { if (a - from >= 1) out.push([from, a]); from = Math.max(from, b); });
+      if (P.length - 1 - from >= 1) out.push([from, P.length - 1]);
+      out.forEach(([a, b]) => {
+        single.push({ t: pc.t, color: col, coords: P.slice(a, b + 1) });
+        for (let k = a + 1; k <= b; k++) addSeg(drawn, X[k - 1], X[k], { color: col });
+      });
+    });
     return { single, shared };
   }
+  const shareCache = new Map();   // изчислените общи участъци за даден набор пътеки
   function setTrails(map, trails) {
     // всяко цветно парче има свое id (n*1000 + k); properties.n е номерът на пътеката.
     // setFocus осветява всички парчета на пътеката.
@@ -423,7 +433,9 @@ window.EKO = (() => {
       // изгледът без избрана пътека: единични линии без общите участъци + общите като две успоредни линии
       let res = null;
       const pub = trails.filter((t) => t.coords.length > 1 && t.status !== 'draft');
-      try { res = splitShared(pub); } catch (e) { console.warn('общи участъци:', e); }
+      const key = pub.map((t) => t.n + ':' + t.color + ':' + t.coords.length + ':' + JSON.stringify(t.parts || [])).join('|');
+      try { res = shareCache.get(key) || splitShared(pub); shareCache.set(key, res); if (shareCache.size > 8) shareCache.delete(shareCache.keys().next().value); }
+      catch (e) { console.warn('общи участъци:', e); }
       const drafts = trails.filter((t) => t.coords.length > 1 && t.status === 'draft').flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })));
       const single = (res ? res.single : pub.flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })))).concat(drafts);
       map.getSource('eko-cut').setData({ type: 'FeatureCollection', features: single.filter((x) => x.coords.length > 1).map((x) => ({ type: 'Feature',
