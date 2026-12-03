@@ -379,10 +379,16 @@ window.EKO = (() => {
       runs.forEach(([a, b]) => {
         if (a > from) push(P.slice(from, a + 1), 0, SH_W);
         const other = O[Math.floor((a + b) / 2)];
-        // средна линия между двете пътеки (където няма съсед – собствената точка), изгладена
+        const sameCol = other.color === col;
+        // еднакъв цвят: пътеката с по-малък номер остава точно както е; другата "лепва" върху нея → една линия
+        if (sameCol && t.n < other.n) { push(P.slice(from === a ? a : a, b + 1), 0, SH_W); from = b; return; }
+        // различен цвят: средна линия между двете пътеки (изгладена); еднакъв цвят: точно върху другата линия
         const mid = [];
-        for (let k = a; k <= b; k++) { const o = O[k]; mid.push(o && o.q ? [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2] : X[k]); }
-        const sm = mid.map((p, k) => {
+        for (let k = a; k <= b; k++) {
+          const o = O[k];
+          mid.push(!o || !o.q ? X[k] : sameCol ? o.q : [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2]);
+        }
+        const sm = sameCol ? mid : mid.map((p, k) => {
           let sx = 0, sy = 0, c = 0;
           for (let m = Math.max(0, k - 4); m <= Math.min(mid.length - 1, k + 4); m++) { sx += mid[m][0]; sy += mid[m][1]; c++; }
           return [sx / c, sy / c];
