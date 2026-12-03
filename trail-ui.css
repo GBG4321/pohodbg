@@ -143,3 +143,9 @@
 /* табелки с имена: скрити отдалеч, показват се при посочване */
 .eko-tags-far .eko-tag:not(.peek){display:none}
 .eko-tag.peek{z-index:3}
+
+/* източници на информацията */
+.eko-sources{margin-top:18px;padding-top:12px;border-top:1px solid #E6E9E2;font-size:13px;color:#5B635D}
+.eko-sources h2,.eko-sources h3{margin:0 0 4px;font-size:13px;font-weight:600;color:#5B635D}
+.eko-sources ul{margin:0;padding-left:18px}
+.eko-sources a{color:inherit}

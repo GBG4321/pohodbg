@@ -18,6 +18,20 @@ function closest(a, b) {
   }
   return Math.sqrt(best);
 }
+// източници (най-долу): по един на ред; линк → домейнът, rel=nofollow
+function sourcesBlock(text) {
+  const list = String(text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return '';
+  const item = (c) => {
+    let url = null, label = c;
+    if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(c)) {
+      url = /^https?:/i.test(c) ? c : 'https://' + c;
+      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch { url = null; }
+    }
+    return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="nofollow noopener">${esc(label)}</a>` : esc(c)}</li>`;
+  };
+  return `<div class="eko-sources"><h2>${list.length > 1 ? 'Източници' : 'Източник'}</h2><ul>${list.map(item).join('')}</ul></div>`;
+}
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
   const region = L.regionName(t);
@@ -124,6 +138,7 @@ ${gallery.length ? `<div id="gallery" class="eko-gallery"><h2>Снимки</h2><
   `<button type="button" class="eko-gal-item" data-gi="${i}" aria-label="Отвори снимка ${i + 1}"><img src="${esc(g.url)}" alt="${esc(g.caption || alt({ name: 'Снимка ' + (i + 1) }))}" loading="lazy" width="300" height="300"></button>`).join('')}</div></div>` : ''}
 ${spotsHtml}
 ${othersHtml}
+${sourcesBlock(t.sources)}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>

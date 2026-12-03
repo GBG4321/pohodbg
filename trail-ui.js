@@ -72,7 +72,7 @@ window.EKO = (() => {
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
-      marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '',
+      marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '', sources: r.sources || '',
       markingSeason: Array.isArray(r.marking_season) ? r.marking_season.filter((m) => SEASONS.some((x) => x.id === m)) : [],
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
@@ -516,6 +516,16 @@ window.EKO = (() => {
     const v = k.url && !asText ? '<a href="' + esc(k.url) + '" target="_blank" rel="nofollow noopener">' + esc(k.label) + '</a>' : esc(k.label);
     return '<small class="eko-credit">Кредит: ' + v + '</small>';
   }
+  /* източници на информацията за пътеката: по един на ред; линк → само домейнът */
+  function sourcesHtml(text, tag) {
+    const list = String(text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    if (!list.length) return '';
+    return '<div class="eko-sources"><' + (tag || 'h3') + '>' + (list.length > 1 ? 'Източници' : 'Източник') + '</' + (tag || 'h3') + '><ul>' +
+      list.map((c) => {
+        const k = creditInfo(c);
+        return '<li>' + (k.url ? '<a href="' + esc(k.url) + '" target="_blank" rel="nofollow noopener">' + esc(k.label) + '</a>' : esc(c)) + '</li>';
+      }).join('') + '</ul></div>';
+  }
   function cardEl(o) {
     const el = document.createElement('div');
     el.className = 'eko-spot ' + (o.side === 'l' ? 'l' : 'r') + (o.extra ? ' ' + o.extra : '');
@@ -790,5 +800,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

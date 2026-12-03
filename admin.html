@@ -298,6 +298,9 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="field"><label for="f-about">За маршрута</label><textarea id="f-about"></textarea></div>
         <div class="field"><label for="f-terrain">Терен</label><textarea id="f-terrain"></textarea></div>
         <div class="field"><label for="f-see">Какво ще видиш</label><textarea id="f-see"></textarea></div>
+        <div class="field"><label for="f-sources">Източник на информацията (по желание)</label>
+          <p class="help" style="margin:0 0 8px">По един на ред – линк или име. Показва се най-долу на страницата и в панела.</p>
+          <textarea id="f-sources" rows="2" placeholder="https://www.bgmountains.org/..."></textarea></div>
         <div class="field"><label>Галерия</label>
           <p class="help" style="margin:0 0 8px">Снимки, които се показват на страницата на пътеката и в панела, но не на картата.</p>
           <div class="gal-edit" id="gal-edit"></div>
@@ -850,6 +853,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-pass').value = row?.passability || '';
     ed.passOrig = row?.passability || '';
     $('f-name').value = row?.name || ''; $('f-hours').value = row?.hours || ''; $('f-level').value = row?.level || 'Средна';
+    $('f-sources').value = row?.sources || ''; ed.hadSources = row ? 'sources' in row : false;
     $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
     $('delete').hidden = !row; disarmDelete();
     seoPreview();
@@ -1404,6 +1408,7 @@ h3{margin:0 0 6px;font-size:14px}
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
         region: $('f-region').value,
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
+        ...($('f-sources').value.trim() || ed.hadSources ? { sources: $('f-sources').value.trim() || null } : {}),
         geometry: { type: 'LineString', coordinates: coords, ...colorParts(), ...(elev ? { elev } : {}), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
         spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r',
           ...(s.photo_url && (s.credit || '').trim() ? { credit: s.credit.trim() } : {}) })),
@@ -1429,7 +1434,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
       if (res.error) {
         const m = res.error.message || '';
-        throw new Error(/marking_season/.test(m) ? 'Базата няма полето за лятна/зимна маркировка. Пусни supabase-update-8.sql в SQL Editor.' : /gallery/.test(m) ? 'Базата няма полето за галерия. Пусни supabase-update-6.sql в SQL Editor.' : /marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
+        throw new Error(/sources/.test(m) ? 'Базата няма полето за източник. Пусни supabase-update-9.sql в SQL Editor.' : /marking_season/.test(m) ? 'Базата няма полето за лятна/зимна маркировка. Пусни supabase-update-8.sql в SQL Editor.' : /gallery/.test(m) ? 'Базата няма полето за галерия. Пусни supabase-update-6.sql в SQL Editor.' : /marking/.test(m) ? 'Базата няма полетата за маркировка. Пусни supabase-update-5.sql в SQL Editor.' : /passability/.test(m) ? 'Базата няма полетата за проходимост. Пусни supabase-update-3.sql в SQL Editor.' : /color|pois/.test(m) ? 'Базата няма колоните за цвят и обекти. Пусни supabase-update-1.sql в SQL Editor.' : m);
       }
       toast(status === 'published' ? 'Публикувано: ' + res.data.name : 'Черновата е запазена.');
       closeEditor();
