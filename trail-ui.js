@@ -265,23 +265,24 @@ window.EKO = (() => {
     map.addLayer({ id: 'eko-dim', type: 'fill', source: 'eko-world',
       paint: { 'fill-color': '#7C817D', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 400 } } }, below);
     map.addSource('eko-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    // вид "маркировка" като на туристическа карта: ивици в цвета на маркировката, редуващи се с бяло, с тъмен кант
+    // вид "маркировка" като на туристическа карта: плътен цвят, насечен от тънки тъмни чертички, с лек тъмен кант
     const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
-    const W = sel(8, 5.5), DASH = [1.5, 1];
+    const W = sel(8, 5.5), TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)';
     map.addLayer({ id: 'eko-case', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': 'rgba(28,33,30,0.55)', 'line-width': sel(10.5, 7.5) } }, below);
+      paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': sel(10, 7) } }, below);
     map.addLayer({ id: 'eko-halo', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': W } }, below);
+      paint: { 'line-color': ['get', 'color'], 'line-width': W } }, below);
     map.addLayer({ id: 'eko-line', type: 'line', source: 'eko-trails', filter: ['!=', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'color'], 'line-width': W, 'line-dasharray': DASH } }, below);
+      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': W, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
-      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'color'], 'line-width': W, 'line-dasharray': [0.5, 1.2] } }, below);
-    // общи участъци: ивиците се редуват в цветовете на двете пътеки (вместо с бяло)
+      layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': W, 'line-dasharray': [0.5, 1.2] } }, below);
+    // общи участъци: отсечките се редуват в цветовете на двете пътеки, разделени със същите чертички
     map.addSource('eko-shared', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'eko-sh-base', type: 'line', source: 'eko-shared', layout: { 'line-join': 'round', 'line-cap': 'butt' },
-      paint: { 'line-color': ['get', 'c2'], 'line-width': 5.5, 'line-opacity-transition': { duration: 0 } } }, below);
-    map.addLayer({ id: 'eko-sh-dash', type: 'line', source: 'eko-shared', layout: { 'line-join': 'round', 'line-cap': 'butt' },
-      paint: { 'line-color': ['get', 'c1'], 'line-width': 5.5, 'line-dasharray': DASH, 'line-opacity-transition': { duration: 0 } } }, below);
+    const shLayer = (id, color, dash) => map.addLayer({ id, type: 'line', source: 'eko-shared', layout: { 'line-join': 'round', 'line-cap': 'butt' },
+      paint: Object.assign({ 'line-color': color, 'line-width': 5.5 }, dash ? { 'line-dasharray': dash } : {}) }, below);
+    shLayer('eko-sh-base', ['get', 'c2']);
+    shLayer('eko-sh-dash', ['get', 'c1'], [3, 3]);
+    shLayer('eko-sh-tick', TICK_C, TICK);
     map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
   }
@@ -383,7 +384,7 @@ window.EKO = (() => {
     const op = !on ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-case', 'eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
     // при избрана пътека общите участъци се скриват, за да се вижда само нейната маркировка
-    ['eko-sh-base', 'eko-sh-dash'].forEach((l) => { if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1); });
+    ['eko-sh-base', 'eko-sh-dash', 'eko-sh-tick'].forEach((l) => { if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1); });
     map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
 
