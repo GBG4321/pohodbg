@@ -306,7 +306,7 @@ window.EKO = (() => {
      средната линия между двете и се измества встрани с няколко пиксела:
        – различен цвят: едната вляво, другата вдясно → две успоредни линии на еднакво разстояние;
        – еднакъв цвят: без изместване → двете съвпадат и изглеждат като една линия. */
-  const SH_NEAR = 22, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.85, SH_W = 5.5, SH_PW = 4.6, SH_OFF = 2.4;
+  const SH_NEAR = 40, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.8, SH_W = 5.5, SH_PW = 4.6, SH_OFF = 2.4, SH_RAMP = 5, SH_GAP = 4;
   function splitShared(trails) {
     const k0 = Math.cos(42.5 * Math.PI / 180) * 111320, k1 = 110570, CELL = 60;
     const xy = (p) => [p[0] * k0, p[1] * k1], ll = (q) => [q[0] / k0, q[1] / k1];
@@ -356,7 +356,12 @@ window.EKO = (() => {
     pcs.forEach(({ t, color: col, P, X, D }) => {
       const O = X.map((x, i) => near(x, t.n, D[i]));
       // серии от общи точки (с една и съща съседна пътека; допуск за единична дупка), поне SH_MIN м
-      for (let i = 1; i < O.length - 1; i++) if (!O[i] && O[i - 1] && O[i + 1] && O[i - 1].n === O[i + 1].n) O[i] = O[i - 1];
+      // дупки до SH_GAP точки между две общи точки със същата пътека се запълват (за да не се "къса" двойката)
+      for (let i = 1; i < O.length - 1; i++) {
+        if (O[i] || !O[i - 1]) continue;
+        let j = i; while (j < O.length && !O[j] && j - i < SH_GAP) j++;
+        if (j < O.length && O[j] && O[j].n === O[i - 1].n) for (let k = i; k < j; k++) O[k] = { n: O[i - 1].n, color: O[i - 1].color, same: O[i - 1].same, q: null };
+      }
       const runs = []; let r0 = -1;
       for (let i = 0; i <= O.length; i++) {
         const cont = i < O.length && O[i] && (r0 < 0 || O[i].n === O[r0].n);
@@ -374,19 +379,31 @@ window.EKO = (() => {
       runs.forEach(([a, b]) => {
         if (a > from) push(P.slice(from, a + 1), 0, SH_W);
         const other = O[Math.floor((a + b) / 2)];
+        // средна линия между двете пътеки (където няма съсед – собствената точка), изгладена
         const mid = [];
-        for (let k = a; k <= b; k++) { const o = O[k]; mid.push(o ? [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2] : X[k]); }
+        for (let k = a; k <= b; k++) { const o = O[k]; mid.push(o && o.q ? [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2] : X[k]); }
         const sm = mid.map((p, k) => {
           let sx = 0, sy = 0, c = 0;
-          for (let m = Math.max(0, k - 3); m <= Math.min(mid.length - 1, k + 3); m++) { sx += mid[m][0]; sy += mid[m][1]; c++; }
+          for (let m = Math.max(0, k - 4); m <= Math.min(mid.length - 1, k + 4); m++) { sx += mid[m][0]; sy += mid[m][1]; c++; }
           return [sx / c, sy / c];
         });
-        sm[0] = X[a]; sm[sm.length - 1] = X[b];   // краищата – точно върху единичната линия, без процеп
-        if (other.color === col) push(sm.map(ll), 0, SH_W);
-        else {
-          // "по-малкият" цвят е отляво спрямо своята посока; другата пътека – от другата страна (спрямо същата посока)
-          const side = col < other.color ? -1 : (other.same ? 1 : -1);
-          push(sm.map(ll), side * SH_OFF, SH_PW);
+        // плавен преход: в първите и последните SH_RAMP точки линията постепенно минава от своето място към средната
+        const n = sm.length, R = Math.min(SH_RAMP, Math.floor((n - 1) / 2));
+        const wgt = (k) => (R ? Math.min(1, k / R, (n - 1 - k) / R) : 1);
+        const G = sm.map((p, k) => { const t0 = wgt(k); return [X[a + k][0] + (p[0] - X[a + k][0]) * t0, X[a + k][1] + (p[1] - X[a + k][1]) * t0]; });
+        const side = other.color === col ? 0 : col < other.color ? -1 : (other.same ? 1 : -1);
+        // изместването също расте постепенно: преходът е на няколко къси парчета
+        const STEPS = 4;
+        const offAt = (k) => Math.round(side * SH_OFF * Math.min(1, Math.ceil(wgt(k) * STEPS) / STEPS) * 10) / 10;
+        // поредни точки с еднакво изместване → едно парче
+        const offs = G.map((_, k) => offAt(k));
+        let s0 = 0;
+        for (let k = 1; k <= n - 1; k++) {
+          if (k === n - 1 || offs[k] !== offs[s0]) {
+            const off = offs[s0];
+            push(G.slice(s0, k + 1).map(ll), off, side && Math.abs(off) >= SH_OFF ? SH_PW : SH_W);
+            s0 = k;
+          }
         }
         from = b;
       });
