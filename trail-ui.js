@@ -276,13 +276,15 @@ window.EKO = (() => {
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': W, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-draft', type: 'line', source: 'eko-trails', filter: ['==', ['get', 'status'], 'draft'],
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': W, 'line-dasharray': [0.5, 1.2] } }, below);
-    // общи участъци: отсечките се редуват в цветовете на двете пътеки, разделени със същите чертички
+    // общи участъци: двете пътеки вървят успоредно една до друга, всяка в своя цвят и със същите чертички
     map.addSource('eko-shared', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    const shLayer = (id, color, dash) => map.addLayer({ id, type: 'line', source: 'eko-shared', layout: { 'line-join': 'round', 'line-cap': 'butt' },
-      paint: Object.assign({ 'line-color': color, 'line-width': 5.5 }, dash ? { 'line-dasharray': dash } : {}) }, below);
-    shLayer('eko-sh-base', ['get', 'c2']);
-    shLayer('eko-sh-dash', ['get', 'c1'], [3, 3]);
-    shLayer('eko-sh-tick', TICK_C, TICK);
+    const SW = 4.6, OFF = 2.4;
+    const shLayer = (id, paint, cap) => map.addLayer({ id, type: 'line', source: 'eko-shared', layout: { 'line-join': 'round', 'line-cap': cap || 'butt' }, paint }, below);
+    shLayer('eko-sh-case', { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': SW * 2 + 1.5 }, 'round');
+    shLayer('eko-sh-a', { 'line-color': ['get', 'c1'], 'line-width': SW, 'line-offset': -OFF });
+    shLayer('eko-sh-b', { 'line-color': ['get', 'c2'], 'line-width': SW, 'line-offset': OFF });
+    shLayer('eko-sh-ta', { 'line-color': TICK_C, 'line-width': SW, 'line-offset': -OFF, 'line-dasharray': [0.22, 3.4] });
+    shLayer('eko-sh-tb', { 'line-color': TICK_C, 'line-width': SW, 'line-offset': OFF, 'line-dasharray': [0.22, 3.4] });
     map.addLayer({ id: 'eko-hit', type: 'line', source: 'eko-trails', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 } }, below);
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
   }
@@ -384,7 +386,7 @@ window.EKO = (() => {
     const op = !on ? 1 : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-case', 'eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
     // при избрана пътека общите участъци се скриват, за да се вижда само нейната маркировка
-    ['eko-sh-base', 'eko-sh-dash', 'eko-sh-tick'].forEach((l) => { if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1); });
+    ['eko-sh-case', 'eko-sh-a', 'eko-sh-b', 'eko-sh-ta', 'eko-sh-tb'].forEach((l) => { if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1); });
     map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
 
