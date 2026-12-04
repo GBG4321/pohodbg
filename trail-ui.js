@@ -656,10 +656,19 @@ window.EKO = (() => {
     // на телефон: табелката застава на мястото от пътеката, което е най-близо до центъра на екрана
     // (там, където си приближил), а не в средата на цялата пътека, която може да е извън екрана
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const place = () => {
-      if (!touch || map.getZoom() < TAG_Z) return;
+    // централен квадрат на екрана: етикет вътре в него не се мести
+    const inCenter = (m) => {
+      const r = map.getContainer().getBoundingClientRect(), side = Math.min(r.width, r.height) * 0.7;
+      const p = map.project(m.getLngLat());
+      return Math.abs(p.x - r.width / 2) <= side / 2 && Math.abs(p.y - r.height / 2) <= side / 2;
+    };
+    const place = (all) => {
+      if (!touch || map.getZoom() < TAG_Z) return false;
       const c = map.getCenter(), b = map.getBounds(), kx = Math.cos(c.lat * Math.PI / 180);
+      let moved = false;
       ms.forEach((m) => {
+        if (!all && inCenter(m)) return;   // още е в средата на екрана – остава на мястото си
+        moved = true;
         const pts = m._eko.coords;
         let best = null, bd = Infinity;
         for (let i = 1; i < pts.length; i++) {
@@ -670,6 +679,7 @@ window.EKO = (() => {
         }
         m.setLngLat(best && b.contains(best) ? best : midPoint(pts));
       });
+      return moved;
     };
     // без застъпване: етикетите се нареждат един по един (първо най-близките до центъра);
     // ако място няма, етикетът се пробва от другата страна / над / под линията, иначе се скрива
@@ -697,7 +707,13 @@ window.EKO = (() => {
         else { el.classList.add('eko-tag-off'); m.setOffset(tries[0]); }
       });
     };
-    const relayout = () => { place(); requestAnimationFrame(declutter); };
+    // пренареждане само когато има нужда: смяна на мащаба или етикет, излязъл от централния квадрат
+    let lastZ = null;
+    const relayout = () => {
+      const z = map.getZoom(), zoomed = lastZ === null || Math.abs(z - lastZ) > 0.3 || (lastZ < TAG_Z) !== (z < TAG_Z);
+      const moved = place(zoomed);
+      if (zoomed || moved) { lastZ = z; requestAnimationFrame(declutter); }
+    };
     map.on('moveend', relayout); relayout();
     const box = map.getContainer();
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
