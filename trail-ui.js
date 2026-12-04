@@ -639,7 +639,7 @@ window.EKO = (() => {
   // етикети с имената на пътеките върху картата; onPick(t) при клик; връща { remove, show(bool) }
   // табелки с имената: отдалеч (под TAG_Z) са скрити, за да не претрупват картата;
   // при посочване на пътека с мишката табелката ѝ се показва веднага
-  const TAG_Z = 11;
+  const TAG_Z = 13;
   function nameTags(map, trails, onPick) {
     const byN = {};
     const ms = trails.filter((t) => t.coords.length > 1).map((t) => {
@@ -650,8 +650,28 @@ window.EKO = (() => {
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(t); });
       const m = new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);
       byN[t.n] = el;
+      m._eko = t;
       return m;
     });
+    // на телефон: табелката застава на мястото от пътеката, което е най-близо до центъра на екрана
+    // (там, където си приближил), а не в средата на цялата пътека, която може да е извън екрана
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const place = () => {
+      if (!touch || map.getZoom() < TAG_Z) return;
+      const c = map.getCenter(), b = map.getBounds(), kx = Math.cos(c.lat * Math.PI / 180);
+      ms.forEach((m) => {
+        const pts = m._eko.coords;
+        let best = null, bd = Infinity;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], q = pts[i], dx = (q[0] - a[0]) * kx, dy = q[1] - a[1], L = dx * dx + dy * dy;
+          const u = L ? Math.max(0, Math.min(1, (((c.lng - a[0]) * kx) * dx + (c.lat - a[1]) * dy) / L)) : 0;
+          const p = [a[0] + u * (q[0] - a[0]), a[1] + u * (q[1] - a[1])], d = ((p[0] - c.lng) * kx) ** 2 + (p[1] - c.lat) ** 2;
+          if (d < bd) { bd = d; best = p; }
+        }
+        m.setLngLat(best && b.contains(best) ? best : midPoint(pts));
+      });
+    };
+    map.on('moveend', place); place();
     const box = map.getContainer();
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
     let peek = null;
@@ -663,7 +683,7 @@ window.EKO = (() => {
     return {
       remove: () => {
         ms.forEach((m) => m.remove());
-        map.off('zoom', onZoom); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
+        map.off('zoom', onZoom); map.off('moveend', place); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
       },
       show: (on) => ms.forEach((m) => { m.getElement().style.display = on ? '' : 'none'; })
     };
