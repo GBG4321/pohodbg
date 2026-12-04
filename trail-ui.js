@@ -671,7 +671,34 @@ window.EKO = (() => {
         m.setLngLat(best && b.contains(best) ? best : midPoint(pts));
       });
     };
-    map.on('moveend', place); place();
+    // без застъпване: етикетите се нареждат един по един (първо най-близките до центъра);
+    // ако място няма, етикетът се пробва от другата страна / над / под линията, иначе се скрива
+    const GAP = 6;
+    const declutter = () => {
+      if (map.getZoom() < TAG_Z) return;
+      const box = map.getContainer().getBoundingClientRect(), c = map.project(map.getCenter());
+      const taken = [];
+      const items = ms.map((m) => {
+        const el = m.getElement(); el.classList.remove('eko-tag-off');
+        const p = map.project(m.getLngLat());
+        return { m, el, p, d: (p.x - c.x) ** 2 + (p.y - c.y) ** 2 };
+      }).filter((x) => x.el.style.display !== 'none').sort((a, b) => a.d - b.d);
+      items.forEach(({ m, el, p }) => {
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const tries = [[10, 0], [-w - 10, 0], [10, -h - 4], [10, h + 4], [-w - 10, -h - 4], [-w - 10, h + 4]];
+        const fits = (o) => {
+          const r = { x: p.x + o[0], y: p.y + o[1] - h / 2, w, h };
+          if (r.x < 0 || r.y < 0 || r.x + w > box.width || r.y + h > box.height) return false;
+          return !taken.some((t) => r.x < t.x + t.w + GAP && r.x + w + GAP > t.x && r.y < t.y + t.h + GAP && r.y + h + GAP > t.y) ? r : false;
+        };
+        let ok = null, off = tries[0];
+        for (const o of tries) { const r = fits(o); if (r) { ok = r; off = o; break; } }
+        if (ok) { taken.push(ok); m.setOffset(off); }
+        else { el.classList.add('eko-tag-off'); m.setOffset(tries[0]); }
+      });
+    };
+    const relayout = () => { place(); requestAnimationFrame(declutter); };
+    map.on('moveend', relayout); relayout();
     const box = map.getContainer();
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
     let peek = null;
@@ -683,7 +710,7 @@ window.EKO = (() => {
     return {
       remove: () => {
         ms.forEach((m) => m.remove());
-        map.off('zoom', onZoom); map.off('moveend', place); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
+        map.off('zoom', onZoom); map.off('moveend', relayout); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
       },
       show: (on) => ms.forEach((m) => { m.getElement().style.display = on ? '' : 'none'; })
     };

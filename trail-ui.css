@@ -149,3 +149,6 @@
 .eko-sources h2,.eko-sources h3{margin:0 0 4px;font-size:13px;font-weight:600;color:#5B635D}
 .eko-sources ul{margin:0;padding-left:18px}
 .eko-sources a{color:inherit}
+
+/* етикет без място (би се застъпил с друг) – скрит, освен ако не е посочен */
+.eko-tag.eko-tag-off:not(.peek){visibility:hidden}
