@@ -374,23 +374,50 @@ window.EKO = (() => {
       }
       return runs;
     };
-    pcs.forEach(({ t, color: col, P, X, D }) => {
+    // Пътеките се обработват по номер. Всичко нарисувано досега се пази в решетка "drawn",
+    // за да се скрива само това, което наистина вече се вижда на същото място.
+    const dCells = new Map(), dSegs = [];
+    const addDrawn = (a, b, color) => {
+      const id = dSegs.length; dSegs.push({ a, b, color });
+      const x0 = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL);
+      const y0 = Math.floor(Math.min(a[1], b[1]) / CELL), y1 = Math.floor(Math.max(a[1], b[1]) / CELL);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const key = x + ',' + y; if (!dCells.has(key)) dCells.set(key, []); dCells.get(key).push(id);
+      }
+    };
+    // най-близко вече нарисувано (единично) парче в същия цвят и посока
+    const drawnNear = (p, dir, color) => {
+      const cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL);
+      let best = null, bd = SH_NEAR * SH_NEAR;
+      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
+        for (const id of dCells.get(x + ',' + y) || []) {
+          const sg = dSegs[id]; if (sg.color !== color) continue;
+          const dx = sg.b[0] - sg.a[0], dy = sg.b[1] - sg.a[1], L = dx * dx + dy * dy; if (!L) continue;
+          if (Math.abs((dx * dir[0] + dy * dir[1]) / Math.sqrt(L)) < SH_COS) continue;
+          const u = Math.max(0, Math.min(1, ((p[0] - sg.a[0]) * dx + (p[1] - sg.a[1]) * dy) / L));
+          const q = [sg.a[0] + u * dx, sg.a[1] + u * dy], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+          if (d < bd) { bd = d; best = { q }; }
+        }
+      }
+      return best;
+    };
+    pcs.slice().sort((x, y) => x.t.n - y.t.n).forEach(({ t, color: col, P, X, D }) => {
       const push = (coords, off, w) => { if (coords.length > 1) out.push({ t, color: col, coords, off, w }); };
-      // 1) същият цвят: ако пътека в същия цвят с по-малък номер върви тук → тази част не се рисува (вижда се онази)
-      const S = X.map((x, i) => near(x, t.n, D[i], (sg) => sg.color === col && sg.n < t.n));
+      const pushSingle = (k0, k1) => { if (k1 > k0) { push(P.slice(k0, k1 + 1), 0, SH_W); for (let k = k0 + 1; k <= k1; k++) addDrawn(X[k - 1], X[k], col); } };
       const state = new Array(P.length).fill(0);   // 0 – обикновена, 1 – скрита, 2 – двойка
-      const hideRuns = runsOf(S.map(Boolean), X);
-      hideRuns.forEach(([a, b]) => { for (let k = a; k <= b; k++) state[k] = 1; });
-      // 2) друг цвят: двойка (успоредни линии); съседът се търси по ЦВЯТ, не по конкретна пътека
-      const O = X.map((x, i) => (state[i] ? null : near(x, t.n, D[i], (sg) => sg.color !== col)));
-      // серии с един и същ цвят на съседа
+      // 1) друг цвят → двойка (успоредни линии); съседът се търси по ЦВЯТ, не по конкретна пътека
+      const O = X.map((x, i) => near(x, t.n, D[i], (sg) => sg.color !== col));
       const pairRuns = [];
-      const colors = [...new Set(O.filter(Boolean).map((o) => o.color))];
-      colors.forEach((c) => runsOf(O.map((o, i) => !state[i] && !!o && o.color === c), X).forEach(([a, b]) => {
+      [...new Set(O.filter(Boolean).map((o) => o.color))].forEach((c) => runsOf(O.map((o) => !!o && o.color === c), X).forEach(([a, b]) => {
         if (pairRuns.some(([x, y]) => a <= y && b >= x)) return;   // вече заета от друг цвят
         pairRuns.push([a, b, c]);
       }));
-      pairRuns.forEach(([a, b]) => { for (let k = a; k <= b; k++) if (!state[k]) state[k] = 2; });
+      pairRuns.forEach(([a, b]) => { for (let k = a; k <= b; k++) state[k] = 2; });
+      // 2) същият цвят: скрива се само там, където вече е НАРИСУВАНА единична линия в този цвят (никога празно място)
+      const S = X.map((x, i) => (state[i] ? null : drawnNear(x, D[i], col)));
+      const hideRuns = runsOf(S.map(Boolean), X).filter(([a, b]) => { for (let k = a; k <= b; k++) if (state[k] === 2) return false; return true; });
+      hideRuns.forEach(([a, b]) => { for (let k = a; k <= b; k++) state[k] = 1; });
       // 3) рисуване по ред
       const ev = hideRuns.map(([a, b]) => ({ a, b, kind: 'hide' })).concat(pairRuns.map(([a, b, c]) => ({ a, b, kind: 'pair', c })))
         .sort((x, y) => x.a - y.a);
@@ -399,7 +426,7 @@ window.EKO = (() => {
         let { a, b } = e;
         if (a < from) a = from;
         if (b - a < 2) return;
-        if (a > from) push(P.slice(from, a + 1), 0, SH_W);
+        if (a > from) pushSingle(from, a);
         if (e.kind === 'hide') {
           // къса права връзка до видимата линия в двата края (ако не е в началото/края на пътеката)
           const qa = (S.slice(a, b + 1).find((o) => o && o.q) || {}).q, qb = (S.slice(a, b + 1).reverse().find((o) => o && o.q) || {}).q;
@@ -409,10 +436,8 @@ window.EKO = (() => {
         }
         // двойка: средна линия между нас и съседа от другия цвят, изгладена; плавен вход/изход
         const mid = [];
-        let sameVotes = 0;
         for (let k = a; k <= b; k++) {
           const o = O[k] && O[k].color === e.c ? O[k] : null;
-          if (o) sameVotes += o.same ? 1 : -1;
           mid.push(o ? [(X[k][0] + o.q[0]) / 2, (X[k][1] + o.q[1]) / 2] : X[k]);
         }
         const sm = mid.map((p, k) => {
@@ -423,8 +448,15 @@ window.EKO = (() => {
         const n = sm.length, R = Math.min(SH_RAMP, Math.floor((n - 1) / 2));
         const wgt = (k) => (R ? Math.min(1, k / R, (n - 1 - k) / R) : 1);
         const G = sm.map((p, k) => { const w0 = wgt(k); return [X[a + k][0] + (p[0] - X[a + k][0]) * w0, X[a + k][1] + (p[1] - X[a + k][1]) * w0]; });
-        // "по-малкият" цвят е отляво спрямо своята посока; другият – от другата страна спрямо същата посока
-        const side = col < e.c ? -1 : (sameVotes >= 0 ? 1 : -1);
+        // страната се смята спрямо посоката на "отправна" пътека – тази с по-малък номер от двете;
+        // така всички пътеки в групата избират страните спрямо една и съща посока:
+        // "по-малкият" цвят отляво, другият отдясно
+        let refN = t.n;
+        for (let k = a; k <= b; k += 2) { const o = near(X[k], t.n, D[k], (sg) => sg.n < refN); if (o) refN = o.n; }
+        let votes = 0;
+        if (refN !== t.n) for (let k = a; k <= b; k++) { const o = near(X[k], t.n, D[k], (sg) => sg.n === refN); if (o) votes += o.same ? 1 : -1; }
+        const ref = refN === t.n ? 1 : (votes >= 0 ? 1 : -1);
+        const side = (col < e.c ? -1 : 1) * ref;
         const STEPS = 4;
         const offs = G.map((_, k) => Math.round(side * SH_OFF * Math.min(1, Math.ceil(wgt(k) * STEPS) / STEPS) * 10) / 10);
         let s0 = 0;
@@ -436,7 +468,7 @@ window.EKO = (() => {
         }
         from = b;
       });
-      if (P.length - 1 > from) push(P.slice(from), 0, SH_W);
+      if (P.length - 1 > from) pushSingle(from, P.length - 1);
     });
     return { single: out, shared: [] };
   }
