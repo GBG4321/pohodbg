@@ -99,6 +99,16 @@ h3{margin:0 0 6px;font-size:14px}
 .list-tabs button{min-height:40px;border:0;border-radius:9px;background:transparent;font-size:14px;font-weight:600;color:var(--muted)}
 .list-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .list-tabs .n{font-weight:500;opacity:.7;margin-left:4px}
+.list-filter{margin:0 0 12px}
+.list-filter input{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;box-sizing:border-box;margin-bottom:8px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchips button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13px;font-weight:500;color:var(--ink)}
+.fchips button .c{font-size:12px;color:var(--muted)}
+.fchips button[aria-pressed="true"]{background:#1C211E;border-color:#1C211E;color:#fff}
+.fchips button[aria-pressed="true"] .c{color:#C9CFC6}
+.fchips .eko-lm-ic{width:18px;height:18px;border-width:0}
+.fchips .eko-lm-ic svg{width:12px;height:12px}
+.f-empty{margin:4px 0 0}
 .help{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .stat{padding:10px;border-radius:12px;background:#F5F6F2}
@@ -198,12 +208,20 @@ h3{margin:0 0 6px;font-size:14px}
       </div>
       <button class="reports-link" type="button" id="open-reports" hidden></button>
       <button class="btn ghost small" type="button" id="calc-elev" hidden style="margin:0 0 12px"></button>
+      <div class="list-filter">
+        <input type="search" id="tf-q" placeholder="Търси пътека по име…" autocomplete="off">
+        <div class="fchips" id="tf-regions"></div>
+      </div>
       <div id="trail-items"><p class="sub">Зареждане…</p></div>
       </div>
       <div id="lpanel-lms" hidden>
       <div class="row" style="justify-content:space-between;margin:0 0 14px">
         <h2 style="margin:0">Забележителности</h2>
         <button class="btn primary small" type="button" id="new-lm">+ Добави забележителност</button>
+      </div>
+      <div class="list-filter">
+        <input type="search" id="lf-q" placeholder="Търси забележителност по име…" autocomplete="off">
+        <div class="fchips" id="lf-kinds"></div>
       </div>
       <div id="lm-items"><p class="sub">Зареждане…</p></div>
       </div>
@@ -479,15 +497,64 @@ h3{margin:0 0 6px;font-size:14px}
     views = rows.map((r, i) => EKO.fromRow(r, i + 1));
     $('n-trails').textContent = views.length;
     $('trail-items').innerHTML = views.length ? views.map((t) =>
-      '<div class="trail-item"><span class="sw" style="background:' + t.color + '"></span><div class="info"><b>' + esc(t.name) + '</b><span>' +
+      '<div class="trail-item" data-region="' + esc(EKO.regionOf(t.region).id) + '" data-q="' + esc(t.name.toLowerCase()) + '"><span class="sw" style="background:' + t.color + '"></span><div class="info"><b>' + esc(t.name) + '</b><span>' +
       '<span class="chip ' + (t.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(EKO.regionOf(t.region).name) + ' · ' + esc(t.km) + '</span></div>' +
       '<button class="btn ghost small" type="button" data-view="' + t.n + '">Виж</button>' +
       '<button class="btn primary small" type="button" data-edit="' + t.n + '">Редактирай</button></div>').join('')
       : '<p class="sub">Още няма пътеки. Натисни „Добави нова пътека“.</p>';
     await mapReady;
-    EKO.setTrails(map, views);
+    applyTrailFilter(false);
     EKO.setFocus(map, null);
   }
+  /* ---------- филтри в списъците (помнят се) ---------- */
+  const fState = { region: 'all', q: '', kind: 'all', lq: '' };
+  try { Object.assign(fState, JSON.parse(localStorage.getItem('pohod-admin-filter') || '{}')); } catch (e) {}
+  const saveF = () => { try { localStorage.setItem('pohod-admin-filter', JSON.stringify(fState)); } catch (e) {} };
+  const norm = (x) => (x || '').toLowerCase().replace(/ѝ/g, 'и').trim();
+  $('tf-q').value = fState.q; $('lf-q').value = fState.lq;
+  function applyTrailFilter(fit) {
+    const cnt = { all: views.length };
+    views.forEach((t) => { const r = EKO.regionOf(t.region).id; cnt[r] = (cnt[r] || 0) + 1; });
+    if (fState.region !== 'all' && !cnt[fState.region]) fState.region = 'all';
+    $('tf-regions').innerHTML = [{ id: 'all', name: 'Всички' }, ...EKO.REGIONS].map((r) =>
+      '<button type="button" data-freg="' + r.id + '" aria-pressed="' + (fState.region === r.id) + '">' + esc(r.name) + ' <span class="c">' + (cnt[r.id] || 0) + '</span></button>').join('');
+    const q = norm(fState.q);
+    let shown = 0;
+    $('trail-items').querySelectorAll('.trail-item').forEach((el) => {
+      const ok = (fState.region === 'all' || el.dataset.region === fState.region) && (!q || el.dataset.q.includes(q));
+      el.hidden = !ok; if (ok) shown++;
+    });
+    let empty = $('trail-items').querySelector('.f-empty');
+    if (!shown && views.length) { if (!empty) $('trail-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма пътеки по този филтър.</p>'); }
+    else if (empty) empty.remove();
+    // на картата – само филтрираните пътеки
+    if (!ed && !lm) {
+      const vis = views.filter((t) => (fState.region === 'all' || EKO.regionOf(t.region).id === fState.region) && (!q || norm(t.name).includes(q)));
+      EKO.setTrails(map, vis);
+      if (fit && vis.length) map.fitBounds(EKO.bounds(vis.flatMap((t) => t.coords)), { padding: 60, maxZoom: 13, duration: 700 });
+    }
+  }
+  $('tf-regions').addEventListener('click', (e) => { const b = e.target.closest('[data-freg]'); if (!b) return; fState.region = b.dataset.freg; saveF(); applyTrailFilter(true); });
+  $('tf-q').addEventListener('input', () => { fState.q = $('tf-q').value; saveF(); applyTrailFilter(false); });
+  function applyLmFilter() {
+    const cnt = { all: lms.length };
+    lms.forEach((x) => { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
+    if (fState.kind !== 'all' && !cnt[fState.kind]) fState.kind = 'all';
+    $('lf-kinds').innerHTML = '<button type="button" data-fkind="all" aria-pressed="' + (fState.kind === 'all') + '">Всички <span class="c">' + lms.length + '</span></button>' +
+      Object.keys(EKO.LANDMARK).map((k) => '<button type="button" data-fkind="' + k + '" aria-pressed="' + (fState.kind === k) + '">' +
+        '<span class="eko-lm-ic" style="background:' + EKO.LANDMARK[k].color + '">' + EKO.LANDMARK[k].svg + '</span>' + EKO.LANDMARK[k].name + ' <span class="c">' + (cnt[k] || 0) + '</span></button>').join('');
+    const q = norm(fState.lq);
+    let shown = 0;
+    $('lm-items').querySelectorAll('.lm-item').forEach((el) => {
+      const ok = (fState.kind === 'all' || el.dataset.kind === fState.kind) && (!q || el.dataset.q.includes(q));
+      el.hidden = !ok; if (ok) shown++;
+    });
+    let empty = $('lm-items').querySelector('.f-empty');
+    if (!shown && lms.length) { if (!empty) $('lm-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма забележителности по този филтър.</p>'); }
+    else if (empty) empty.remove();
+  }
+  $('lf-kinds').addEventListener('click', (e) => { const b = e.target.closest('[data-fkind]'); if (!b) return; fState.kind = b.dataset.fkind; saveF(); applyLmFilter(); });
+  $('lf-q').addEventListener('input', () => { fState.lq = $('lf-q').value; saveF(); applyLmFilter(); });
   $('trail-items').addEventListener('click', (e) => {
     const ed_ = e.target.closest('[data-edit]'), vw = e.target.closest('[data-view]');
     if (ed_) openEditor(views.find((v) => v.n === Number(ed_.dataset.edit)));
@@ -692,11 +759,12 @@ h3{margin:0 0 6px;font-size:14px}
     $('n-lms').textContent = lms.length;
     $('lm-items').innerHTML = lms.length ? lms.map((x, i) => {
       const k = EKO.LANDMARK[x.kind];
-      return '<div class="trail-item lm-item"><span class="sw" style="background:' + k.color + '">' + k.svg + '</span><div class="info"><b>' + esc(x.name) + '</b><span>' +
+      return '<div class="trail-item lm-item" data-kind="' + x.kind + '" data-q="' + esc(x.name.toLowerCase()) + '"><span class="sw" style="background:' + k.color + '">' + k.svg + '</span><div class="info"><b>' + esc(x.name) + '</b><span>' +
         '<span class="chip ' + (x.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(EKO.lmKicker(x)) + ' · ' +
         (x.trails.length === 1 ? '1 пътека' : x.trails.length + ' пътеки') + '</span></div>' +
         '<button class="btn primary small" type="button" data-lmedit="' + i + '">Редактирай</button></div>';
     }).join('') : '<p class="sub">Още няма. Добави връх, крепост, пещера или водопад.</p>';
+    applyLmFilter();
     await mapReady;
     if (lmListMarkers) lmListMarkers.remove();
     lmListMarkers = lm ? null : EKO.landmarkMarkers(map, lms, (x) => { if (!ed && !lm) openLm(x); });
