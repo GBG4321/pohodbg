@@ -26,8 +26,8 @@ function shorten(text, max) {
   return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,.;:–-]+$/, '') + '…';
 }
 
-// име без "Екопътека" отпред (за да не се повтаря в шаблона)
-const baseName = (name) => String(name || '').replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '').trim();
+// име без "Екопътека"/"Екомаршрут" отпред (за да не се повтаря в шаблона)
+const baseName = (name) => String(name || '').replace(/^\s*(еко\s*пътека|екопътека|еко\s*маршрут|екомаршрут)\s*[:\-–]?\s*/i, '').trim();
 const regionId = (t) => (REGIONS[t.region] ? t.region : 'rusenski-lom');
 const regionName = (t) => REGIONS[regionId(t)];
 // маршрут до връх (в името има "връх", "вр." или "в.") → "Маршрут", иначе "Екопътека"
@@ -44,7 +44,12 @@ const peakOf = (t) => {
   }
   return '';
 };
-const trailKind = (t) => (isPeakRoute(t) ? 'Маршрут' : 'Екопътека');
+// видът идва от полето trail_type (проверено: само обозначените образователни екопътеки са „Екопътека“);
+// за стари записи без него – всичко е „Маршрут“
+// резервно, докато полето го няма в базата (supabase-update-12.sql) – проверените екопътеки
+const ECO_SLUGS = ['h-skakavitsa-vodopad-skakavitsa', 'koshov-ivanovski-skalni-tsarkvi', 'koshov-r-beli-lom', 'koshov-cherven', 'koshov-cherven-1o1s', 'nisovo-golyam-nisovski-skalen-manastir'];
+const isEko = (t) => !!t && (t.trail_type ? t.trail_type === 'ekopateka' : ECO_SLUGS.includes(t.slug));
+const trailKind = (t) => (isEko(t) ? 'Екопътека' : 'Маршрут');
 // шаблонът за всички пътеки: "<Екопътека|Маршрут> <име> в <регион> | Pohod.bg"
 const trailTitle = (t) => trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
 const trailH1 = (t) => trailKind(t) + ' ' + baseName(t.name);
@@ -185,4 +190,4 @@ function send(res, out, cache) {
 
 // "↑ 750 м · ↓ 120 м" от geometry.elev (ако е изчислена)
 const elevTxt = (t) => { const e = t && t.geometry && t.geometry.elev; return e && Number.isFinite(e.up) ? '↑ ' + e.up + ' м · ↓ ' + e.down + ' м' : ''; };
-module.exports = { peakOf, isPeakRoute, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
+module.exports = { peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };

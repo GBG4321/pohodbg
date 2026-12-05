@@ -273,7 +273,7 @@ h3{margin:0 0 6px;font-size:14px}
     const t = TRAILS.find((x) => x.n === n);
     history.replaceState(null, '', '#' + t.slug);
     track('select_trail', { trail_name: t.name, trail_slug: t.slug });
-    $('p-kicker').textContent = EKO.regionOf(t.region).name;
+    $('p-kicker').textContent = (t.trailType === 'ekopateka' ? 'Екопътека' : 'Маршрут') + ' · ' + EKO.regionOf(t.region).name;
     $('p-name').textContent = t.name;
     $('p-km').textContent = t.km;
     // с денивелация: 4 полета в решетка 2×2; без нея: 3 в един ред

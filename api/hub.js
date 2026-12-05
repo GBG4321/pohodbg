@@ -1,24 +1,24 @@
-// Страница "Екопътеки в <регион>": /ekopateki/<регион>  (напр. /ekopateki/rusenski-lom)
+// Страница "Екопътеки и маршрути в <регион>": /ekopateki/<регион>  (напр. /ekopateki/rusenski-lom)
 const L = require('./_lib');
 const { esc, fmtKm } = L;
 
 function hubPage(city, regionId, trails) {
   const url = `${L.SITE}/ekopateki/${regionId}`;
   const n = trails.length;
-  const title = `Екопътеки в ${city} – маршрути, карта и снимки | Pohod.bg`;
-  const description = L.shorten(`Екопътеки в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
+  const title = `Екопътеки и маршрути в ${city} – карта и снимки | Pohod.bg`;
+  const description = L.shorten(`Екопътеки и маршрути в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
   const firstPhoto = trails.map((t) => (t.spots || []).find((s) => s.photo_url)).find(Boolean)?.photo_url;
 
   const ld = [
     {
-      '@context': 'https://schema.org', '@type': 'CollectionPage', name: `Екопътеки в ${city}`, url, description, inLanguage: 'bg',
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: `Екопътеки и маршрути в ${city}`, url, description, inLanguage: 'bg',
       mainEntity: { '@type': 'ItemList', itemListElement: trails.map((t, i) => ({
         '@type': 'ListItem', position: i + 1, url: `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`, name: L.trailH1(t) })) }
     },
     {
       '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Начало', item: L.SITE + '/' },
-        { '@type': 'ListItem', position: 2, name: `Екопътеки в ${city}`, item: url }
+        { '@type': 'ListItem', position: 2, name: `Екопътеки и маршрути в ${city}`, item: url }
       ]
     }
   ];
@@ -44,10 +44,10 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 
   const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [] }));
   const body = `<main>
-<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки в ${esc(city)}</nav>
-<h1>Екопътеки в ${esc(city)}</h1>
+<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки и маршрути в ${esc(city)}</nav>
+<h1>Екопътеки и маршрути в ${esc(city)}</h1>
 <p class="lead">${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата в ${esc(city)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.</p>
-<div id="map" role="region" aria-label="Карта на екопътеките в ${esc(city)}"></div>
+<div id="map" role="region" aria-label="Карта на пътеките в ${esc(city)}"></div>
 <div class="cards">${cards}</div>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>

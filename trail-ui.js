@@ -32,6 +32,8 @@ window.EKO = (() => {
     { id: 'iztochen-balkan',   name: 'Източен Балкан',   center: [26.60, 42.80], zoom: 9 }
   ];
   const DEFAULT_REGION = REGIONS[0].id;
+  // резервно, докато полето trail_type го няма в базата (supabase-update-12.sql) – проверените екопътеки
+  const ECO_SLUGS = ['h-skakavitsa-vodopad-skakavitsa', 'koshov-ivanovski-skalni-tsarkvi', 'koshov-r-beli-lom', 'koshov-cherven', 'koshov-cherven-1o1s', 'nisovo-golyam-nisovski-skalen-manastir'];
   const regionOf = (id) => REGIONS.find((r) => r.id === id) || REGIONS[0];
 
   const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -60,7 +62,7 @@ window.EKO = (() => {
   function fromRow(r, n) {
     const all = Array.isArray(r.pois) ? r.pois : [];
     return {
-      n, uuid: r.id, slug: r.slug, name: r.name, status: r.status, region: regionOf(r.region).id,
+      n, uuid: r.id, slug: r.slug, name: r.name, status: r.status, region: regionOf(r.region).id, trailType: (r.trail_type ? r.trail_type === 'ekopateka' : ECO_SLUGS.includes(r.slug)) ? 'ekopateka' : 'marshrut',
       kmNum: r.km == null ? null : Number(r.km), km: fmtKm(r.km == null ? null : Number(r.km)),
       hours: r.hours || '—', level: r.level || '—',
       about: r.about || '', terrain: r.terrain || '', see: r.see || '', facts: r.facts || [],
@@ -729,7 +731,7 @@ window.EKO = (() => {
     const photo = o.photo_url ? '<img src="' + esc(o.photo_url) + '" alt="">' : 'Снимка';
     el.innerHTML = '<button type="button" class="eko-card" aria-label="' + esc(o.title) + '">' +
       '<div class="eko-photo">' + photo + '</div><div class="eko-text"><b>' + esc(o.title) + '</b>' +
-      (o.text ? '<span>' + esc(o.text) + '</span>' : '') + (o.photo_url ? creditHtml(o.credit, true) : '') + '</div></button>' + (o.anchor || '');
+      (o.text ? '<span>' + esc(o.text) + '</span>' : '') + '</div></button>' + (o.anchor || '');   // кредитът се показва при отваряне на снимката, не в картата
     return el;
   }
   function spotEl(p, i) {
@@ -744,7 +746,7 @@ window.EKO = (() => {
     const h = heading || 'h3';
     return '<div class="eko-gallery"><' + h + '>Снимки</' + h + '><div class="eko-gal-grid">' + t.gallery.map((g, i) =>
       '<button type="button" class="eko-gal-item" data-gi="' + i + '" aria-label="Отвори снимка ' + (i + 1) + '">' +
-      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ((t.altPrefix || (/връх|(^|[\s(–-])вр?\.\s*\S/i.test(t.name || '') ? 'Снимка от маршрут ' : 'Снимка от екопътека ')) + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
+      '<img src="' + esc(g.url) + '" alt="' + esc(g.caption || ((t.altPrefix || (t.trailType === 'ekopateka' ? 'Снимка от екопътека ' : 'Снимка от маршрут ')) + t.name)) + '" loading="lazy"></button>').join('') + '</div></div>';
   }
   let lb = null;
   function openLightbox(items, start) {

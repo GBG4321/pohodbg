@@ -345,6 +345,8 @@ h3{margin:0 0 6px;font-size:14px}
       <div data-panel="info" hidden>
         <div class="field"><label for="f-name">Име на пътеката *</label><input id="f-name" type="text" placeholder="напр. Кошов – Червен"></div>
         <div class="field"><label for="f-region">Регион</label><select id="f-region"></select></div>
+        <div class="field"><label for="f-type">Вид</label><select id="f-type"><option value="marshrut">Маршрут</option><option value="ekopateka">Екопътека</option></select>
+          <p class="help" style="margin:6px 0 0">„Екопътека“ – само обозначените образователни пътеки с информационни табели (изградени от парк или община). Хижа–хижа, изкачване на връх и другите преходи са „Маршрут“.</p></div>
         <p class="help" id="seo-preview" style="margin-top:-6px"></p>
         <div class="row" style="align-items:flex-start">
           <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч"></div>
@@ -1291,6 +1293,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('ed-title').textContent = row ? 'Редактирай: ' + row.name : 'Нова пътека';
     $('ed-status').textContent = row ? (row.status === 'published' ? 'Публикувана — промените излизат след „Публикувай“.' : 'Чернова — не се вижда публично.') : 'Начертай маршрута, добави точки и попълни информацията.';
     $('f-region').value = EKO.regionOf(row?.region).id;
+    $('f-type').value = row ? EKO.fromRow(row, 0).trailType : 'marshrut';
     ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
     renderMarking();
     ed.season = Array.isArray(row?.marking_season) ? row.marking_season.slice() : [];
@@ -1900,14 +1903,15 @@ h3{margin:0 0 6px;font-size:14px}
 
   /* как ще изглежда в Google */
   function seoPreview() {
-    const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека)\s*[:\-–]?\s*/i, '');
+    const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека|еко\s*маршрут|екомаршрут)\s*[:\-–]?\s*/i, '');
     const region = EKO.regionOf($('f-region').value).name;
-    const kind = /връх|(^|[\s(–-])вр?\.\s*\S/i.test(base) ? 'Маршрут' : 'Екопътека';
+    const kind = $('f-type').value === 'ekopateka' ? 'Екопътека' : 'Маршрут';
     $('seo-preview').textContent = base ? 'В Google: ' + kind + ' ' + base + ' в ' + region + ' | Pohod.bg' : '';
   }
   $('f-name').addEventListener('input', seoPreview);
   $('f-region').innerHTML = EKO.REGIONS.map((r) => '<option value="' + r.id + '">' + r.name + '</option>').join('');
   $('f-region').addEventListener('change', seoPreview);
+  $('f-type').addEventListener('change', seoPreview);
 
   /* информация */
   $('calc-time').addEventListener('click', () => {
@@ -1962,6 +1966,7 @@ h3{margin:0 0 6px;font-size:14px}
           ? { passability: $('f-pass').value || null, passability_by: null, passability_comment: null, passability_photo: null,
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
         region: $('f-region').value,
+        ...(rows.length && 'trail_type' in rows[0] ? { trail_type: $('f-type').value } : {}),   // полето идва със supabase-update-12.sql
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         ...($('f-sources').value.trim() || ed.hadSources ? { sources: $('f-sources').value.trim() || null } : {}),
         geometry: { type: 'LineString', coordinates: coords, ...colorParts(), ...(elev ? { elev } : {}), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
