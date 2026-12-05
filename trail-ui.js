@@ -416,7 +416,7 @@ window.EKO = (() => {
       const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 13, 1.7], 'icon-allow-overlap': true };
       if (font) Object.assign(layout, { 'text-field': ['step', ['zoom'], '', 11, ['get', 'name']],
         'text-font': font, 'text-size': 11, 'text-offset': [0, 1.75], 'text-anchor': 'top', 'text-optional': true });
-      map.addLayer({ id: 'eko-huts-db', type: 'symbol', source: 'eko-hut-data', minzoom: 10, layout,
+      map.addLayer({ id: 'eko-huts-db', type: 'symbol', source: 'eko-hut-data', minzoom: 12, layout,   // както преди: хижите от картата се появяват от мащаб 12
         paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
     }
     // слоят от OpenStreetMap остава видим – нито една хижа от картата не изчезва (иконките съвпадат по място)
