@@ -602,7 +602,9 @@ h3{margin:0 0 6px;font-size:14px}
       const toks = qTokens(q);
       // 1) места
       // точните съвпадения на думата ("Ботев") преди частичните ("Ботево"); забележителностите преди хижите
-      const exact = (name) => { const w = words(name); return toks.filter((t) => w.includes(t)).length; };
+      // + думите като "хижа"/"връх" от търсенето също дават предимство ("хижа Рай" → Хижа Рай преди „къща Рай“)
+      const raw = words(q);
+      const exact = (name) => { const w = words(name); return toks.filter((t) => w.includes(t)).length * 2 + raw.filter((t) => STOP.has(t) && w.includes(t)).length; };
       srPlaces = placeList().filter((p) => matches(p.name, toks))
         .sort((a, b) => exact(b.name) - exact(a.name) || (a.type === 'lm' ? 0 : 1) - (b.type === 'lm' ? 0 : 1) || a.name.length - b.name.length).slice(0, 4);
       let html = '', shown = new Set();
@@ -619,7 +621,7 @@ h3{margin:0 0 6px;font-size:14px}
         const rel = [...new Set([...linked, ...nearTrails(at, 400)])];
         if (rel.length) {
           const isPeak = p.type === 'lm' && p.lm.kind === 'peak';
-          const nm = isPeak ? p.name.replace(/^Връх\b/, 'връх') : p.name;
+          const nm = isPeak ? p.name.replace(/^Връх(?=\s)/, 'връх') : p.name;
           html += '<p class="sr-h">' + esc(isPeak ? 'Маршрути за изкачване на ' + nm : 'Маршрути до ' + nm) + '</p>' + rel.map(trailRow).join('');
           rel.forEach((t) => shown.add(t.n));
         }
