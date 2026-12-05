@@ -520,7 +520,7 @@ h3{margin:0 0 6px;font-size:14px}
     };
     map.on('click', (e) => { const h = hutFromEvent(e); if (h) { e.preventDefault(); openHut(h); } });
     let hutCur = false;
-    map.on('mousemove', (e) => { const on = !!hutFromEvent(e); if (on) map.getCanvas().style.cursor = 'pointer'; else if (hutCur) map.getCanvas().style.cursor = ''; hutCur = on; });
+    if (!window.matchMedia || window.matchMedia('(hover: hover)').matches) map.on('mousemove', (e) => { const on = !!hutFromEvent(e); if (on) map.getCanvas().style.cursor = 'pointer'; else if (hutCur) map.getCanvas().style.cursor = ''; hutCur = on; });
     map.on('click', 'eko-hit', (e) => { if (e.defaultPrevented || hutFromEvent(e)) return; select(EKO.trailN(e.features[0])); });
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });

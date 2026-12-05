@@ -840,7 +840,10 @@ window.EKO = (() => {
     const onMove = (e) => setPeek(byN[trailN(e.features[0])] || null);
     const onLeave = () => setPeek(null);
     map.on('zoom', onZoom); onZoom();
-    if (map.getLayer('eko-hit')) { map.on('mousemove', 'eko-hit', onMove); map.on('mouseleave', 'eko-hit', onLeave); }
+    // показване на името при посочване – само с мишка: на телефон (iPhone) поява на съдържание при "посочване"
+    // кара първото докосване да се брои само за посочване и пътеката се избира чак с второ докосване
+    const canHover = !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (canHover && map.getLayer('eko-hit')) { map.on('mousemove', 'eko-hit', onMove); map.on('mouseleave', 'eko-hit', onLeave); }
     return {
       remove: () => {
         ms.forEach((m) => m.remove());
