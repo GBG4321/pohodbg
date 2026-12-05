@@ -787,7 +787,7 @@ h3{margin:0 0 6px;font-size:14px}
         const info = { slug: key, about: h.about || '', sleep: h.sleep || '', amenities: h.amenities || '', prices: h.prices || '', booking: h.booking || '',
           host: h.host || '', phones: h.phones || [], phones_note: h.phonesNote || '', email: h.email || '', source_url: h.url || '',
           photos: (h.photos || []).map((u) => ({ url: u, credit: 'Български туристически съюз' })) };
-        if (best) Object.assign(best, info, { elevation: h.ele || best.elevation });
+        if (best) Object.assign(best, info, { name: EKO.hutDisplayName(h.name), elevation: h.ele || best.elevation });
         else fresh.push(Object.assign({ name: EKO.hutDisplayName(h.name), kind: 'hut', lng: h.at[0], lat: h.at[1], elevation: h.ele || null }, info));
       });
       // уникален адрес (slug) за всяка
