@@ -40,7 +40,10 @@ function trailPage(t, others) {
   const title = L.trailTitle(t);
   const h1 = L.trailH1(t);
   const level = t.level ? t.level.toLowerCase() : '';
-  const description = L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
+  // описанието за Google = текстът от „За маршрута“ (ако е празен – кратко резюме с данните)
+  const aboutText = String(t.about || '').replace(/\s+/g, ' ').trim();
+  const description = aboutText ? L.shorten(aboutText, 160)
+    : L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
   const lead = L.isEko(t) ? `Екопътека в ${region}.` : (L.isPeakRoute(t) && L.peakOf(t) ? `Маршрут за изкачване на ${L.peakOf(t)} в ${region}.` : `Маршрут в ${region}.`);
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
   const spots = Array.isArray(t.spots) ? t.spots : [];
