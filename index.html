@@ -614,7 +614,7 @@ h3{margin:0 0 6px;font-size:14px}
       if (region !== 'all') {
         const pts = TRAILS.filter((t) => t.region === region).flatMap((t) => t.coords);
         const R = regionInfo(region), m = 0.15;   // ~15 км около маршрутите
-        const bb = pts.length ? EKO.bounds(pts) : [[R.center[0] - 0.5, R.center[1] - 0.4], [R.center[0] + 0.5, R.center[1] + 0.4]];
+        const bb = pts.length ? EKO.bounds(pts).toArray() : [[R.center[0] - 0.5, R.center[1] - 0.4], [R.center[0] + 0.5, R.center[1] + 0.4]];
         inArea = (at) => at[0] >= bb[0][0] - m && at[0] <= bb[1][0] + m && at[1] >= bb[0][1] - m && at[1] <= bb[1][1] + m;
       }
       // 1) места
