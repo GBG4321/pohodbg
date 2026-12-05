@@ -1451,7 +1451,15 @@ h3{margin:0 0 6px;font-size:14px}
     ed.segs[i] = [a, b];
     if (want === 'straight') return;
     if (want === 'trace') {
-      try { ed.segs[i] = traceRoute(a, b); return; }
+      try {
+        const c = traceRoute(a, b); ed.segs[i] = c;
+        // много по-дълъг от правата линия – може да е заобиколил; само предупреждение (криволичещите пътеки са нормални)
+        const k0 = Math.cos(a[1] * Math.PI / 180) * 111320, k1 = 110570, d = (p, q) => Math.hypot((p[0] - q[0]) * k0, (p[1] - q[1]) * k1);
+        const len = c.slice(1).reduce((s2, p, j) => s2 + d(p, c[j]), 0), direct = d(a, b);
+        if (len > direct * 3 && len - direct > 1500)
+          toast('По пунктира участъкът е ' + (len / 1000).toFixed(1).replace('.', ',') + ' км (по права ' + (direct / 1000).toFixed(1).replace('.', ',') + ' км). Ако е заобиколил, сложи междинна точка.', 6000);
+        return;
+      }
       catch (err) {
         toast(err.message === 'zoom' ? 'Приближи картата така, че участъкът да се вижда целият, за да тръгне по пунктира.'
           : 'Няма непрекъснат пунктир между тези две точки – чертая по пътеките автоматично.', 4500);
