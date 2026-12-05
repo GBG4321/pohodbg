@@ -70,7 +70,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card{background:#fff;box-shadow:0 2px 12px rgba(20,30,25,.14)}
 
 header{position:absolute;top:16px;left:16px;z-index:4}
-.brand{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px}
+.brand{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px;flex-wrap:wrap}
 .brand b{font-size:15px;padding-right:8px}
 .region{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--soft);font-size:14px;font-weight:500}
 
@@ -108,19 +108,37 @@ h3{margin:0 0 6px;font-size:14px}
 .p-body p{margin:0;font-size:14px;line-height:1.6;color:#3E4540;white-space:pre-line}
 .facts{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#3E4540}
 .facts li+li{margin-top:4px}
-.region-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:230px;padding:6px;border-radius:16px;display:flex;flex-direction:column}
+.region-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:230px;padding:6px;border-radius:16px;display:flex;flex-direction:column}
 .region-menu[hidden]{display:none}
 .region-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;font-size:15px;font-weight:500;text-align:left}
 .region-menu button:hover,.region-menu button:focus-visible{background:var(--soft);outline:none}
 .region-menu button[aria-checked="true"]{color:var(--accent);font-weight:700}
 .region-menu button[data-region="all"]{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0;margin-bottom:4px}
 .region-menu .n{font-size:12px;font-weight:500;color:var(--muted)}
-.filter-btn{position:relative;width:36px;height:36px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;margin-left:4px}
+.filter-btn{position:relative;height:36px;padding:0 13px 0 11px;gap:6px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--ink)}
+/* търсачка */
+.search{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:999px;background:var(--soft);color:var(--muted);width:260px}
+.search input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);outline:none}
+.search input::placeholder{color:#9AA19B}
+.search input::-webkit-search-cancel-button{cursor:pointer}
+.search:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
+.search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
+.search-res[hidden]{display:none}
+.sr-h{margin:10px 8px 6px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--muted);text-transform:uppercase}
+.sr-h:first-child{margin-top:4px}
+.sr-item{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 10px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.sr-item:hover,.sr-item.on{background:var(--soft)}
+.sr-item b{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.sr-item small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.sr-ic{flex:none;width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#fff}
+.sr-ic svg{width:16px;height:16px}
+.sr-dot{flex:none;width:12px;height:12px;margin:0 9px;border-radius:999px}
+.sr-empty{margin:10px;font-size:14px;color:var(--muted)}
 .filter-btn:hover{background:#E6EAE2}
 .filter-btn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:999px;background:var(--accent);border:2px solid var(--soft);display:none}
 .filter-btn.on{color:var(--accent)}
 .filter-btn.on .dot{display:block}
-.filter-menu{position:absolute;top:calc(100% + 8px);right:0;width:250px;padding:14px;border-radius:16px}
+.filter-menu{position:absolute;top:calc(100% + 8px);left:108px;width:250px;padding:14px;border-radius:16px}
 .filter-menu[hidden]{display:none}
 .f-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .f-head b{font-size:14px}
@@ -137,7 +155,15 @@ h3{margin:0 0 6px;font-size:14px}
 .maplibregl-ctrl-top-right{top:72px}
 
 @media(max-width:600px){
-  header{top:12px;left:12px}
+  header{top:12px;left:12px;right:12px}
+  .brand{border-radius:22px;row-gap:8px;padding:6px 6px 6px 12px}
+  .brand b{flex:1}
+  .search{order:10;width:100%;flex-basis:100%;height:40px}
+  .region{padding:0 10px;font-size:13px;max-width:42vw}
+  .filter-menu{left:0}
+  .region span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .filter-btn{padding:0 11px 0 9px;font-size:13px}
+  .search-res{width:100%;max-height:62vh}
   #list{left:0;bottom:0;width:100%;max-width:100%;max-height:none;overflow:visible;border-radius:20px 20px 0 0;padding:10px 14px 12px}
   #list::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:#D4D8CF;margin:0 auto 8px}
   .list-head{margin-bottom:6px}
@@ -157,7 +183,7 @@ h3{margin:0 0 6px;font-size:14px}
   .stats{padding-top:12px}
   .more{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 40px);min-height:44px;margin:10px 20px 14px;border:0;border-radius:12px;background:var(--soft);font-size:14px;font-weight:600}
   #panel.expanded .more{margin-bottom:0}
-  .maplibregl-ctrl-top-right{top:60px}
+  .maplibregl-ctrl-top-right{top:112px}
 }
 @media(min-width:601px){.grab{display:none}}
 </style>
@@ -169,14 +195,19 @@ h3{margin:0 0 6px;font-size:14px}
   <div class="brand card">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
     <b>Pohod.bg</b>
+    <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.8V19l-4 2v-8.2Z"/></svg>
+      <span>Филтър</span><span class="dot" aria-hidden="true"></span>
+    </button>
+    <div class="search" role="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input type="search" id="q" placeholder="напр. връх Ботев" autocomplete="off" enterkeyhint="search" aria-label="Търси връх, хижа, място или маршрут" aria-controls="search-res" aria-expanded="false">
+    </div>
     <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Всички региони</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
     </button>
-    <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-      <span class="dot" aria-hidden="true"></span>
-    </button>
   </div>
+  <div class="search-res card" id="search-res" role="listbox" hidden></div>
   <div class="region-menu card" id="region-menu" role="menu" hidden></div>
   <div class="filter-menu card" id="filter-menu" hidden>
     <div class="f-head"><b>Трудност</b><button type="button" id="filter-clear">Изчисти</button></div>
@@ -545,6 +576,89 @@ h3{margin:0 0 6px;font-size:14px}
       LMS = data.map(EKO.lmFromRow);
       lmMarkers = EKO.landmarkMarkers(map, LMS, openLandmark);
     });
+
+    /* ---------- търсачка: първо мястото (връх, забележителност, хижа), после маршрутите до него, после всичко останало ---------- */
+    const STOP = new Set(['връх', 'вр', 'в', 'хижа', 'х', 'заслон', 'з', 'екопътека', 'екомаршрут', 'маршрут', 'маршрути', 'пътека', 'до', 'на', 'от', 'за', 'през', 'по', 'и', 'с', 'м', 'местност', 'кв', 'гр']);
+    const words = (x) => String(x || '').toLowerCase().replace(/ѝ/g, 'и').replace(/[„“"'«».,;:()!?–—\-\/]+/g, ' ').split(/\s+/).filter(Boolean);
+    const qTokens = (q) => { const all = words(q); const t = all.filter((w) => !STOP.has(w)); return t.length ? t : all; };
+    // всяка дума от търсенето да е начало на дума от името
+    const matches = (name, toks) => { const w = words(name); return toks.every((t) => w.some((x) => x.startsWith(t))); };
+    const placeList = () => {
+      const huts = HUTS.length ? HUTS : (window.EKO_HUTS || []).map((h) => Object.assign({ kind: 'hut' }, h));
+      return [...LMS.map((lm) => ({ type: 'lm', name: lm.name, lm })), ...huts.map((h) => ({ type: 'hut', name: EKO.hutDisplayName(h.name), h }))];
+    };
+    const PEAK_SVG = EKO.LANDMARK.peak.svg;
+    const HUT_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/></svg>';
+    const nearTrails = (at, m) => {
+      const k0 = Math.cos(at[1] * Math.PI / 180) * 111320, k1 = 110570;
+      return TRAILS.filter((t) => t.coords.some((c) => ((c[0] - at[0]) * k0) ** 2 + ((c[1] - at[1]) * k1) ** 2 < m * m));
+    };
+    const trailRow = (t) => '<button type="button" class="sr-item" role="option" data-st="' + t.n + '"><span class="sr-dot" style="background:' + t.color + '"></span><span><b>' + esc(t.name) + '</b>' +
+      '<small>' + (t.trailType === 'ekopateka' ? 'Екопътека' : 'Маршрут') + ' · ' + esc(EKO.regionOf(t.region).name) + ' · ' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>';
+    let srPlaces = [], srCur = -1;
+    function runSearch() {
+      const q = $('q').value.trim(), box = $('search-res');
+      if (q.length < 2) { box.hidden = true; $('q').setAttribute('aria-expanded', 'false'); return; }
+      const toks = qTokens(q);
+      // 1) места
+      srPlaces = placeList().filter((p) => matches(p.name, toks))
+        .sort((a, b) => (a.type === 'lm' ? 0 : 1) - (b.type === 'lm' ? 0 : 1) || a.name.length - b.name.length).slice(0, 4);
+      let html = '', shown = new Set();
+      if (srPlaces.length) {
+        html += '<p class="sr-h">Места</p>' + srPlaces.map((p, i) => {
+          const isLm = p.type === 'lm', k = isLm ? EKO.LANDMARK[p.lm.kind] || EKO.LANDMARK.peak : null;
+          const sub = isLm ? EKO.lmKicker(p.lm) : (p.h.kind === 'shelter' ? 'Заслон' : 'Хижа') + (p.h.ele ? ' · ' + p.h.ele + ' м' : '');
+          return '<button type="button" class="sr-item" role="option" data-sp="' + i + '"><span class="sr-ic" style="background:' + (isLm ? k.color : '#7A4A1E') + '">' + (isLm ? k.svg : HUT_SVG) + '</span>' +
+            '<span><b>' + esc(p.name) + '</b><small>' + esc(sub) + '</small></span></button>';
+        }).join('');
+        // 2) маршрутите до първото място
+        const p = srPlaces[0], at = p.type === 'lm' ? p.lm.at : p.h.at;
+        const linked = p.type === 'lm' ? TRAILS.filter((t) => p.lm.trails.includes(t.uuid)) : [];
+        const rel = [...new Set([...linked, ...nearTrails(at, 400)])];
+        if (rel.length) {
+          const isPeak = p.type === 'lm' && p.lm.kind === 'peak';
+          const nm = isPeak ? p.name.replace(/^Връх\b/, 'връх') : p.name;
+          html += '<p class="sr-h">' + esc(isPeak ? 'Маршрути за изкачване на ' + nm : 'Маршрути до ' + nm) + '</p>' + rel.map(trailRow).join('');
+          rel.forEach((t) => shown.add(t.n));
+        }
+      }
+      // 3) всички други маршрути, които съвпадат по име
+      const rest = TRAILS.filter((t) => !shown.has(t.n) && matches(t.name, toks));
+      if (rest.length) html += '<p class="sr-h">' + (shown.size ? 'Още маршрути' : 'Маршрути') + '</p>' + rest.slice(0, 20).map(trailRow).join('');
+      if (!html) html = '<p class="sr-empty">Нищо не намерих за „' + esc(q) + '“. Пробвай с име на връх, хижа или село.</p>';
+      box.innerHTML = html; box.hidden = false; box.scrollTop = 0; srCur = -1;
+      $('q').setAttribute('aria-expanded', 'true');
+    }
+    let srTimer = null;
+    $('q').addEventListener('input', () => { clearTimeout(srTimer); srTimer = setTimeout(runSearch, 120); });
+    $('q').addEventListener('focus', () => { toggleMenu(false); toggleFilter(false); if ($('q').value.trim().length >= 2) runSearch(); });
+    function closeSearch() { $('search-res').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }
+    function pickResult(el) {
+      if (!el) return;
+      const q = $('q').value.trim();
+      closeSearch(); $('q').blur();
+      if (el.dataset.st) {
+        const n = Number(el.dataset.st);
+        if (!currentList.some((t) => t.n === n)) { levels.clear(); renderFilter(); setRegion('all', false, true); }
+        select(n);
+        track('search_select', { query: q, type: 'trail', trail_slug: (TRAILS.find((t) => t.n === n) || {}).slug });
+      } else if (el.dataset.sp) {
+        const p = srPlaces[Number(el.dataset.sp)]; if (!p) return;
+        if (p.type === 'lm') openLandmark(p.lm); else openHut(p.h);
+        track('search_select', { query: q, type: p.type, name: p.name });
+      }
+    }
+    $('search-res').addEventListener('click', (e) => pickResult(e.target.closest('.sr-item')));
+    $('q').addEventListener('keydown', (e) => {
+      const items = [...$('search-res').querySelectorAll('.sr-item')];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!items.length) return; e.preventDefault();
+        srCur = (srCur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items.forEach((x, i) => x.classList.toggle('on', i === srCur)); items[srCur].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') { e.preventDefault(); pickResult(items[srCur >= 0 ? srCur : 0]); }
+      else if (e.key === 'Escape') { closeSearch(); $('q').blur(); }
+    });
+    document.addEventListener('click', (e) => { if (!$('search-res').hidden && !e.target.closest('#search-res') && !e.target.closest('.search')) closeSearch(); });
 
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);
