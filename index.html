@@ -720,7 +720,9 @@ h3{margin:0 0 6px;font-size:14px}
       const el = document.createElement('button'); el.type = 'button'; el.className = 'rb';
       el.setAttribute('aria-label', R.name + ': ' + list.length + ' маршрута');
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
-      el.addEventListener('click', (e) => { e.stopPropagation(); setRegion(R.id, true); renderFilter(); track('region_bubble', { region: R.id }); });
+      // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
+      const pts = list.flatMap((t) => t.coords);
+      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: 900 }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
