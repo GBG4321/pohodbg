@@ -95,6 +95,10 @@ h3{margin:0 0 6px;font-size:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .tabs button{min-height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.list-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
+.list-tabs button{min-height:40px;border:0;border-radius:9px;background:transparent;font-size:14px;font-weight:600;color:var(--muted)}
+.list-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.list-tabs .n{font-weight:500;opacity:.7;margin-left:4px}
 .help{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .stat{padding:10px;border-radius:12px;background:#F5F6F2}
@@ -183,6 +187,11 @@ h3{margin:0 0 6px;font-size:14px}
 
     <!-- списък -->
     <div id="view-list" class="scroll">
+      <div class="list-tabs" role="tablist" id="list-tabs">
+        <button type="button" role="tab" data-ltab="trails" class="on">Пътеки<span class="n" id="n-trails"></span></button>
+        <button type="button" role="tab" data-ltab="lms">Забележителности<span class="n" id="n-lms"></span></button>
+      </div>
+      <div id="lpanel-trails">
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
         <h2 style="margin:0">Пътеки</h2>
         <button class="btn primary small" type="button" id="new-trail">+ Добави нова пътека</button>
@@ -190,11 +199,14 @@ h3{margin:0 0 6px;font-size:14px}
       <button class="reports-link" type="button" id="open-reports" hidden></button>
       <button class="btn ghost small" type="button" id="calc-elev" hidden style="margin:0 0 12px"></button>
       <div id="trail-items"><p class="sub">Зареждане…</p></div>
-      <div class="row" style="justify-content:space-between;margin:24px 0 14px">
+      </div>
+      <div id="lpanel-lms" hidden>
+      <div class="row" style="justify-content:space-between;margin:0 0 14px">
         <h2 style="margin:0">Забележителности</h2>
         <button class="btn primary small" type="button" id="new-lm">+ Добави забележителност</button>
       </div>
       <div id="lm-items"><p class="sub">Зареждане…</p></div>
+      </div>
     </div>
 
     <!-- отзиви за проходимост -->
@@ -366,6 +378,18 @@ h3{margin:0 0 6px;font-size:14px}
     $('view-reports').hidden = name !== 'reports';
     $('view-lm').hidden = name !== 'lm'; $('lm-foot').hidden = name !== 'lm';
   }
+  // разделите в списъка: Пътеки / Забележителности (помни последния)
+  let listTab = 'trails';
+  try { if (localStorage.getItem('pohod-admin-tab') === 'lms') listTab = 'lms'; } catch (e) {}
+  function setListTab(name) {
+    listTab = name;
+    try { localStorage.setItem('pohod-admin-tab', name); } catch (e) {}
+    $('list-tabs').querySelectorAll('[data-ltab]').forEach((b) => { const on = b.dataset.ltab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('lpanel-trails').hidden = name !== 'trails';
+    $('lpanel-lms').hidden = name !== 'lms';
+  }
+  $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (b) setListTab(b.dataset.ltab); });
+  setListTab(listTab);
 
   /* ---------- помощни ---------- */
   function dist(a, b) {
@@ -453,6 +477,7 @@ h3{margin:0 0 6px;font-size:14px}
     loadReports();
     loadLandmarks();
     views = rows.map((r, i) => EKO.fromRow(r, i + 1));
+    $('n-trails').textContent = views.length;
     $('trail-items').innerHTML = views.length ? views.map((t) =>
       '<div class="trail-item"><span class="sw" style="background:' + t.color + '"></span><div class="info"><b>' + esc(t.name) + '</b><span>' +
       '<span class="chip ' + (t.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(EKO.regionOf(t.region).name) + ' · ' + esc(t.km) + '</span></div>' +
@@ -629,13 +654,14 @@ h3{margin:0 0 6px;font-size:14px}
     if (error) { $('lm-items').innerHTML = '<p class="sub">За да добавяш забележителности, пусни <b>supabase-update-7.sql</b> в Supabase → SQL Editor.</p>'; $('new-lm').disabled = true; return; }
     $('new-lm').disabled = false;
     lmRows = data; lms = data.map(EKO.lmFromRow);
+    $('n-lms').textContent = lms.length;
     $('lm-items').innerHTML = lms.length ? lms.map((x, i) => {
       const k = EKO.LANDMARK[x.kind];
       return '<div class="trail-item lm-item"><span class="sw" style="background:' + k.color + '">' + k.svg + '</span><div class="info"><b>' + esc(x.name) + '</b><span>' +
         '<span class="chip ' + (x.status === 'published' ? 'pub">Публикувана' : 'draft">Чернова') + '</span> · ' + esc(EKO.lmKicker(x)) + ' · ' +
         (x.trails.length === 1 ? '1 пътека' : x.trails.length + ' пътеки') + '</span></div>' +
         '<button class="btn primary small" type="button" data-lmedit="' + i + '">Редактирай</button></div>';
-    }).join('') : '<p class="sub">Още няма. Добави връх, крепост или пещера.</p>';
+    }).join('') : '<p class="sub">Още няма. Добави връх, крепост, пещера или водопад.</p>';
     await mapReady;
     if (lmListMarkers) lmListMarkers.remove();
     lmListMarkers = lm ? null : EKO.landmarkMarkers(map, lms, (x) => { if (!ed && !lm) openLm(x); });

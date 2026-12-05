@@ -143,7 +143,8 @@ window.EKO = (() => {
   const LANDMARK = {
     peak:     { name: 'Връх',    color: '#3D5266', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 10 6.5l4.2 6.8 2.3-3.3 5 9.5Z"/><path d="M7.4 11l1.6 1.4 1.8-1.5 1.7 1.3"/></svg>' },
     fortress: { name: 'Крепост', color: '#8A4B2D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 20V7.5h3.4V10h2.9V7.5h3.4V10h2.9V7.5H20V20Z"/><path d="M9.8 20v-3.6a2.2 2.2 0 0 1 4.4 0V20"/></svg>' },
-    cave:     { name: 'Пещера',  color: '#4E4A45', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 6 11.5l3 1.8 3.4-6 4.2 5 2-1.2 2.9 8.4Z"/><path d="M8.8 19.5v-2.3a3.2 3.2 0 0 1 6.4 0v2.3Z" fill="currentColor"/></svg>' }
+    cave:     { name: 'Пещера',  color: '#4E4A45', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 6 11.5l3 1.8 3.4-6 4.2 5 2-1.2 2.9 8.4Z"/><path d="M8.8 19.5v-2.3a3.2 3.2 0 0 1 6.4 0v2.3Z" fill="currentColor"/></svg>' },
+    waterfall:{ name: 'Водопад', color: '#2F6E8C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3.5 4.5h17"/><path d="M8 4.5v10"/><path d="M12 4.5v12"/><path d="M16 4.5v10"/><path d="M3.5 19.5c1.4-1.2 2.9-1.2 4.3 0s2.9 1.2 4.2 0 2.9-1.2 4.2 0 2.9 1.2 4.3 0"/></svg>' }
   };
   const lmKind = (k) => LANDMARK[k] || LANDMARK.peak;
   function lmFromRow(r) {
