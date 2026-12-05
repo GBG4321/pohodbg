@@ -897,7 +897,9 @@ window.EKO = (() => {
     const declutter = () => {
       const taken = [], cards = [];
       const rectOf = (node) => { const r = node.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
-      const hit = (r) => taken.some((t) => r.x < t.x + t.w + 4 && r.x + r.w + 4 > t.x && r.y < t.y + t.h + 4 && r.y + r.h + 4 > t.y);
+      // нещата на същата точка като картата (напр. иконка на обект на финиша) не ѝ пречат
+      const hit = (r, c) => taken.some((t) => !(c && Math.abs(t.x + t.w / 2 - c.x) < 24 && Math.abs(t.y + t.h / 2 - c.y) < 24) &&
+        r.x < t.x + t.w + 4 && r.x + r.w + 4 > t.x && r.y < t.y + t.h + 4 && r.y + r.h + 4 > t.y);
       ms.forEach((m) => {
         const el = m.getElement();
         if (el.classList.contains('eko-flag')) { const r = rectOf(el.querySelector('.pill')); if (r) taken.push(r); return; }
@@ -913,10 +915,11 @@ window.EKO = (() => {
       cards.forEach((el) => {
         if (!el.dataset.side0) el.dataset.side0 = el.classList.contains('l') ? 'l' : 'r';
         const card = el.querySelector('.eko-card'), first = el.dataset.side0, other = first === 'l' ? 'r' : 'l';
+        const a = el.getBoundingClientRect(), c = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
         for (const side of [first, other]) {
           el.classList.toggle('l', side === 'l'); el.classList.toggle('r', side === 'r');
           const r = rectOf(card);
-          if (r && !hit(r)) { taken.push(r); return; }
+          if (r && !hit(r, c)) { taken.push(r); return; }
         }
         el.classList.toggle('l', first === 'l'); el.classList.toggle('r', first === 'r');
         el.classList.add('mini');
