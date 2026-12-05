@@ -328,7 +328,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
       return { center: [24.7, lat], zoom: z };
     }
-    return { bounds: [[22.36, 41.24], [28.61, 44.21]], fitBoundsOptions: { padding: { top: 70, bottom: 0, left: 0, right: 0 } } };
+    // компютър: същото като началния изглед – България вписана (с 70 px отгоре) и после +0.18 мащаб
+    const merc = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+    const L1 = 22.36, L2 = 28.61, B1 = 41.24, B2 = 44.21, PAD = 70;
+    const z0 = Math.log2(Math.min(W / ((L2 - L1) / 360 * 512), (H - PAD) / ((merc(B1) - merc(B2)) * 512)));
+    const world = 512 * Math.pow(2, z0), cy = (merc(B1) + merc(B2)) / 2 * world - PAD / 2;
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
+    return { center: [(L1 + L2) / 2, lat], zoom: z0 + 0.18 };
   })();
   const map = new maplibregl.Map(Object.assign({
     container: 'map', style: CFG.MAP_STYLE,
