@@ -138,7 +138,16 @@ h3{margin:0 0 6px;font-size:14px}
 .filter-btn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:999px;background:var(--accent);border:2px solid var(--soft);display:none}
 .filter-btn.on{color:var(--accent)}
 .filter-btn.on .dot{display:block}
-.filter-menu{position:absolute;top:calc(100% + 8px);left:108px;width:250px;padding:14px;border-radius:16px}
+.filter-menu{position:absolute;top:calc(100% + 8px);left:108px;width:300px;max-width:calc(100vw - 32px);padding:14px;border-radius:16px}
+.f-sub{margin:12px 0 8px;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.f-head+.f-sub{margin-top:2px}
+.f-chips button .n{margin-left:5px;font-size:12px;opacity:.65}
+.f-chips button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.f-chips button:disabled{opacity:.45}
+.filter-btn .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;display:none;align-items:center;justify-content:center}
+.filter-btn.on .cnt{display:inline-flex}
+.sr-scope{margin:2px 8px 6px;font-size:12.5px;color:var(--muted)}
+.sr-scope button{border:0;background:none;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer}
 .filter-menu[hidden]{display:none}
 .f-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .f-head b{font-size:14px}
@@ -158,11 +167,9 @@ h3{margin:0 0 6px;font-size:14px}
   header{top:12px;left:12px;right:12px}
   .brand{border-radius:22px;row-gap:8px;padding:6px 6px 6px 12px}
   .brand b{flex:none;padding-right:2px}
-  .filter-btn{flex:none}
+  .filter-btn{flex:none;margin-left:auto}
   .search{order:10;width:100%;flex-basis:100%;height:40px}
-  .region{padding:0 10px;font-size:13px;min-width:0;flex:1 1 0;justify-content:space-between;max-width:max-content;margin-left:auto}
   .filter-menu{left:0}
-  .region span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .filter-btn{padding:0 11px 0 9px;font-size:13px}
   .search-res{width:100%;max-height:62vh}
   #list{left:0;bottom:0;width:100%;max-width:100%;max-height:none;overflow:visible;border-radius:20px 20px 0 0;padding:10px 14px 12px}
@@ -198,20 +205,19 @@ h3{margin:0 0 6px;font-size:14px}
     <b>Pohod.bg</b>
     <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.8V19l-4 2v-8.2Z"/></svg>
-      <span>Филтър</span><span class="dot" aria-hidden="true"></span>
+      <span>Филтър</span><span class="cnt" id="filter-cnt" aria-hidden="true"></span>
     </button>
     <div class="search" role="search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       <input type="search" id="q" placeholder="напр. връх Ботев" autocomplete="off" enterkeyhint="search" aria-label="Търси връх, хижа, място или маршрут" aria-controls="search-res" aria-expanded="false">
     </div>
-    <button class="region" type="button" id="region-btn" aria-haspopup="true" aria-expanded="false" aria-controls="region-menu"><span id="region-name">Всички региони</span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
-    </button>
   </div>
   <div class="search-res card" id="search-res" role="listbox" hidden></div>
-  <div class="region-menu card" id="region-menu" role="menu" hidden></div>
   <div class="filter-menu card" id="filter-menu" hidden>
-    <div class="f-head"><b>Трудност</b><button type="button" id="filter-clear">Изчисти</button></div>
+    <div class="f-head"><b>Филтър</b><button type="button" id="filter-clear">Изчисти</button></div>
+    <p class="f-sub">Регион</p>
+    <div class="f-chips" id="filter-regions" role="radiogroup" aria-label="Регион"></div>
+    <p class="f-sub">Трудност</p>
     <div class="f-chips" id="filter-chips" role="group" aria-label="Трудност"></div>
   </div>
 </header>
@@ -441,23 +447,19 @@ h3{margin:0 0 6px;font-size:14px}
   let region = 'all';
   const regionInfo = (id) => id === 'all' ? ALL : EKO.regionOf(id);
 
-  function renderRegionMenu() {
-    $('region-menu').innerHTML = [ALL, ...EKO.REGIONS].map((r) => {
+  // регионите са във филтъра (бутони „Всички“, „Рила“…)
+  function renderRegionChips() {
+    $('filter-regions').innerHTML = [{ id: 'all', name: 'Всички' }, ...EKO.REGIONS].map((r) => {
       const k = r.id === 'all' ? TRAILS.length : TRAILS.filter((t) => t.region === r.id).length;
-      return '<button type="button" role="menuitemradio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '">' + esc(r.name) +
-        '<span class="n">' + (k ? (k === 1 ? '1 маршрут' : k + ' маршрута') : 'скоро') + '</span></button>';
+      return '<button type="button" role="radio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '"' + (!k && r.id !== 'all' ? ' disabled title="Очаквайте скоро"' : '') + '>' +
+        esc(r.name) + '<span class="n">' + k + '</span></button>';
     }).join('');
   }
-  function toggleMenu(open) {
-    $('region-menu').hidden = !open;
-    $('region-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) { renderRegionMenu(); const cur = $('region-menu').querySelector('[aria-checked="true"]'); if (cur) cur.focus(); }
-  }
+  function toggleMenu() {}
   function setRegion(id, fly, initial) {
     if (curLm) { closeLandmark(true); $('panel').classList.remove('open'); $('list').style.display = ''; setExpanded(false); EKO.setFocus(map, null); }
     region = regionInfo(id).id;
     const R = regionInfo(region);
-    $('region-name').textContent = R.name;
     $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки в ' + R.name;
     const inRegion = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
     const list = inRegion.filter((t) => !levels.size || levels.has(t.level));
@@ -475,24 +477,30 @@ h3{margin:0 0 6px;font-size:14px}
     if (tags) tags.remove();
     tags = EKO.nameTags(map, list, (t) => select(t.n));
     tags.show(selected === null);
-    if (fly) {
+    if (fly && region === 'all') {
+      // цялата България в средата на екрана (не центърът на пътеките, които са на запад)
+      map.fitBounds([[22.36, 41.24], [28.61, 44.21]], { padding: isPhone() ? { top: 130, bottom: 20, left: 12, right: 12 } : { top: 90, bottom: 40, left: 40, right: 40 }, duration: initial ? 0 : 900 });
+    } else if (fly) {
       const pts = list.flatMap((t) => t.coords);
       if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900 });
       else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900 });
     }
     if (!initial) track('select_region', { region: region });
   }
-  $('region-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleFilter(false); toggleMenu($('region-menu').hidden); });
 
   /* ---------- филтър: трудност ---------- */
   const LEVELS = ['Лесна', 'Средна', 'Трудна'];
   const levels = new Set();
   function renderFilter() {
+    renderRegionChips();
     $('filter-chips').innerHTML = LEVELS.map((l) =>
       '<button type="button" data-level="' + l + '" aria-pressed="' + levels.has(l) + '">' + l + '</button>').join('');
-    $('filter-clear').disabled = !levels.size;
-    $('filter-btn').classList.toggle('on', levels.size > 0);
-    $('filter-btn').setAttribute('aria-label', levels.size ? 'Филтър (' + [...levels].join(', ') + ')' : 'Филтър');
+    const active = (region !== 'all' ? 1 : 0) + levels.size;
+    $('filter-clear').disabled = !active;
+    $('filter-btn').classList.toggle('on', active > 0);
+    $('filter-cnt').textContent = active || '';
+    const what = [region !== 'all' ? regionInfo(region).name : null, ...levels].filter(Boolean);
+    $('filter-btn').setAttribute('aria-label', what.length ? 'Филтър (' + what.join(', ') + ')' : 'Филтър');
   }
   function toggleFilter(open) {
     $('filter-menu').hidden = !open;
@@ -511,15 +519,14 @@ h3{margin:0 0 6px;font-size:14px}
     if (levels.has(l)) levels.delete(l); else levels.add(l);
     applyFilter();
   });
-  $('filter-clear').addEventListener('click', () => { levels.clear(); applyFilter(); });
+  $('filter-clear').addEventListener('click', () => { levels.clear(); setRegion('all', true); applyFilter(); });
+  $('filter-regions').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-region]'); if (!b || b.disabled) return;
+    setRegion(b.dataset.region, true); renderFilter();
+    if ($('q').value.trim().length >= 2 && typeof window.__rerunSearch === 'function') window.__rerunSearch();
+  });
   document.addEventListener('click', (e) => { if (!$('filter-menu').hidden && !e.composedPath().includes($('filter-menu'))) toggleFilter(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('filter-menu').hidden) { toggleFilter(false); $('filter-btn').focus(); } });
-  $('region-menu').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-region]'); if (!b) return;
-    toggleMenu(false); setRegion(b.dataset.region, true);
-  });
-  document.addEventListener('click', (e) => { if (!$('region-menu').hidden && !e.target.closest('#region-menu')) toggleMenu(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('region-menu').hidden) { toggleMenu(false); $('region-btn').focus(); } });
 
   (async () => {
     let rows;
@@ -601,14 +608,24 @@ h3{margin:0 0 6px;font-size:14px}
       const q = $('q').value.trim(), box = $('search-res');
       if (q.length < 2) { box.hidden = true; $('q').setAttribute('aria-expanded', 'false'); return; }
       const toks = qTokens(q);
+      // филтърът важи и за търсенето: регион (и за местата – в района на маршрутите му) + трудност
+      const trailOk = (t) => (region === 'all' || t.region === region) && (!levels.size || levels.has(t.level));
+      let inArea = () => true;
+      if (region !== 'all') {
+        const pts = TRAILS.filter((t) => t.region === region).flatMap((t) => t.coords);
+        const R = regionInfo(region), m = 0.15;   // ~15 км около маршрутите
+        const bb = pts.length ? EKO.bounds(pts) : [[R.center[0] - 0.5, R.center[1] - 0.4], [R.center[0] + 0.5, R.center[1] + 0.4]];
+        inArea = (at) => at[0] >= bb[0][0] - m && at[0] <= bb[1][0] + m && at[1] >= bb[0][1] - m && at[1] <= bb[1][1] + m;
+      }
       // 1) места
       // точните съвпадения на думата ("Ботев") преди частичните ("Ботево"); забележителностите преди хижите
       // + думите като "хижа"/"връх" от търсенето също дават предимство ("хижа Рай" → Хижа Рай преди „къща Рай“)
       const raw = words(q);
       const exact = (name) => { const w = words(name); return toks.filter((t) => w.includes(t)).length * 2 + raw.filter((t) => STOP.has(t) && w.includes(t)).length; };
-      srPlaces = placeList().filter((p) => matches(p.name, toks))
+      srPlaces = placeList().filter((p) => matches(p.name, toks) && inArea(p.type === 'lm' ? p.lm.at : p.h.at))
         .sort((a, b) => exact(b.name) - exact(a.name) || (a.type === 'lm' ? 0 : 1) - (b.type === 'lm' ? 0 : 1) || a.name.length - b.name.length).slice(0, 4);
-      let html = '', shown = new Set();
+      const scope = [region !== 'all' ? regionInfo(region).name : null, ...levels].filter(Boolean);
+      let html = scope.length ? '<p class="sr-scope">Търсене само в: <b>' + esc(scope.join(', ')) + '</b> · <button type="button" id="sr-all">търси навсякъде</button></p>' : '', shown = new Set();
       if (srPlaces.length) {
         html += '<p class="sr-h">Места</p>' + srPlaces.map((p, i) => {
           const isLm = p.type === 'lm', k = isLm ? EKO.LANDMARK[p.lm.kind] || EKO.LANDMARK.peak : null;
@@ -619,7 +636,7 @@ h3{margin:0 0 6px;font-size:14px}
         // 2) маршрутите до първото място
         const p = srPlaces[0], at = p.type === 'lm' ? p.lm.at : p.h.at;
         const linked = p.type === 'lm' ? TRAILS.filter((t) => p.lm.trails.includes(t.uuid)) : [];
-        const rel = [...new Set([...linked, ...nearTrails(at, 400)])];
+        const rel = [...new Set([...linked, ...nearTrails(at, 400)])].filter(trailOk);
         if (rel.length) {
           const isPeak = p.type === 'lm' && p.lm.kind === 'peak';
           const nm = isPeak ? p.name.replace(/^Връх(?=\s)/, 'връх') : p.name;
@@ -628,12 +645,13 @@ h3{margin:0 0 6px;font-size:14px}
         }
       }
       // 3) всички други маршрути, които съвпадат по име
-      const rest = TRAILS.filter((t) => !shown.has(t.n) && matches(t.name, toks)).sort((a, b) => exact(b.name) - exact(a.name));
+      const rest = TRAILS.filter((t) => !shown.has(t.n) && trailOk(t) && matches(t.name, toks)).sort((a, b) => exact(b.name) - exact(a.name));
       if (rest.length) html += '<p class="sr-h">' + (shown.size ? 'Още маршрути' : 'Маршрути') + '</p>' + rest.slice(0, 20).map(trailRow).join('');
-      if (!html) html = '<p class="sr-empty">Нищо не намерих за „' + esc(q) + '“. Пробвай с име на връх, хижа или село.</p>';
+      if (!srPlaces.length && !shown.size && !rest.length) html += '<p class="sr-empty">Нищо не намерих за „' + esc(q) + '“' + (scope.length ? ' в избрания филтър.' : '. Пробвай с име на връх, хижа или село.') + '</p>';
       box.innerHTML = html; box.hidden = false; box.scrollTop = 0; srCur = -1;
       $('q').setAttribute('aria-expanded', 'true');
     }
+    window.__rerunSearch = runSearch;
     let srTimer = null;
     $('q').addEventListener('input', () => { clearTimeout(srTimer); srTimer = setTimeout(runSearch, 120); });
     $('q').addEventListener('focus', () => { toggleMenu(false); toggleFilter(false); if ($('q').value.trim().length >= 2) runSearch(); });
@@ -653,7 +671,10 @@ h3{margin:0 0 6px;font-size:14px}
         track('search_select', { query: q, type: p.type, name: p.name });
       }
     }
-    $('search-res').addEventListener('click', (e) => pickResult(e.target.closest('.sr-item')));
+    $('search-res').addEventListener('click', (e) => {
+      if (e.target.closest('#sr-all')) { e.stopPropagation(); levels.clear(); setRegion('all', true); renderFilter(); runSearch(); $('q').focus(); return; }
+      pickResult(e.target.closest('.sr-item'));
+    });
     $('q').addEventListener('keydown', (e) => {
       const items = [...$('search-res').querySelectorAll('.sr-item')];
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
