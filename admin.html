@@ -800,9 +800,14 @@ h3{margin:0 0 6px;font-size:14px}
       });
       if (!fresh.length) { toast('Няма нови хижи за добавяне – всички вече са в списъка.', 5000); return; }
       btn.textContent = 'Добавям ' + fresh.length + ' хижи…';
+      // всички редове с едни и същи полета – иначе базата отхвърля цялата партида
+      const blank = { osm_id: null, elevation: null, about: '', sleep: '', amenities: '', prices: '', booking: '', host: '',
+        phones: [], phones_note: '', email: '', source_url: '', photos: [], status: 'published' };
+      let added = 0;
       for (let i = 0; i < fresh.length; i += 100) {
-        const res = await sb.from('huts').insert(fresh.slice(i, i + 100).map((f) => Object.assign({ status: 'published' }, f)));
-        if (res.error) throw new Error(res.error.message);
+        const res = await sb.from('huts').insert(fresh.slice(i, i + 100).map((f) => Object.assign({}, blank, f)));
+        if (res.error) throw new Error('Добавени ' + added + ' от ' + fresh.length + '. Грешка: ' + res.error.message);
+        added += Math.min(100, fresh.length - i);
       }
       toast('Добавени: ' + fresh.length + ' хижи и заслони.', 5000);
       await loadHuts();

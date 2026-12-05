@@ -403,7 +403,7 @@ window.EKO = (() => {
     g.fillStyle = '#7A4A1E'; g.fillRect(9.7, 12.3, 2.6, 3.7);
     return { width: w, height: w, data: g.getImageData(0, 0, w, w).data };
   }
-  // хижите от базата като слой на картата (същата иконка); скрива слоя от OpenStreetMap
+  // хижите от базата като слой на картата (същата иконка) – над слоя от OpenStreetMap
   function setHuts(map, list) {
     if (!map.getStyle()) return;
     const data = { type: 'FeatureCollection', features: list.map((h, i) => ({ type: 'Feature', id: i,
@@ -419,7 +419,7 @@ window.EKO = (() => {
       map.addLayer({ id: 'eko-huts-db', type: 'symbol', source: 'eko-hut-data', minzoom: 10, layout,
         paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
     }
-    if (map.getLayer('eko-huts')) map.setLayoutProperty('eko-huts', 'visibility', list.length ? 'none' : 'visible');
+    // слоят от OpenStreetMap остава видим – нито една хижа от картата не изчезва (иконките съвпадат по място)
   }
   function addHuts(map) {
     const style = map.getStyle() || {}, layers = style.layers || [];

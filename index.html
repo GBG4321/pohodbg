@@ -518,11 +518,13 @@ h3{margin:0 0 6px;font-size:14px}
       const box = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
       if (HUTS.length && map.getLayer('eko-huts-db')) {
         const f = map.queryRenderedFeatures(box, { layers: ['eko-huts-db'] })[0];
-        return f ? HUTS[f.properties.i] || null : null;
+        if (f && HUTS[f.properties.i]) return HUTS[f.properties.i];
       }
       if (!map.getLayer('eko-huts')) return null;
       const f = map.queryRenderedFeatures(box, { layers: ['eko-huts'] })[0];
-      return f ? EKO.hutAt(f.geometry.coordinates, 500) : null;
+      if (!f) return null;
+      // хижа от OpenStreetMap – най-близката от базата (до 300 м), иначе от huts.js
+      return (HUTS.length && EKO.hutAt(f.geometry.coordinates, 300, HUTS)) || EKO.hutAt(f.geometry.coordinates, 500);
     };
     const openHut = (h) => {
       const k0 = Math.cos(h.at[1] * Math.PI / 180) * 111320, k1 = 110570;
