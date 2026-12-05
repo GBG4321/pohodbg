@@ -270,7 +270,7 @@ window.EKO = (() => {
     const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
     // дебелината (и изместването на успоредните) зависят от мащаба: отдалеч тънки, отблизо – пълни
     const Z = (v) => ['interpolate', ['linear'], ['zoom'], 7, ['*', v, 0.3], 10, ['*', v, 0.5], 12, ['*', v, 0.85], 14, v];
-    const W = Z(sel(8, 5.5)), TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)', TICK_Z = 11;
+    const W = Z(sel(8, 5.5)), ALT_DASH = [2.4, 2.4], TICK = [0.18, 2.82], TICK_C = 'rgba(30,32,30,0.55)', TICK_Z = 11;
     map.addLayer({ id: 'eko-case', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': Z(sel(10, 7)) } }, below);
     map.addLayer({ id: 'eko-halo', type: 'line', source: 'eko-trails', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -283,11 +283,15 @@ window.EKO = (() => {
     // минава по общата средна линия, изместена встрани (off, в пиксели) – така двете вървят успоредно на еднакво разстояние
     map.addSource('eko-cut', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const cw = Z(['get', 'w']), coff = Z(['get', 'off']);
-    map.addLayer({ id: 'eko-c-case', type: 'line', source: 'eko-cut', layout: { 'line-join': 'round', 'line-cap': 'round' },
+    const notAlt = ['!=', ['get', 'alt'], 1];
+    map.addLayer({ id: 'eko-c-case', type: 'line', source: 'eko-cut', filter: notAlt, layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': 'rgba(28,33,30,0.45)', 'line-width': Z(['+', ['get', 'w'], 1.5]), 'line-offset': coff } }, below);
-    map.addLayer({ id: 'eko-c-halo', type: 'line', source: 'eko-cut', layout: { 'line-join': 'round', 'line-cap': 'round' },
+    map.addLayer({ id: 'eko-c-halo', type: 'line', source: 'eko-cut', filter: notAlt, layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': cw, 'line-offset': coff } }, below);
-    map.addLayer({ id: 'eko-c-line', type: 'line', source: 'eko-cut', filter: ['!=', ['get', 'status'], 'draft'], minzoom: TICK_Z,
+    // по една и съща пътека: вторият цвят се рисува на парчета върху първия → цветовете се редуват (едно с едно)
+    map.addLayer({ id: 'eko-c-alt', type: 'line', source: 'eko-cut', filter: ['==', ['get', 'alt'], 1], layout: { 'line-join': 'round', 'line-cap': 'butt' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': cw, 'line-dasharray': ALT_DASH } }, below);
+    map.addLayer({ id: 'eko-c-line', type: 'line', source: 'eko-cut', filter: ['all', ['!=', ['get', 'status'], 'draft'], notAlt], minzoom: TICK_Z,
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': cw, 'line-offset': coff, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-c-draft', type: 'line', source: 'eko-cut', filter: ['==', ['get', 'status'], 'draft'],
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': '#ffffff', 'line-width': cw, 'line-offset': coff, 'line-dasharray': [0.5, 1.2] } }, below);
@@ -307,9 +311,11 @@ window.EKO = (() => {
      Всяка пътека остава ЕДНА цяла линия (както когато е избрана) – нищо не се маха и не се дублира.
      Там, където върви заедно с друга пътека (до SH_NEAR м, в същата посока, поне SH_MIN м), тя минава по
      средната линия между двете и се измества встрани с няколко пиксела:
-       – различен цвят: едната вляво, другата вдясно → две успоредни линии на еднакво разстояние;
+       – различен цвят, наистина по една и съща пътека (средно до SH_SAME м една от друга): обща линия,
+         в която цветовете се редуват на парчета (едно с едно);
+       – различен цвят, близо, но не точно една върху друга: едната вляво, другата вдясно → две успоредни линии;
        – еднакъв цвят: без изместване → двете съвпадат и изглеждат като една линия. */
-  const SH_NEAR = 40, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.8, SH_W = 5.5, SH_PW = 4.6, SH_OFF = 2.4, SH_RAMP = 5, SH_GAP = 4;
+  const SH_SAME = 15, SH_NEAR = 40, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.8, SH_W = 5.5, SH_PW = 4.6, SH_OFF = 2.4, SH_RAMP = 5, SH_GAP = 4;
   function splitShared(trails) {
     const k0 = Math.cos(42.5 * Math.PI / 180) * 111320, k1 = 110570, CELL = 60;
     const xy = (p) => [p[0] * k0, p[1] * k1], ll = (q) => [q[0] / k0, q[1] / k1];
@@ -404,7 +410,7 @@ window.EKO = (() => {
       return best;
     };
     pcs.slice().sort((x, y) => x.t.n - y.t.n).forEach(({ t, color: col, P, X, D }) => {
-      const push = (coords, off, w) => { if (coords.length > 1) out.push({ t, color: col, coords, off, w }); };
+      const push = (coords, off, w, alt) => { if (coords.length > 1) out.push({ t, color: col, coords, off, w, alt: alt ? 1 : 0 }); };
       const pushSingle = (k0, k1) => { if (k1 > k0) { push(P.slice(k0, k1 + 1), 0, SH_W); for (let k = k0 + 1; k <= k1; k++) addDrawn(X[k - 1], X[k], col); } };
       const state = new Array(P.length).fill(0);   // 0 – обикновена, 1 – скрита, 2 – двойка
       // 1) друг цвят → двойка (успоредни линии); съседът се търси по ЦВЯТ, не по конкретна пътека
@@ -449,6 +455,15 @@ window.EKO = (() => {
         const n = sm.length, R = Math.min(SH_RAMP, Math.floor((n - 1) / 2));
         const wgt = (k) => (R ? Math.min(1, k / R, (n - 1 - k) / R) : 1);
         const G = sm.map((p, k) => { const w0 = wgt(k); return [X[a + k][0] + (p[0] - X[a + k][0]) * w0, X[a + k][1] + (p[1] - X[a + k][1]) * w0]; });
+        // наистина по една и съща пътека? (средното – медиана – разстояние до другия цвят)
+        const ds = [];
+        for (let k = a; k <= b; k++) { const o = O[k] && O[k].color === e.c ? O[k] : null; if (o) ds.push(Math.hypot(X[k][0] - o.q[0], X[k][1] - o.q[1])); }
+        ds.sort((x, y) => x - y);
+        if (ds.length && ds[Math.floor(ds.length / 2)] <= SH_SAME) {
+          // и двете минават по общата линия без изместване; "по-малкият" цвят е плътен, другият – на парчета отгоре
+          push(G.map(ll), 0, SH_W, col > e.c);
+          from = b; return;
+        }
         // страната се смята спрямо посоката на "отправна" пътека – тази с по-малък номер от двете;
         // така всички пътеки в групата избират страните спрямо една и съща посока:
         // "по-малкият" цвят отляво, другият отдясно
@@ -495,7 +510,7 @@ window.EKO = (() => {
       const drafts = trails.filter((t) => t.coords.length > 1 && t.status === 'draft').flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })));
       const single = (res ? res.single : pub.flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })))).concat(drafts);
       map.getSource('eko-cut').setData({ type: 'FeatureCollection', features: single.filter((x) => x.coords.length > 1).map((x) => ({ type: 'Feature',
-        properties: { n: x.t.n, color: x.color, status: x.t.status || 'published', off: x.off || 0, w: x.w || SH_W }, geometry: { type: 'LineString', coordinates: x.coords } })) });
+        properties: { n: x.t.n, color: x.color, status: x.t.status || 'published', off: x.off || 0, w: x.w || SH_W, alt: x.alt || 0 }, geometry: { type: 'LineString', coordinates: x.coords } })) });
     }
     if (focused.length) setFocus(map, focusedN);   // запазва осветяването след смяна на данните
   }
@@ -512,7 +527,7 @@ window.EKO = (() => {
     const cut = !!map.getLayer('eko-c-halo');
     const op = !on ? (cut ? 0 : 1) : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-case', 'eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
-    if (cut) ['eko-c-case', 'eko-c-halo', 'eko-c-line', 'eko-c-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', on ? 0 : 1));
+    if (cut) ['eko-c-case', 'eko-c-halo', 'eko-c-alt', 'eko-c-line', 'eko-c-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', on ? 0 : 1));
     // при избрана пътека общите участъци се скриват, за да се вижда само нейната маркировка
     map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
