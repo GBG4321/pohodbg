@@ -289,10 +289,11 @@ window.EKO = (() => {
     map.addLayer({ id: 'eko-c-halo', type: 'line', source: 'eko-cut', filter: notAlt, layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': cw, 'line-offset': coff } }, below);
     // по една и съща пътека: вторият цвят се рисува на парчета върху първия → цветовете се редуват (едно с едно)
-    // alt 1: два цвята (A B A B); alt 2 и 3: три цвята (A B C A B C)
-    [['eko-c-alt', 1, [2.4, 2.4]], ['eko-c-alt2', 2, [2.4, 4.8]], ['eko-c-alt3', 3, [0, 2.4, 2.4, 2.4]]].forEach(([id, v, dash]) =>
-      map.addLayer({ id, type: 'line', source: 'eko-cut', filter: ['==', ['get', 'alt'], v], layout: { 'line-join': 'round', 'line-cap': 'butt' },
-        paint: { 'line-color': ['get', 'color'], 'line-width': cw, 'line-dasharray': dash } }, below));
+    // общ участък: парчетата на другите цветове са истински отсечки с еднаква дължина (не пунктир – той се изкривява
+    // при смяна на мащаба); за всеки диапазон от мащаби има свой комплект парчета (alt = номер на диапазона + 1)
+    ALT_BANDS.forEach(([z0, z1], i) =>
+      map.addLayer({ id: 'eko-c-alt' + i, type: 'line', source: 'eko-cut', minzoom: z0, maxzoom: z1, filter: ['==', ['get', 'alt'], i + 1],
+        layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': ['get', 'color'], 'line-width': cw } }, below));
     map.addLayer({ id: 'eko-c-line', type: 'line', source: 'eko-cut', filter: ['all', ['!=', ['get', 'status'], 'draft'], notAlt], minzoom: TICK_Z,
       layout: { 'line-join': 'round', 'line-cap': 'butt' }, paint: { 'line-color': TICK_C, 'line-width': cw, 'line-offset': coff, 'line-dasharray': TICK } }, below);
     map.addLayer({ id: 'eko-c-draft', type: 'line', source: 'eko-cut', filter: ['==', ['get', 'status'], 'draft'],
@@ -317,6 +318,8 @@ window.EKO = (() => {
          с къса плътна връзка в своя цвят.
      Отсечка с един цвят → плътна линия. С няколко цвята → ЕДНА линия (един кант), в която цветовете се редуват.
      Така всяка пътека е цяла и плътна, докато е сама, а общият участък е една обща линия. */
+  // [от мащаб, до мащаб, дължина на парче в м] – на екрана парчетата са ~10–20 px при всеки мащаб
+  const ALT_BANDS = [[0, 12, 560], [12, 13, 280], [13, 14, 140], [14, 15, 70], [15, 16, 35], [16, 24, 18]];
   const SH_SAME = 15, SH_LOOSE = 30, SH_STEP = 15, SH_MIN = 120, SH_COS = 0.8, SH_W = 5.5, SH_GAP = 4;
   function splitShared(trails) {
     const k0 = Math.cos(42.5 * Math.PI / 180) * 111320, k1 = 110570, CELL = 60;
@@ -417,14 +420,33 @@ window.EKO = (() => {
       });
       own(from, P.length - 1);
     });
+    // реже линия (в метри) на поредни парчета с дължина len
+    const cutAlt = (pts, len) => {
+      const res = []; let cur = [pts[0]], acc = 0;
+      for (let i = 1; i < pts.length; i++) {
+        let a = pts[i - 1]; const b = pts[i];
+        let d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (acc + d >= len) {
+          const f = (len - acc) / d, m = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+          cur.push(m); res.push(cur); cur = [m]; a = m; d -= len - acc; acc = 0;
+        }
+        acc += d; cur.push(b);
+      }
+      if (cur.length > 1 && acc > 0.5) res.push(cur);
+      return res;
+    };
     // общите отсечки → линии: поредни отсечки с еднакъв набор цветове се свързват в една линия
     chains.forEach((ch) => {
       let g = null;
       const flush = () => {
         if (!g) return;
         const coords = g.pts.map(ll);
-        const n = g.cols.length;
-        g.cols.slice(0, 3).forEach((x, i) => out.push({ t: x.t, color: x.c, coords, w: SH_W, alt: i === 0 ? 0 : n === 2 ? 1 : i + 1 }));
+        const base = g.cols[0];
+        out.push({ t: base.t, color: base.c, coords, w: SH_W, alt: 0 });
+        if (g.cols.length > 1) ALT_BANDS.forEach(([, , len], bi) => cutAlt(g.pts, len).forEach((piece, i) => {
+          const x = g.cols[i % g.cols.length];
+          if (x !== base) out.push({ t: x.t, color: x.c, coords: piece.map(ll), w: SH_W, alt: bi + 1 });
+        }));
         g = null;
       };
       ch.forEach((id) => {
@@ -475,7 +497,7 @@ window.EKO = (() => {
     const cut = !!map.getLayer('eko-c-halo');
     const op = !on ? (cut ? 0 : 1) : ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.15];
     ['eko-case', 'eko-halo', 'eko-line', 'eko-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', op));
-    if (cut) ['eko-c-case', 'eko-c-halo', 'eko-c-alt', 'eko-c-alt2', 'eko-c-alt3', 'eko-c-line', 'eko-c-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', on ? 0 : 1));
+    if (cut) ['eko-c-case', 'eko-c-halo', ...ALT_BANDS.map((b, i) => 'eko-c-alt' + i), 'eko-c-line', 'eko-c-draft'].forEach((l) => map.setPaintProperty(l, 'line-opacity', on ? 0 : 1));
     // при избрана пътека общите участъци се скриват, за да се вижда само нейната маркировка
     map.setPaintProperty('eko-dim', 'fill-opacity', !on ? 0 : 0.5);
   }
