@@ -157,7 +157,6 @@ h3{margin:0 0 6px;font-size:14px}
   .stats{padding-top:12px}
   .more{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 40px);min-height:44px;margin:10px 20px 14px;border:0;border-radius:12px;background:var(--soft);font-size:14px;font-weight:600}
   #panel.expanded .more{margin-bottom:0}
-  #panel.expanded .more svg{transform:rotate(180deg)}
   .maplibregl-ctrl-top-right{top:60px}
 }
 @media(min-width:601px){.grab{display:none}}
@@ -213,8 +212,9 @@ h3{margin:0 0 6px;font-size:14px}
     <div class="stat level"><span>Трудност</span><b id="p-level"></b></div>
     <div class="stat" id="p-elev-box"><span>Денивелация</span><b id="p-elev"></b></div>
   </div>
-  <button class="more" type="button" id="more" aria-expanded="false">Повече за маршрута
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 15 L12 9 L18 15"/></svg>
+  <!-- на телефон: води към отделната страница на пътеката (вместо да разгъва панела) -->
+  <button class="more" type="button" id="more">Повече за маршрута
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6 L15 12 L9 18"/></svg>
   </button>
   <div class="p-body" id="p-body"></div>
   <div class="p-foot">
@@ -251,7 +251,6 @@ h3{margin:0 0 6px;font-size:14px}
   }
   function setExpanded(on) {
     $('panel').classList.toggle('expanded', on);
-    $('more').setAttribute('aria-expanded', on ? 'true' : 'false');
   }
 
   let tags = null;   // етикетите с имената на пътеките
@@ -389,10 +388,10 @@ h3{margin:0 0 6px;font-size:14px}
   });
   $('close').addEventListener('click', () => { if (curLm) closeLandmark(); else select(null); });
   $('more').addEventListener('click', () => {
-    const open = !$('panel').classList.contains('expanded');
-    setExpanded(open);
     const t = TRAILS.find((x) => x.n === selected);
-    if (open && t) track('view_trail_details', { trail_slug: t.slug });
+    if (!t) return;
+    track('view_trail_details', { trail_slug: t.slug });
+    setTimeout(() => { location.href = '/pateki/' + encodeURIComponent(t.slug); }, 120);   // кратка пауза, за да тръгне събитието за анализите
   });
   $('p-nav').addEventListener('click', () => {
     const t = TRAILS.find((x) => x.n === selected);
