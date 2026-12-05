@@ -125,6 +125,15 @@
 .eko-lm-far .eko-lm:not(.active){display:none}
 .eko-lm-mid .eko-lm:not(.active) .eko-lm-name{display:none}
 .eko-lm-trails{display:flex;flex-direction:column;gap:6px}
+/* хижа: кратка информация + бележка за източника (БТС) */
+.eko-hut-info{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px}
+.eko-hut-row{display:grid;grid-template-columns:118px 1fr;gap:10px;font-size:14px;line-height:1.4}
+.eko-hut-row b{font-weight:600;color:#5B635D;font-size:13px}
+.eko-hut-row a{color:#2F6B4F}
+.eko-hut-row small{color:#5B635D}
+@media(max-width:600px){.eko-hut-row{grid-template-columns:1fr;gap:1px}}
+.eko-hut-src{margin:18px 0 0;padding-top:10px;border-top:1px solid #E6E9E2;font-size:11.5px;line-height:1.45;color:#7A817B}
+.eko-hut-src a{color:inherit}
 .eko-lm-trail{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid #E6E9E2;border-radius:12px;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .eko-lm-trail:hover{background:#F2F4EF}
 .eko-lm-trail i{flex:none;width:12px;height:12px;border-radius:999px}

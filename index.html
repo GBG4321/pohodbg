@@ -35,6 +35,7 @@
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script src="trail-ui.js"></script>
+<script src="huts.js"></script>
 <!-- PostHog -->
 <script>
     !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="Hh Wh Vh Gh Zh Xh init Ad Rd $d Td Ld Oc Ed Dd kd Hd Ud Wd Vd Gd Jd capture getExtension Pd Rr Md Id calculateEventProperties Zd Kd register register_once register_for_session unregister unregister_for_session iv xd Xd getFeatureFlag getFeatureFlagPayload getFeatureFlagResult getAllFeatureFlags isFeatureEnabled reloadFeatureFlags updateFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys onActiveMatchingSurveysChanged renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync nv identify setPersonProperties unsetPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset sv shutdown setIdentity clearIdentity get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException addExceptionStep captureLog startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty tv qd createPersonProfile setInternalOrTestUser ev rd nd opt_in_capturing opt_out_capturing sd has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing Nd debug Fc Ds getPageViewId captureTraceFeedback captureTraceMetric bd".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
@@ -316,9 +317,9 @@ h3{margin:0 0 6px;font-size:14px}
     $('panel').classList.add('open');
     panelMode('lm');
     setExpanded(true);
-    $('p-kicker').textContent = EKO.lmKicker(lm);
+    $('p-kicker').textContent = lm.hut ? 'Хижа' + (lm.ele ? ' · ' + lm.ele + ' м' : '') : EKO.lmKicker(lm);
     $('p-name').textContent = lm.name;
-    $('p-body').innerHTML = EKO.landmarkHtml(lm, linked) || '<p>Още няма повече информация за това място.</p>';
+    $('p-body').innerHTML = (lm.hut ? EKO.hutHtml(lm, linked) : EKO.landmarkHtml(lm, linked)) || '<p>Още няма повече информация за това място.</p>';
     EKO.bindGallery($('p-body'), lm, (i) => track('view_gallery', { landmark_name: lm.name, photo: i + 1 }));
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
     const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
@@ -502,7 +503,22 @@ h3{margin:0 0 6px;font-size:14px}
     TRAILS = rows.map((r, i) => EKO.fromRow(r, i + 1)).filter((t) => t.coords.length > 1);
 
     EKO.addLayers(map);
-    map.on('click', 'eko-hit', (e) => select(EKO.trailN(e.features[0])));
+    // хижа от картата, за която има информация (huts.js) → панел; иначе кликът е за пътеката отдолу
+    const hutFromEvent = (e) => {
+      if (!map.getLayer('eko-huts')) return null;
+      const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['eko-huts'] })[0];
+      return f ? EKO.hutAt(f.geometry.coordinates, 500) : null;
+    };
+    const openHut = (h) => {
+      const k0 = Math.cos(h.at[1] * Math.PI / 180) * 111320, k1 = 110570;
+      const near = TRAILS.filter((t) => t.coords.some((c) => ((c[0] - h.at[0]) * k0) ** 2 + ((c[1] - h.at[1]) * k1) ** 2 < 400 * 400));
+      openLandmark(EKO.hutAsLm(h, near.map((t) => t.uuid)));
+      track('select_hut', { hut_name: h.name });
+    };
+    map.on('click', (e) => { const h = hutFromEvent(e); if (h) { e.preventDefault(); openHut(h); } });
+    let hutCur = false;
+    map.on('mousemove', (e) => { const on = !!hutFromEvent(e); if (on) map.getCanvas().style.cursor = 'pointer'; else if (hutCur) map.getCanvas().style.cursor = ''; hutCur = on; });
+    map.on('click', 'eko-hit', (e) => { if (e.defaultPrevented || hutFromEvent(e)) return; select(EKO.trailN(e.features[0])); });
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
 

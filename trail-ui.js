@@ -192,6 +192,41 @@ window.EKO = (() => {
         '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
   }
 
+  /* ---------- хижи (данни от БТС в huts.js) ---------- */
+  // най-близкият запис до точка [lng, lat] (до maxM метра) или null
+  function hutAt(p, maxM) {
+    const list = window.EKO_HUTS || [], k0 = Math.cos(p[1] * Math.PI / 180) * 111320, k1 = 110570;
+    let best = null, bd = (maxM || 500) ** 2;
+    list.forEach((h) => { const d = ((h.at[0] - p[0]) * k0) ** 2 + ((h.at[1] - p[1]) * k1) ** 2; if (d < bd) { bd = d; best = h; } });
+    return best;
+  }
+  // хижата като "забележителност" за панела; trails – номерата (uuid) на пътеките, които минават до нея
+  function hutAsLm(h, trailIds) {
+    return { id: 'hut:' + h.url, kind: 'hut', name: h.name.replace(/^х(ижа|\.)\s*/i, 'Хижа '), at: h.at, ele: h.ele, about: h.about, trails: trailIds || [],
+      gallery: (h.photos || []).map((u) => ({ url: u, caption: '', credit: '' })), altPrefix: 'Снимка: ', hut: h };
+  }
+  function hutHtml(lm, trails) {
+    const h = lm.hut, row = (k, v) => (v ? '<div class="eko-hut-row"><b>' + k + '</b><span>' + v + '</span></div>' : '');
+    const tel = (h.phones || []).map((p) => '<a href="tel:' + p.replace(/[^0-9+]/g, '') + '">' + esc(p) + '</a>').join(', ');
+    return galleryHtml(lm, 'h3') +
+      (h.about ? '<div><h3>За хижата</h3><p>' + esc(h.about) + '</p></div>' : '') +
+      '<div class="eko-hut-info">' +
+        row('Надморска височина', h.ele ? esc(h.ele + ' м') : '') +
+        row('Спане', esc(h.sleep || '')) +
+        row('Удобства', esc(h.amenities || '')) +
+        row('Цени', esc(h.prices || '')) +
+        row('Резервации', esc(h.booking || '')) +
+        row('Стопанин', esc(h.host || '')) +
+        row('Телефон', tel ? tel + (h.phonesNote ? ' <small>(' + esc(h.phonesNote) + ')</small>' : '') : '') +
+        row('Имейл', h.email ? '<a href="mailto:' + esc(h.email) + '">' + esc(h.email) + '</a>' : '') +
+      '</div>' +
+      (trails.length ? '<div><h3>Пътеки до тук</h3><div class="eko-lm-trails">' + trails.map((t) =>
+        '<button type="button" class="eko-lm-trail" data-lt="' + t.n + '"><i style="background:' + t.color + '"></i><span><b>' + esc(t.name) + '</b>' +
+        '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '') +
+      '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
+        '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>';
+  }
+
   /* ---------- изохипси (линии на височината) ---------- */
   // данни за релефа: отворените Terrain Tiles на AWS (без ключ); линиите се смятат в браузъра от maplibre-contour
   let dem = null;
@@ -882,5 +917,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { hutAt, hutAsLm, hutHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
