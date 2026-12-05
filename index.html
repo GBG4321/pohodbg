@@ -134,6 +134,15 @@ h3{margin:0 0 6px;font-size:14px}
 .sr-ic svg{width:16px;height:16px}
 .sr-dot{flex:none;width:12px;height:12px;margin:0 9px;border-radius:999px}
 .sr-empty{margin:10px;font-size:14px;color:var(--muted)}
+/* балончета с броя маршрути по региони – само отдалеч (началният изглед), изчезват бързо при приближаване */
+.rb{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#fff;box-shadow:0 3px 12px rgba(20,30,25,.22);font:inherit;color:var(--ink);cursor:pointer;transition:opacity .25s,transform .25s;white-space:nowrap}
+.rb::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);box-shadow:3px 3px 6px rgba(20,30,25,.12);border-radius:0 0 3px 0}
+.rb b{min-width:34px;height:34px;padding:0 8px;border-radius:999px;background:var(--accent);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.rb span{display:flex;flex-direction:column;line-height:1.15;position:relative;z-index:1}
+.rb span strong{font-size:14px;font-weight:700}
+.rb span small{font-size:12px;color:var(--muted)}
+.rb:hover{transform:translateY(-2px)}
+.rb-hide .rb{opacity:0;transform:scale(.85);pointer-events:none}
 .filter-btn:hover{background:#E6EAE2}
 .filter-btn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:999px;background:var(--accent);border:2px solid var(--soft);display:none}
 .filter-btn.on{color:var(--accent)}
@@ -485,11 +494,13 @@ h3{margin:0 0 6px;font-size:14px}
       const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: isPhone() ? { top: 120, bottom: 0, left: 0, right: 0 } : { top: 70, bottom: 0, left: 0, right: 0 } });
       if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : 900 });
       else if (cam) {
-        // телефон: северната граница (Дунав) застава точно под горната лента – без излишна Румъния отгоре
-        const z = cam.zoom + 0.55, prev = { center: map.getCenter(), zoom: map.getZoom() };
-        map.jumpTo({ center: [25.48, 42.72], zoom: z });
-        const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 6;
-        const dy = map.project([25.48, 44.2]).y - top, c = map.getContainer();
+        // телефон (както на одобрената снимка): по ширина от малко западно от София до Русе (~3,3° дължина),
+        // а Дунав (≈44° с.ш.) – точно под горната лента
+        const c = map.getContainer(), LON = 24.7;
+        const z = Math.log2(c.clientWidth * 360 / (512 * 3.3)), prev = { center: map.getCenter(), zoom: map.getZoom() };
+        map.jumpTo({ center: [LON, 42.72], zoom: z });
+        const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 4;
+        const dy = map.project([LON, 44.0]).y - top;
         const target = map.unproject([c.clientWidth / 2, c.clientHeight / 2 + dy]);
         if (!initial) map.jumpTo(prev);
         map.easeTo({ center: target, zoom: z, duration: initial ? 0 : 900 });
@@ -700,10 +711,32 @@ h3{margin:0 0 6px;font-size:14px}
     });
     document.addEventListener('click', (e) => { if (!$('search-res').hidden && !e.target.closest('#search-res') && !e.target.closest('.search')) closeSearch(); });
 
+    /* балончета: колко маршрута има във всеки регион (в средата на маршрутите му) */
+    const bubbles = EKO.REGIONS.map((R) => {
+      const list = TRAILS.filter((t) => t.region === R.id); if (!list.length) return null;
+      const b = EKO.bounds(list.flatMap((t) => t.coords)).getCenter();
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'rb';
+      el.setAttribute('aria-label', R.name + ': ' + list.length + ' маршрута');
+      el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
+      el.addEventListener('click', (e) => { e.stopPropagation(); setRegion(R.id, true); renderFilter(); track('region_bubble', { region: R.id }); });
+      return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
+    }).filter(Boolean);
+    // видими само около началния мащаб; при приближаване (или избрана пътека/място) изчезват
+    let bubbleZ = null;
+    const bubbleVis = () => {
+      if (bubbleZ === null) bubbleZ = map.getZoom();
+      const hide = map.getZoom() > bubbleZ + 0.8 || selected !== null || !!curLm || region !== 'all';
+      map.getContainer().classList.toggle('rb-hide', hide);
+    };
+    map.on('zoom', bubbleVis); map.on('moveend', bubbleVis);
+    window.__bubbleVis = bubbleVis;
+
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);
     if (fromHash) { setRegion('all', false, true); select(fromHash.n); }
     else setRegion(region, true, true);
+    // началният мащаб е отправната точка за балончетата (след като картата застане)
+    map.once('idle', () => { bubbleZ = map.getZoom(); bubbleVis(); });
   })();
 }
 </script>
