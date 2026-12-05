@@ -300,6 +300,12 @@ h3{margin:0 0 6px;font-size:14px}
     if (isPhone()) return { top: 80, bottom: ($('panel').offsetHeight || 200) + 40, left: 40, right: 40 };
     return { top: 100, bottom: 60, left: 440, right: 80 };
   }
+  // отстъп за изглед на регион (без отворен панел): само горната лента, иначе равно от всички страни –
+  // така маршрутите застават в средата на свободната част от екрана
+  function viewPad() {
+    const top = (document.querySelector('header').getBoundingClientRect().bottom || 70) + 16;
+    return isPhone() ? { top, bottom: 24, left: 20, right: 20 } : { top, bottom: 50, left: 70, right: 70 };
+  }
   function setExpanded(on) {
     $('panel').classList.toggle('expanded', on);
   }
@@ -509,7 +515,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
     } else if (fly) {
       const pts = list.flatMap((t) => t.coords);
-      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900, essential: true });
+      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: initial ? 0 : 900, essential: true });
       else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900, essential: true });
     }
     if (!initial) track('select_region', { region: region });
@@ -722,7 +728,7 @@ h3{margin:0 0 6px;font-size:14px}
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
       const pts = list.flatMap((t) => t.coords);
-      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: 900, essential: true }); track('region_bubble', { region: R.id }); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: 900, essential: true }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
