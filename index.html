@@ -752,20 +752,19 @@ h3{margin:0 0 6px;font-size:14px}
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
     }).filter(Boolean);
     // видими само около началния мащаб; при приближаване (или избрана пътека/място) изчезват
-    let bubbleZ = null;
+    // мащабът на началния изглед (цяла България) се СМЯТА, а не се запомня от картата –
+    // иначе отваряне на пътека или приближаване преди зареждането го объркваха
+    const homeZoom = () => {
+      if (isPhone()) return Math.log2(map.getContainer().clientWidth * 360 / (512 * 3.3));
+      const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: { top: 70, bottom: 0, left: 0, right: 0 } });
+      return cam ? cam.zoom + 0.18 : 7;
+    };
     const bubbleVis = () => {
-      // докато началният мащаб не е известен – скрити (иначе мащабът след ръчно приближаване ставаше "начален")
-      const hide = bubbleZ === null || map.getZoom() > bubbleZ + 0.8 || selected !== null || !!curLm || region !== 'all';
+      const hide = map.getZoom() > homeZoom() + 0.8 || selected !== null || !!curLm || region !== 'all';
       map.getContainer().classList.toggle('rb-hide', hide);
     };
     map.on('zoom', bubbleVis);
-    map.on('moveend', (e) => {
-      // началният мащаб = където картата застава сама (без пипане от човека), веднъж
-      if (bubbleZ === null && !e.originalEvent && !userMoved) bubbleZ = map.getZoom();
-      bubbleVis();
-    });
-    let userMoved = false;
-    ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach((ev) => map.on(ev, (e) => { if (e.originalEvent) userMoved = true; }));
+    map.on('moveend', bubbleVis);
     window.__bubbleVis = bubbleVis;
 
     const hash = decodeURIComponent(location.hash.slice(1));
@@ -773,7 +772,7 @@ h3{margin:0 0 6px;font-size:14px}
     if (fromHash) { setRegion('all', false, true); select(fromHash.n); }
     else setRegion(region, true, true);
     // началният мащаб е отправната точка за балончетата (след като картата застане)
-    map.once('idle', () => { if (bubbleZ === null && !userMoved) bubbleZ = map.getZoom(); bubbleVis(); });
+    map.once('idle', bubbleVis);
   })();
 }
 </script>
