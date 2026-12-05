@@ -867,13 +867,11 @@ window.EKO = (() => {
     // снимките на всички карти (акценти, обекти, старт/финиш) – за голям изглед с кредит
     const photos = [];
     const addPhoto = (el, url, title, text, credit) => { if (!url) return; el.dataset.ph = photos.length; photos.push({ url, caption: title + (text ? ' – ' + text : ''), credit: credit || '' }); };
-    // докосване на карта: първото я избира (и отваря, ако е свита), второто върху вече избрана карта отваря снимката
+    // докосване на картата със снимка – веднага отваря снимката на голям екран;
+    // докосване на точката – избира акцента (и отваря картата му, ако е свита)
     const wire = (el, onFirst) => el.addEventListener('click', (e) => {
       e.stopPropagation();
-      const onCard = e.target.closest('.eko-card');
-      if (onCard && el.dataset.ph != null && el.classList.contains('front') && (!el.classList.contains('mini') || el.classList.contains('show'))) {
-        openLightbox(photos, Number(el.dataset.ph)); return;
-      }
+      if (e.target.closest('.eko-card') && el.dataset.ph != null) { openLightbox(photos, Number(el.dataset.ph)); return; }
       document.querySelectorAll('.eko-spot').forEach((m) => { m.classList.toggle('front', m === el); if (m !== el) m.classList.remove('show'); });
       if (el.classList.contains('mini')) el.classList.add('show');
       if (onFirst) onFirst();
