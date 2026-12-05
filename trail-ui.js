@@ -631,7 +631,8 @@ window.EKO = (() => {
     const ms = trails.filter((t) => t.coords.length > 1).map((t) => {
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'eko-tag';
-      el.innerHTML = '<i style="background:' + t.color + '"></i><span>' + esc(t.name) + '</span>';
+      // съкращенията (х., р., в., яз. …) не се откъсват от думата след тях при пренасяне на нов ред
+      el.innerHTML = '<i style="background:' + t.color + '"></i><span>' + esc(t.name).replace(/(^|[\s(])(х|р|в|яз|п|м|с|гр|кв|м-ст|ез)\. /gi, '$1$2.\u00a0').replace(/ ([–—-]) /g, '\u00a0$1 ') + '</span>';
       el.setAttribute('aria-label', 'Отвори ' + t.name);
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(t); });
       const m = new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);

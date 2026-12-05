@@ -37,9 +37,11 @@
 @media(max-width:600px){.eko-lb-prev,.eko-lb-next{top:auto;bottom:18px;transform:none}}
 
 /* етикети с имената на пътеките */
-.eko-tag{display:flex;align-items:center;gap:6px;max-width:180px;padding:4px 10px 4px 7px;border:0;border-radius:999px;background:#fff;box-shadow:0 1px 5px rgba(20,30,25,.25);font:600 12px/1.2 Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer;white-space:nowrap}
-.eko-tag i{flex:none;width:9px;height:9px;border-radius:999px;display:block}
-.eko-tag span{overflow:hidden;text-overflow:ellipsis}
+/* цялото име винаги се вижда: дългите имена се пренасят на втори/трети ред вместо да се режат с "…" */
+.eko-tag{display:flex;align-items:flex-start;gap:6px;width:max-content;max-width:210px;padding:5px 10px 5px 8px;border:0;border-radius:10px;background:#fff;box-shadow:0 1px 5px rgba(20,30,25,.25);font:600 12px/1.25 Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer;white-space:normal;text-align:left}
+.eko-tag i{flex:none;width:9px;height:9px;margin-top:3px;border-radius:999px;display:block}
+.eko-tag span{overflow-wrap:break-word}
+@media(max-width:600px){.eko-tag{max-width:160px;font-size:11.5px;padding:4px 9px 4px 7px}.eko-tag i{margin-top:2.5px}}
 .eko-tag:hover{box-shadow:0 2px 8px rgba(20,30,25,.35)}
 
 /* обекти: мост, заслон, чешма */
