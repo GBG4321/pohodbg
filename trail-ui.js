@@ -89,8 +89,14 @@ window.EKO = (() => {
   }
 
   // първият слой с надписи (имена на села, върхове…) — нашите линии влизат под него, за да не ги закриват
+  // слой, под който се слагат нашите линии: първият надпис СЛЕД последната линия/площ от картата.
+  // (стилът рисува мостовете с пешеходните пътеки – белия пунктир –, сградите и границите след първите надписи;
+  // ако нашите пътеки са под тях, белите пунктири застават отгоре)
   function labelLayer(map) {
-    const l = (map.getStyle().layers || []).find((x) => x.type === 'symbol');
+    const L = (map.getStyle().layers || []).filter((x) => !/^(eko-|edit-)/.test(x.id));
+    let last = -1;
+    L.forEach((x, i) => { if (x.type !== 'symbol') last = i; });
+    const l = L.slice(last + 1).find((x) => x.type === 'symbol');
     return l ? l.id : undefined;
   }
 
@@ -886,7 +892,44 @@ window.EKO = (() => {
       });
       add(el, p.at);
     });
-    return () => ms.forEach((m) => m.remove());
+    // без застъпване: точките/иконките/флагчетата винаги се виждат; картите със снимки се пробват на своята страна,
+    // после на другата, а ако пак застъпват нещо – се свиват до точката си (докосване я отваря)
+    const declutter = () => {
+      const taken = [], cards = [];
+      const rectOf = (node) => { const r = node.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+      const hit = (r) => taken.some((t) => r.x < t.x + t.w + 4 && r.x + r.w + 4 > t.x && r.y < t.y + t.h + 4 && r.y + r.h + 4 > t.y);
+      ms.forEach((m) => {
+        const el = m.getElement();
+        if (el.classList.contains('eko-flag')) { const r = rectOf(el.querySelector('.pill')); if (r) taken.push(r); return; }
+        if (el.classList.contains('eko-spot')) {
+          el.classList.remove('mini', 'show');
+          const pin = el.querySelector('.eko-pin, .eko-poi');
+          const r = pin ? rectOf(pin) : null; if (r) taken.push(r);
+          if (el.querySelector('.eko-card')) cards.push(el);
+          return;
+        }
+        const r = rectOf(el); if (r) taken.push(r);
+      });
+      cards.forEach((el) => {
+        if (!el.dataset.side0) el.dataset.side0 = el.classList.contains('l') ? 'l' : 'r';
+        const card = el.querySelector('.eko-card'), first = el.dataset.side0, other = first === 'l' ? 'r' : 'l';
+        for (const side of [first, other]) {
+          el.classList.toggle('l', side === 'l'); el.classList.toggle('r', side === 'r');
+          const r = rectOf(card);
+          if (r && !hit(r)) { taken.push(r); return; }
+        }
+        el.classList.toggle('l', first === 'l'); el.classList.toggle('r', first === 'r');
+        el.classList.add('mini');
+      });
+    };
+    ms.forEach((m) => {
+      const el = m.getElement();
+      if (el.classList.contains('eko-spot')) el.addEventListener('click', () => { if (el.classList.contains('mini')) el.classList.toggle('show'); });
+    });
+    const run = () => requestAnimationFrame(declutter);
+    map.on('zoomend', run); run();
+    ms.forEach((m) => m.getElement().querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', run, { once: true }); }));
+    return () => { map.off('zoomend', run); ms.forEach((m) => m.remove()); };
   }
 
   // маркировка: бяло – цвят – бяло (български стандарт)
