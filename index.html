@@ -347,7 +347,7 @@ h3{margin:0 0 6px;font-size:14px}
     const s = t.coords[0];
     $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s[1] + ',' + s[0];
     $('p-body').innerHTML = EKO.passHtml(t) + EKO.galleryHtml(t, 'h3') + EKO.infoHtml(t) +
-      '<a class="page-link" href="/pateki/' + encodeURIComponent(t.slug) + '">Страница на пътеката със снимки →</a>' + EKO.sourcesHtml(t.sources);
+      '<a class="page-link" href="/pateki/' + encodeURIComponent(t.slug) + '" target="_blank" rel="noopener">Страница на пътеката със снимки →</a>' + EKO.sourcesHtml(t.sources);
     EKO.bindGallery($('p-body'), t, (i) => track('view_gallery', { trail_slug: t.slug, photo: i + 1 }));
     EKO.bindPass($('p-body'), t, sb,
       (status) => track('report_passability', { trail_slug: t.slug, status: status }));
