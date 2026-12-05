@@ -343,9 +343,9 @@ h3{margin:0 0 6px;font-size:14px}
     removeMarkers = EKO.showMarkers(map, t, (p) => {
       track('view_spot', { trail_slug: t.slug, spot_name: p.name });
       if (isPhone()) setExpanded(false);
-      map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600 });
+      map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600, essential: true });
     });
-    requestAnimationFrame(() => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900 }));
+    requestAnimationFrame(() => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900, essential: true }));
   }
 
   /* ---------- забележителности ---------- */
@@ -378,8 +378,8 @@ h3{margin:0 0 6px;font-size:14px}
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
     const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
     requestAnimationFrame(() => {
-      if (linked.length) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 14, duration: 900 });
-      else map.easeTo({ center: lm.at, zoom: Math.max(map.getZoom(), 13), padding: padding(), duration: 900 });
+      if (linked.length) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 14, duration: 900, essential: true });
+      else map.easeTo({ center: lm.at, zoom: Math.max(map.getZoom(), 13), padding: padding(), duration: 900, essential: true });
     });
   }
   // keep=true: само нулира състоянието (следва избор на пътека или нов регион)
@@ -494,7 +494,7 @@ h3{margin:0 0 6px;font-size:14px}
       // цялата България в средата на екрана (не центърът на пътеките, които са на запад)
       // приближено: България запълва екрана (на десктоп почти до краищата, на телефон – по-близо, краищата леко излизат)
       const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: isPhone() ? { top: 120, bottom: 0, left: 0, right: 0 } : { top: 70, bottom: 0, left: 0, right: 0 } });
-      if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : 900 });
+      if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : 900, essential: true });
       else if (cam) {
         // телефон (както на одобрената снимка): по ширина от малко западно от София до Русе (~3,3° дължина),
         // а Дунав (≈44° с.ш.) – точно под горната лента
@@ -505,12 +505,12 @@ h3{margin:0 0 6px;font-size:14px}
         const dy = map.project([LON, 44.0]).y - top;
         const target = map.unproject([c.clientWidth / 2, c.clientHeight / 2 + dy]);
         if (!initial) map.jumpTo(prev);
-        map.easeTo({ center: target, zoom: z, duration: initial ? 0 : 900 });
+        map.easeTo({ center: target, zoom: z, duration: initial ? 0 : 900, essential: true });
       }
     } else if (fly) {
       const pts = list.flatMap((t) => t.coords);
-      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900 });
-      else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900 });
+      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: initial ? 0 : 900, essential: true });
+      else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900, essential: true });
     }
     if (!initial) track('select_region', { region: region });
   }
@@ -722,7 +722,7 @@ h3{margin:0 0 6px;font-size:14px}
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
       const pts = list.flatMap((t) => t.coords);
-      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: 900 }); track('region_bubble', { region: R.id }); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 13, duration: 900, essential: true }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
