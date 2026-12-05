@@ -291,7 +291,14 @@ h3{margin:0 0 6px;font-size:14px}
       </div>
 
       <div data-panel="route">
-        <p class="help">Кликай по картата: първият клик е стартът, всеки следващ продължава маршрута по пътеките. Точките се влачат, клик върху точка я маха.</p>
+        <p class="help">Кликай по картата: първият клик е стартът, всеки следващ продължава маршрута. Точките се влачат, клик върху точка я маха.</p>
+        <h3 style="margin-top:4px">Как да се чертае</h3>
+        <div class="mark-chips" id="draw-mode" role="radiogroup" aria-label="Как да се чертае" style="margin-bottom:6px">
+          <button type="button" role="radio" data-dm="trace">По пунктира на картата</button>
+          <button type="button" role="radio" data-dm="snap">По пътеките (автоматично)</button>
+          <button type="button" role="radio" data-dm="straight">Права линия</button>
+        </div>
+        <p class="help" id="draw-mode-help" style="margin:0 0 14px"></p>
         <div class="stats">
           <div class="stat"><span>Дължина</span><b id="st-km">0 км</b></div>
           <div class="stat"><span>Изкачване</span><b id="st-up">—</b></div>
@@ -1252,7 +1259,7 @@ h3{margin:0 0 6px;font-size:14px}
   $('pv-edit').addEventListener('click', () => { const t = previewing; closePreview(); openEditor(t); });
 
   /* ---------- редактор ---------- */
-  // waypoints: точките, които админът кликва; modes[i]: 'snap' (по пътеките), 'line' (резервна права линия), 'fixed' (от GPX/стар запис); segs[i]: координатите на участъка
+  // waypoints: точките, които админът кликва; modes[i]: 'trace' (по пунктира на картата), 'snap' (по пътеките, ORS), 'straight' (права линия по избор), 'line' (резервна права линия), 'fixed' (от GPX/стар запис); segs[i]: координатите на участъка
   let ed = null;
   let wpMarkers = [], spotMarkers = [], poiMarkers = [], labelMarkers = [], flagMarkers = [];
   let tool = 'route';          // 'route' | 'spot-add' | 'poi:bridge' | 'poi:shelter' | 'poi:fountain' | 'none'
@@ -1439,8 +1446,18 @@ h3{margin:0 0 6px;font-size:14px}
       s[L] = s[L].length > 2 ? [b[0], b[1], s[L][2]] : [b[0], b[1]];
       return;
     }
-    ed.modes[i] = 'snap';
+    const want = ed.modes[i] === 'trace' || ed.modes[i] === 'snap' || ed.modes[i] === 'straight' ? ed.modes[i] : drawMode;
+    ed.modes[i] = want;
     ed.segs[i] = [a, b];
+    if (want === 'straight') return;
+    if (want === 'trace') {
+      try { ed.segs[i] = traceRoute(a, b); return; }
+      catch (err) {
+        toast(err.message === 'zoom' ? 'Приближи картата така, че участъкът да се вижда целият, за да тръгне по пунктира.'
+          : 'Няма непрекъснат пунктир между тези две точки – чертая по пътеките автоматично.', 4500);
+        ed.modes[i] = 'snap';
+      }
+    }
     const myEd = ed;
     pending++; $('busy').hidden = false;
     try {
@@ -1455,6 +1472,93 @@ h3{margin:0 0 6px;font-size:14px}
       pending--; if (!pending) $('busy').hidden = true;
     }
   }
+
+  /* ---------- чертане по пунктира на картата ----------
+     Пътеките и черните пътища (пунктирите) идват от векторните плочки на самата карта (OpenStreetMap).
+     От линиите, заредени на екрана, се прави мрежа и се търси най-краткият път между двете точки само по тях. */
+  const TRACE_CLASSES = ['path', 'track'];
+  function traceRoute(a, b) {
+    const src = Object.entries(map.getStyle().sources || {}).find(([, v]) => v.type === 'vector' && /openmaptiles|tiles\.openfreemap/.test(v.url || ''))
+      || Object.entries(map.getStyle().sources || {}).find(([k, v]) => v.type === 'vector' && k !== 'eko-contours');
+    if (!src) throw new Error('no-source');
+    if (map.getZoom() < 12) throw new Error('zoom');
+    const fs = map.querySourceFeatures(src[0], { sourceLayer: 'transportation', filter: ['in', ['get', 'class'], ['literal', TRACE_CLASSES]] });
+    if (!fs.length) throw new Error('zoom');
+    const k0 = Math.cos(a[1] * Math.PI / 180) * 111320, k1 = 110570;
+    const xy = (p) => [p[0] * k0, p[1] * k1];
+    // възли: върхове на линиите; върхове на до 2.5 м един от друг са един и същ възел (свързва плочките)
+    const nodes = [], adj = [], cell = new Map(), C = 5, TOL = 2.5;
+    const nodeAt = (p) => {
+      const q = xy(p), cx = Math.floor(q[0] / C), cy = Math.floor(q[1] / C);
+      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) {
+        for (const id of cell.get(x + ',' + y) || []) { const n = nodes[id]; if (Math.hypot(n.q[0] - q[0], n.q[1] - q[1]) <= TOL) return id; }
+      }
+      const id = nodes.length; nodes.push({ p, q }); adj.push([]);
+      const key = cx + ',' + cy; if (!cell.has(key)) cell.set(key, []); cell.get(key).push(id);
+      return id;
+    };
+    const edges = [];
+    const link = (u, v) => {
+      if (u === v) return;
+      const d = Math.hypot(nodes[u].q[0] - nodes[v].q[0], nodes[u].q[1] - nodes[v].q[1]);
+      adj[u].push([v, d]); adj[v].push([u, d]); edges.push([u, v]);
+    };
+    fs.forEach((f) => {
+      const g = f.geometry, lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      lines.forEach((ln) => { let prev = null; ln.forEach((c) => { const id = nodeAt(c); if (prev !== null) link(prev, id); prev = id; }); });
+    });
+    // точките A и B – върху най-близката линия (до 80 м); участъкът се разделя там
+    const attach = (p) => {
+      const q = xy(p); let best = null, bd = 80;
+      edges.forEach(([u, v]) => {
+        const A = nodes[u].q, B = nodes[v].q, dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((q[0] - A[0]) * dx + (q[1] - A[1]) * dy) / L)) : 0;
+        const d = Math.hypot(A[0] + t * dx - q[0], A[1] + t * dy - q[1]);
+        if (d < bd) { bd = d; best = { u, v, t }; }
+      });
+      if (!best) return null;
+      const P = nodes[best.u].p, Q = nodes[best.v].p;
+      const id = nodes.length, pt = [P[0] + (Q[0] - P[0]) * best.t, P[1] + (Q[1] - P[1]) * best.t];
+      nodes.push({ p: pt, q: xy(pt) }); adj.push([]);
+      link(id, best.u); link(id, best.v);
+      return id;
+    };
+    const sA = attach(a), sB = attach(b);
+    if (sA == null || sB == null) throw new Error('far');
+    // Дийкстра (с малка двоична купчина)
+    const dist = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1), heap = [];
+    const push = (d, n) => { heap.push([d, n]); let i = heap.length - 1; while (i > 0) { const pi = (i - 1) >> 1; if (heap[pi][0] <= heap[i][0]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; i = pi; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    dist[sA] = 0; push(0, sA);
+    while (heap.length) {
+      const [d, u] = pop(); if (d > dist[u]) continue; if (u === sB) break;
+      for (const [v, w] of adj[u]) if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push(dist[v], v); }
+    }
+    if (!Number.isFinite(dist[sB])) throw new Error('no-path');
+    const path = []; for (let n = sB; n !== -1; n = prev[n]) path.push(nodes[n].p);
+    path.reverse();
+    // кликнатите точки остават краища на участъка
+    const out = [a, ...path.map((c) => [c[0], c[1]]), b];
+    return out.filter((c, i) => i === 0 || Math.hypot((c[0] - out[i - 1][0]) * k0, (c[1] - out[i - 1][1]) * k1) > 0.5);
+  }
+  // избор на режима на чертане (помни се)
+  let drawMode = 'trace';
+  try { const v = localStorage.getItem('pohod-draw-mode'); if (v === 'snap' || v === 'straight' || v === 'trace') drawMode = v; } catch (e) {}
+  const DRAW_HELP = {
+    trace: 'Новите участъци вървят точно по пунктираните пътеки на картата между двете точки. Приближи картата, за да се вижда целият участък. Ако пунктирът прекъсва, се чертае автоматично по пътеките.',
+    snap: 'Новите участъци се чертаят автоматично по пътеките (OpenRouteService) – най-краткият път пеша.',
+    straight: 'Новите участъци са права линия между точките – за места без пътека на картата.'
+  };
+  function renderDrawMode() {
+    $('draw-mode').querySelectorAll('[data-dm]').forEach((b) => { const on = b.dataset.dm === drawMode; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+    $('draw-mode-help').textContent = DRAW_HELP[drawMode];
+  }
+  $('draw-mode').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dm]'); if (!b) return;
+    drawMode = b.dataset.dm; try { localStorage.setItem('pohod-draw-mode', drawMode); } catch (err) {}
+    renderDrawMode();
+  });
+  renderDrawMode();
   function fullCoords() {
     const out = [];
     ed.segs.forEach((s, i) => { (i === 0 ? s : s.slice(1)).forEach((c) => out.push(c)); });
@@ -1486,8 +1590,8 @@ h3{margin:0 0 6px;font-size:14px}
         const ll = mk.getLngLat(); ed.waypoints[i] = [ll.lng, ll.lat];
         const jobs = [];
         // преместена точка → съседните участъци се прекарват наново по пътеките (и при GPX)
-        if (i > 0) { if (ed.modes[i - 1] === 'fixed') ed.modes[i - 1] = 'snap'; jobs.push(computeSeg(i - 1)); }
-        if (i < ed.waypoints.length - 1) { if (ed.modes[i] === 'fixed') ed.modes[i] = 'snap'; jobs.push(computeSeg(i)); }
+        if (i > 0) { if (ed.modes[i - 1] === 'fixed' || ed.modes[i - 1] === 'line') ed.modes[i - 1] = drawMode; jobs.push(computeSeg(i - 1)); }
+        if (i < ed.waypoints.length - 1) { if (ed.modes[i] === 'fixed' || ed.modes[i] === 'line') ed.modes[i] = drawMode; jobs.push(computeSeg(i)); }
         renderRoute(); await Promise.all(jobs); renderRoute();
         setTimeout(() => { moved = false; }, 0);
       });
@@ -1503,7 +1607,7 @@ h3{margin:0 0 6px;font-size:14px}
     ed.waypoints.push(p);
     if (ed.waypoints.length > 1) {
       const i = ed.waypoints.length - 2;
-      ed.modes[i] = 'snap'; ed.segs[i] = [ed.waypoints[i], p];
+      ed.modes[i] = drawMode; ed.segs[i] = [ed.waypoints[i], p];
       ed.cols[i] = i > 0 ? ed.cols[i - 1] || null : null;   // продължава цвета на предишния участък
       renderRoute(); await computeSeg(i);
     }
@@ -1517,7 +1621,7 @@ h3{margin:0 0 6px;font-size:14px}
     else if (i === n - 1) { ed.modes.pop(); ed.segs.pop(); ed.cols.pop(); }
     else {
       ed.modes.splice(i, 1); ed.segs.splice(i, 1); ed.cols.splice(i, 1);
-      ed.modes[i - 1] = 'snap'; renderRoute(); await computeSeg(i - 1);
+      ed.modes[i - 1] = drawMode; renderRoute(); await computeSeg(i - 1);
     }
     renderRoute();
   }
@@ -1600,7 +1704,7 @@ h3{margin:0 0 6px;font-size:14px}
       sg.splice(k + 1, 0, q); at = k + 1;
     }
     if (at <= 0 || at >= sg.length - 1) return false;
-    const keep = ed.modes[i] === 'line' ? 'line' : 'fixed';
+    const keep = ed.modes[i] === 'line' || ed.modes[i] === 'straight' ? ed.modes[i] : 'fixed';
     ed.segs.splice(i, 1, sg.slice(0, at + 1), sg.slice(at));
     ed.modes.splice(i, 1, keep, keep);
     if (!ed.cols) ed.cols = [];
