@@ -135,7 +135,9 @@ h3{margin:0 0 6px;font-size:14px}
 .sr-dot{flex:none;width:12px;height:12px;margin:0 9px;border-radius:999px}
 .sr-empty{margin:10px;font-size:14px;color:var(--muted)}
 /* балончета с броя маршрути по региони – само отдалеч (началният изглед), изчезват бързо при приближаване */
-.rb{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#fff;box-shadow:0 3px 12px rgba(20,30,25,.22);font:inherit;color:var(--ink);cursor:pointer;transition:opacity .25s,transform .25s;white-space:nowrap}
+.rb-wrap{pointer-events:none}
+.rb-wrap .rb{pointer-events:auto}
+.rb{position:relative;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:0;border-radius:999px;background:#fff;box-shadow:0 3px 12px rgba(20,30,25,.22);font:inherit;color:var(--ink);cursor:pointer;transition:opacity .25s,transform .25s;white-space:nowrap}
 .rb::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);box-shadow:3px 3px 6px rgba(20,30,25,.12);border-radius:0 0 3px 0}
 .rb b{min-width:34px;height:34px;padding:0 8px;border-radius:999px;background:var(--accent);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
 .rb span{display:flex;flex-direction:column;line-height:1.15;position:relative;z-index:1}
@@ -719,7 +721,9 @@ h3{margin:0 0 6px;font-size:14px}
       el.setAttribute('aria-label', R.name + ': ' + list.length + ' маршрута');
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       el.addEventListener('click', (e) => { e.stopPropagation(); setRegion(R.id, true); renderFilter(); track('region_bubble', { region: R.id }); });
-      return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
+      // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
+      const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
+      return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
     }).filter(Boolean);
     // видими само около началния мащаб; при приближаване (или избрана пътека/място) изчезват
     let bubbleZ = null;
