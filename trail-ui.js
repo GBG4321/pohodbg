@@ -361,7 +361,7 @@ window.EKO = (() => {
       for (let i = 1; i < X.length; i++) addSeg(X[i - 1], X[i], { n: t.n, color: pc.color });
       pcs.push({ t, color: pc.color, P, X, D });
     }));
-    const out = [];
+    const out = [], sameDecided = new Map();
     // серии от true (дупки до SH_GAP точки се запълват), поне SH_MIN м
     const runsOf = (flag, X) => {
       flag = flag.slice();
@@ -455,13 +455,30 @@ window.EKO = (() => {
         const n = sm.length, R = Math.min(SH_RAMP, Math.floor((n - 1) / 2));
         const wgt = (k) => (R ? Math.min(1, k / R, (n - 1 - k) / R) : 1);
         const G = sm.map((p, k) => { const w0 = wgt(k); return [X[a + k][0] + (p[0] - X[a + k][0]) * w0, X[a + k][1] + (p[1] - X[a + k][1]) * w0]; });
-        // наистина по една и съща пътека? (средното – медиана – разстояние до другия цвят)
-        const ds = [];
-        for (let k = a; k <= b; k++) { const o = O[k] && O[k].color === e.c ? O[k] : null; if (o) ds.push(Math.hypot(X[k][0] - o.q[0], X[k][1] - o.q[1])); }
+        // наистина по една и съща пътека? (медиана на разстоянието до другия цвят)
+        // решението се пази за двойката пътеки, за да е еднакво и от двете страни
+        const ds = [], cnt = {};
+        for (let k = a; k <= b; k++) {
+          const o = O[k] && O[k].color === e.c ? O[k] : null;
+          if (o) { ds.push(Math.hypot(X[k][0] - o.q[0], X[k][1] - o.q[1])); cnt[o.n] = (cnt[o.n] || 0) + 1; }
+        }
         ds.sort((x, y) => x - y);
-        if (ds.length && ds[Math.floor(ds.length / 2)] <= SH_SAME) {
-          // и двете минават по общата линия без изместване; "по-малкият" цвят е плътен, другият – на парчета отгоре
-          push(G.map(ll), 0, SH_W, col > e.c);
+        const other = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0];
+        const pk = Math.min(t.n, other) + '-' + Math.max(t.n, other) + '|' + [col, e.c].sort().join('-');
+        if (!sameDecided.has(pk)) sameDecided.set(pk, !!ds.length && ds[Math.floor(ds.length / 2)] <= SH_SAME);
+        if (sameDecided.get(pk)) {
+          if (col < e.c) {
+            // "по-малкият" цвят: плътна линия точно по собствената си следа (без местене)
+            push(P.slice(a, b + 1), 0, SH_W);
+          } else {
+            // другият цвят: парчета ТОЧНО върху линията на първия (проекция върху нея), с плавен вход/изход
+            const Q = [];
+            for (let k = a; k <= b; k++) {
+              const o = O[k] && O[k].color === e.c ? O[k] : null, w0 = wgt(k - a);
+              Q.push(o ? [X[k][0] + (o.q[0] - X[k][0]) * w0, X[k][1] + (o.q[1] - X[k][1]) * w0] : X[k]);
+            }
+            push(Q.map(ll), 0, SH_W, true);
+          }
           from = b; return;
         }
         // страната се смята спрямо посоката на "отправна" пътека – тази с по-малък номер от двете;
