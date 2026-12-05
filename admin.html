@@ -212,8 +212,8 @@ h3{margin:0 0 6px;font-size:14px}
     <!-- отзиви за проходимост -->
     <div id="view-reports" class="scroll" hidden>
       <button class="btn ghost small" type="button" id="reports-back" style="margin-bottom:14px">← Всички пътеки</button>
-      <h2>Отзиви за проходимост</h2>
-      <p class="sub">Одобреният отзив сменя проходимостта на пътеката и се показва като „Последен отзив“.</p>
+      <h2>Отзиви за одобрение</h2>
+      <p class="sub">Одобреният отзив за проходимост сменя проходимостта на пътеката. Одобрената оценка за хижа се показва в панела на хижата.</p>
       <div id="report-items"><p class="sub">Зареждане…</p></div>
     </div>
     <div id="list-foot" class="foot">
@@ -558,23 +558,35 @@ h3{margin:0 0 6px;font-size:14px}
 
   /* ---------- отзиви за проходимост ---------- */
   $('f-pass').insertAdjacentHTML('beforeend', EKO.PASS.map((p) => '<option>' + p.id + '</option>').join(''));
-  let reports = [];
+  let reports = [], hutRevs = [];
+  const reportsLabel = () => { $('open-reports').innerHTML = 'Отзиви за одобрение <span class="cnt">' + (reports.length + hutRevs.length) + '</span>'; };
   async function loadReports() {
-    const { data, error } = await sb.from('passability_reports').select('*').eq('state', 'pending').order('created_at', { ascending: false });
-    if (error) { $('open-reports').hidden = true; return; }   // таблицата още я няма (supabase-update-3.sql)
-    reports = data;
+    const [a, b] = await Promise.all([
+      sb.from('passability_reports').select('*').eq('state', 'pending').order('created_at', { ascending: false }),
+      sb.from('hut_reviews').select('*').eq('state', 'pending').order('created_at', { ascending: false })
+    ]);
+    if (a.error && b.error) { $('open-reports').hidden = true; return; }   // таблиците още ги няма (supabase-update-3.sql / -10.sql)
+    reports = a.error ? [] : a.data;
+    hutRevs = b.error ? [] : b.data;
     // временни линкове за снимките (папката е затворена)
-    const paths = reports.map((r) => r.photo_path).filter(Boolean);
+    const all = [...reports, ...hutRevs], paths = all.map((r) => r.photo_path).filter(Boolean);
     if (paths.length) {
       const { data: urls } = await sb.storage.from('report-photos').createSignedUrls(paths, 3600);
-      (urls || []).forEach((u) => { const r = reports.find((x) => x.photo_path === u.path); if (r && u.signedUrl) r._photo = u.signedUrl; });
+      (urls || []).forEach((u) => { const r = all.find((x) => x.photo_path === u.path); if (r && u.signedUrl) r._photo = u.signedUrl; });
     }
     $('open-reports').hidden = false;
-    $('open-reports').innerHTML = 'Отзиви за проходимост <span class="cnt">' + reports.length + '</span>';
+    reportsLabel();
     if (!$('view-reports').hidden) renderReports();
   }
   function renderReports() {
-    $('report-items').innerHTML = reports.length ? reports.map((r) => {
+    const extra = (r) => (r.comment || r._photo ? '<div class="r-extra">' + (r._photo ? '<a href="' + esc(r._photo) + '" target="_blank" rel="noopener"><img src="' + esc(r._photo) + '" alt="Снимка от отзива"></a>' : '') +
+      (r.comment ? '<p>„' + esc(r.comment) + '“</p>' : '') + '</div>' : '');
+    const hutHtml = hutRevs.length ? '<h3 style="margin:18px 0 10px">Оценки на хижи</h3>' + hutRevs.map((r) =>
+      '<div class="report" data-r="' + r.id + '"><div class="r-top"><b>' + esc(r.hut_name) + '</b><span class="r-when">' + EKO.fmtDate(r.created_at) + '</span></div>' +
+        '<div class="r-body">' + EKO.starsHtml(r.rating) + ' <b>' + r.rating + '/5</b> от <b>' + esc(r.name) + '</b></div>' + extra(r) +
+        '<div class="row"><button class="btn primary small" type="button" data-happrove="' + r.id + '">Одобри</button>' +
+        '<button class="btn danger small" type="button" data-hreject="' + r.id + '">Откажи</button></div></div>').join('') : '';
+    $('report-items').innerHTML = (reports.length ? '<h3 style="margin:0 0 10px">Проходимост на пътеки</h3>' : '') + (reports.length ? reports.map((r) => {
       const t = rows.find((x) => x.id === r.trail_id); const p = EKO.passOf(r.status);
       return '<div class="report" data-r="' + r.id + '"><div class="r-top"><b>' + esc(t ? t.name : 'Изтрита пътека') + '</b><span class="r-when">' + EKO.fmtDate(r.created_at) + '</span></div>' +
         '<div class="r-body"><span class="badge" style="color:' + p.color + ';background:' + p.bg + '"><i style="background:' + p.color + '"></i>' + esc(r.status) + '</span> от <b>' + esc(r.name) + '</b></div>' +
@@ -582,8 +594,32 @@ h3{margin:0 0 6px;font-size:14px}
           (r.comment ? '<p>„' + esc(r.comment) + '“</p>' : '') + '</div>' : '') +
         '<div class="row"><button class="btn primary small" type="button" data-approve="' + r.id + '">Одобри</button>' +
         '<button class="btn danger small" type="button" data-reject="' + r.id + '">Откажи</button></div></div>';
-    }).join('') : '<p class="sub">Няма чакащи отзиви.</p>';
+    }).join('') : '') + hutHtml + (!reports.length && !hutRevs.length ? '<p class="sub">Няма чакащи отзиви.</p>' : '');
   }
+  // оценки на хижи: одобряване / отказ
+  $('report-items').addEventListener('click', async (e) => {
+    const ok = e.target.closest('[data-happrove]'), no = e.target.closest('[data-hreject]');
+    const id = (ok || no)?.dataset.happrove || (ok || no)?.dataset.hreject; if (!id) return;
+    const r = hutRevs.find((x) => x.id === id); if (!r) return;
+    e.target.disabled = true;
+    // снимката се копира в публичната папка, за да се вижда на сайта
+    let photoUrl = null;
+    if (ok && r.photo_path) {
+      const dl = await sb.storage.from('report-photos').download(r.photo_path);
+      if (!dl.error) {
+        const dest = 'huts/' + r.hut_key + '/' + r.id + (r.photo_path.endsWith('.webp') ? '.webp' : '.jpg');
+        const up = await sb.storage.from('trail-photos').upload(dest, dl.data, { contentType: dl.data.type || 'image/webp' });
+        if (!up.error) photoUrl = sb.storage.from('trail-photos').getPublicUrl(dest).data.publicUrl;
+      }
+    }
+    const upd = await sb.from('hut_reviews').update({ state: ok ? 'approved' : 'rejected', photo_url: photoUrl, photo_path: null,
+      reviewed_at: new Date().toISOString(), reviewed_by: user.id }).eq('id', id);
+    if (upd.error) { toast('Грешка: ' + upd.error.message); e.target.disabled = false; return; }
+    if (r.photo_path) sb.storage.from('report-photos').remove([r.photo_path]);   // чистим затворената папка
+    toast(ok ? 'Одобрено: ' + r.rating + '/5 · ' + r.hut_name : 'Оценката е отказана.');
+    hutRevs = hutRevs.filter((x) => x.id !== id);
+    reportsLabel(); renderReports();
+  });
   $('open-reports').addEventListener('click', () => { showView('reports'); renderReports(); });
   $('reports-back').addEventListener('click', () => { showView('list'); refreshList(); });
   $('report-items').addEventListener('click', async (e) => {
@@ -615,8 +651,7 @@ h3{margin:0 0 6px;font-size:14px}
     } else toast('Отзивът е отказан.');
     if (r.photo_path) sb.storage.from('report-photos').remove([r.photo_path]);   // чистим затворената папка
     reports = reports.filter((x) => x.id !== id);
-    $('open-reports').innerHTML = 'Отзиви за проходимост <span class="cnt">' + reports.length + '</span>';
-    renderReports();
+    reportsLabel(); renderReports();
   });
 
   /* ---------- денивелация за всички пътеки без нея ---------- */

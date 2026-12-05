@@ -321,6 +321,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('p-name').textContent = lm.name;
     $('p-body').innerHTML = (lm.hut ? EKO.hutHtml(lm, linked) : EKO.landmarkHtml(lm, linked)) || '<p>Още няма повече информация за това място.</p>';
     EKO.bindGallery($('p-body'), lm, (i) => track('view_gallery', { landmark_name: lm.name, photo: i + 1 }));
+    if (lm.hut) EKO.bindHutReviews($('p-body'), lm.hut, sb, (rating) => track('review_hut', { hut_name: lm.hut.name, rating: rating }));
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
     const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
     requestAnimationFrame(() => {

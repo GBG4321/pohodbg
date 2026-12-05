@@ -134,6 +134,28 @@
 @media(max-width:600px){.eko-hut-row{grid-template-columns:1fr;gap:1px}}
 .eko-hut-src{margin:18px 0 0;padding-top:10px;border-top:1px solid #E6E9E2;font-size:11.5px;line-height:1.45;color:#7A817B}
 .eko-hut-src a{color:inherit}
+/* оценки със звезди (хижи) */
+.eko-rev{margin:18px 0 16px}
+.eko-rev-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.eko-rev-avg{font-size:22px;font-weight:700;color:#1C211E;line-height:1}
+.eko-stars{display:inline-flex;gap:1px}
+.eko-stars i{position:relative;width:16px;height:16px;display:block}
+.eko-stars svg{position:absolute;inset:0;width:16px;height:16px;fill:#D9DDD4}
+.eko-stars i::after{content:"";position:absolute;inset:0;width:var(--f);overflow:hidden;background:#E3A008;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z'/%3E%3C/svg%3E") left/16px 16px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z'/%3E%3C/svg%3E") left/16px 16px no-repeat}
+.eko-rev-list{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.eko-rev-list:empty{display:none}
+.eko-rev-item{padding-top:10px;border-top:1px solid #EEF0EB}
+.eko-rev-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.eko-rev-head span{font-size:12px;color:#7A817B}
+.eko-rev-head .eko-stars i,.eko-rev-head .eko-stars svg{width:13px;height:13px}
+.eko-rev-head .eko-stars i::after{-webkit-mask-size:13px 13px;mask-size:13px 13px}
+.eko-rev-item .eko-pass-review{margin-top:6px}
+.eko-rev-more{align-self:flex-start;min-height:36px;padding:0 12px;border:0;border-radius:10px;background:#F2F4EF;font:600 13px Inter,system-ui,sans-serif;color:#1C211E;cursor:pointer}
+.eko-rev-pick{display:flex;gap:4px;margin-bottom:6px}
+.eko-rev-pick button{width:44px;height:44px;padding:6px;border:0;border-radius:10px;background:transparent;cursor:pointer}
+.eko-rev-pick svg{width:100%;height:100%;fill:#D9DDD4;transition:fill .12s}
+.eko-rev-pick button.on svg{fill:#E3A008}
+.eko-rev-pick button:focus-visible{outline:2px solid #2F6B4F}
 .eko-lm-trail{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid #E6E9E2;border-radius:12px;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .eko-lm-trail:hover{background:#F2F4EF}
 .eko-lm-trail i{flex:none;width:12px;height:12px;border-radius:999px}

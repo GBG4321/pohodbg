@@ -220,11 +220,107 @@ window.EKO = (() => {
         row('Телефон', tel ? tel + (h.phonesNote ? ' <small>(' + esc(h.phonesNote) + ')</small>' : '') : '') +
         row('Имейл', h.email ? '<a href="mailto:' + esc(h.email) + '">' + esc(h.email) + '</a>' : '') +
       '</div>' +
+      '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
+        '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>' +
+      hutReviewsHtml() +
       (trails.length ? '<div><h3>Пътеки до тук</h3><div class="eko-lm-trails">' + trails.map((t) =>
         '<button type="button" class="eko-lm-trail" data-lt="' + t.n + '"><i style="background:' + t.color + '"></i><span><b>' + esc(t.name) + '</b>' +
-        '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '') +
-      '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
-        '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>';
+        '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
+  }
+  const hutKey = (h) => (h.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z"/></svg>';
+  const starsHtml = (v) => '<span class="eko-stars" aria-label="' + v.toFixed(1).replace('.', ',') + ' от 5">' +
+    [1, 2, 3, 4, 5].map((i) => '<i style="--f:' + Math.max(0, Math.min(1, v - i + 1)) * 100 + '%">' + STAR + '</i>').join('') + '</span>';
+  const ratingWord = (n) => (n === 1 ? 'оценка' : 'оценки');
+  // оценки на хижата: средна оценка, одобрените мнения и форма (съдържанието идва от bindHutReviews)
+  function hutReviewsHtml() {
+    return '<div class="eko-pass eko-rev"><h3>Оценки от посетители</h3><div class="eko-rev-sum"><span class="eko-pass-last">Зареждане…</span></div>' +
+      '<div class="eko-rev-list"></div>' +
+      '<button type="button" class="eko-pass-open">Остави оценка</button>' +
+      '<form class="eko-pass-form" hidden novalidate>' +
+        '<p class="eko-pass-q">Как беше в хижата?</p>' +
+        '<div class="eko-rev-pick" role="radiogroup" aria-label="Оценка">' + [1, 2, 3, 4, 5].map((i) =>
+          '<button type="button" role="radio" aria-checked="false" data-star="' + i + '" aria-label="' + i + ' от 5">' + STAR + '</button>').join('') + '</div>' +
+        '<label class="eko-pass-lbl">Твоето име<input type="text" name="name" maxlength="60" autocomplete="name" required></label>' +
+        '<label class="eko-pass-lbl">Мнение <span class="opt">(по желание)</span><textarea name="comment" maxlength="500" rows="3" placeholder="напр. Чисто, топло и много вкусна храна"></textarea></label>' +
+        '<div class="eko-pass-photo"><label class="eko-pass-pick">Добави снимка <span class="opt">(по желание)</span><input type="file" name="photo" accept="image/*" hidden></label>' +
+        '<span class="eko-pass-prev" hidden><img alt=""><button type="button" class="eko-pass-rm" aria-label="Махни снимката">×</button></span></div>' +
+        '<div class="eko-pass-actions"><button type="submit" class="eko-pass-send">Изпрати</button><button type="button" class="eko-pass-cancel">Отказ</button></div>' +
+        '<p class="eko-pass-msg" role="status"></p>' +
+      '</form></div>';
+  }
+  // зарежда одобрените оценки и закача формата; sb = Supabase клиент, onSent(rating) за анализи
+  function bindHutReviews(root, h, sb, onSent) {
+    const box = root.querySelector('.eko-rev'); if (!box || !sb) return;
+    const key = hutKey(h), sum = box.querySelector('.eko-rev-sum'), list = box.querySelector('.eko-rev-list');
+    const form = box.querySelector('.eko-pass-form'), open = box.querySelector('.eko-pass-open'), msg = box.querySelector('.eko-pass-msg');
+    const one = (r) => '<div class="eko-rev-item"><div class="eko-rev-head">' + starsHtml(r.rating) + '<b>' + esc(r.name) + '</b><span>' + fmtDate(r.created_at) + '</span></div>' +
+      (r.comment || r.photo_url ? '<div class="eko-pass-review">' +
+        (r.photo_url ? '<a href="' + esc(r.photo_url) + '" target="_blank" rel="noopener"><img src="' + esc(r.photo_url) + '" alt="Снимка от посетител" loading="lazy"></a>' : '') +
+        (r.comment ? '<p>„' + esc(r.comment) + '“</p>' : '') + '</div>' : '') + '</div>';
+    sb.from('hut_reviews').select('id,rating,name,comment,photo_url,created_at').eq('hut_key', key).eq('state', 'approved')
+      .order('created_at', { ascending: false }).limit(200).then(({ data, error }) => {
+        if (error) { sum.innerHTML = '<span class="eko-pass-last">Оценките не можаха да се заредят.</span>'; return; }
+        const rs = data || [];
+        if (!rs.length) { sum.innerHTML = '<span class="eko-pass-last">Още няма оценки – бъди първият.</span>'; return; }
+        const avg = rs.reduce((a, r) => a + r.rating, 0) / rs.length;
+        sum.innerHTML = '<span class="eko-rev-avg">' + avg.toFixed(1).replace('.', ',') + '</span>' + starsHtml(avg) +
+          '<span class="eko-pass-last">' + rs.length + ' ' + ratingWord(rs.length) + '</span>';
+        const SHOW = 3;
+        list.innerHTML = rs.slice(0, SHOW).map(one).join('') +
+          (rs.length > SHOW ? '<button type="button" class="eko-rev-more">Покажи всички ' + rs.length + ' мнения</button>' : '');
+        const more = list.querySelector('.eko-rev-more');
+        if (more) more.addEventListener('click', () => { list.innerHTML = rs.map(one).join(''); });
+      });
+    // форма
+    const KEY = 'pohod-hutrev-' + key;
+    let chosen = 0, photo = null;
+    const stars = form.querySelectorAll('[data-star]');
+    const paint = (v) => stars.forEach((b) => b.classList.toggle('on', Number(b.dataset.star) <= v));
+    form.querySelector('.eko-rev-pick').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-star]'); if (!b) return;
+      chosen = Number(b.dataset.star); paint(chosen);
+      stars.forEach((x) => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+    });
+    const pick = form.querySelector('input[name=photo]'), prev = form.querySelector('.eko-pass-prev');
+    pick.addEventListener('change', async () => {
+      const f = pick.files[0]; pick.value = '';
+      if (!f) return;
+      try {
+        photo = await shrinkImage(f, 1600);
+        prev.querySelector('img').src = URL.createObjectURL(photo);
+        prev.hidden = false; form.querySelector('.eko-pass-pick').hidden = true;
+      } catch (err) { msg.textContent = 'Тази снимка не може да се отвори.'; }
+    });
+    form.querySelector('.eko-pass-rm').addEventListener('click', () => { photo = null; prev.hidden = true; form.querySelector('.eko-pass-pick').hidden = false; });
+    open.addEventListener('click', () => { form.hidden = false; open.hidden = true; });
+    box.querySelector('.eko-pass-cancel').addEventListener('click', () => { form.hidden = true; open.hidden = false; msg.textContent = ''; });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = form.elements.name.value.trim();
+      if (!chosen) { msg.textContent = 'Избери от 1 до 5 звезди.'; return; }
+      if (name.length < 2) { msg.textContent = 'Напиши името си.'; form.elements.name.focus(); return; }
+      try { const last = Number(localStorage.getItem(KEY) || 0); if (Date.now() - last < 24 * 3600 * 1000) { msg.textContent = 'Вече остави оценка за тази хижа. Благодарим!'; return; } } catch (err) {}
+      const btn = form.querySelector('.eko-pass-send'); btn.disabled = true; msg.textContent = 'Изпращане…';
+      try {
+        const comment = form.elements.comment.value.trim().slice(0, 500) || null;
+        let photo_path = null;
+        if (photo) {
+          const id = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+          photo_path = 'pending/' + id + (photo.type === 'image/webp' ? '.webp' : '.jpg');
+          const up = await sb.storage.from('report-photos').upload(photo_path, photo, { contentType: photo.type });
+          if (up.error) throw up.error;
+        }
+        const { error } = await sb.from('hut_reviews').insert({ hut_key: key, hut_name: h.name, rating: chosen, name, comment, photo_path });
+        if (error) throw error;
+        try { localStorage.setItem(KEY, String(Date.now())); } catch (err) {}
+        form.innerHTML = '<p class="eko-pass-thanks">Благодарим! Оценката ще се появи след одобрение.</p>';
+        if (onSent) onSent(chosen);
+      } catch (err) {
+        msg.textContent = 'Не успяхме да изпратим оценката. Опитай пак след малко.';
+        btn.disabled = false;
+      }
+    });
   }
 
   /* ---------- изохипси (линии на височината) ---------- */
@@ -917,5 +1013,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { hutAt, hutAsLm, hutHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
