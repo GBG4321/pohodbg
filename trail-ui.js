@@ -209,6 +209,7 @@ window.EKO = (() => {
     const h = lm.hut, row = (k, v) => (v ? '<div class="eko-hut-row"><b>' + k + '</b><span>' + v + '</span></div>' : '');
     const tel = (h.phones || []).map((p) => '<a href="tel:' + p.replace(/[^0-9+]/g, '') + '">' + esc(p) + '</a>').join(', ');
     return galleryHtml(lm, 'h3') +
+      hutReviewsHtml() +
       (h.about ? '<div><h3>За хижата</h3><p>' + esc(h.about) + '</p></div>' : '') +
       '<div class="eko-hut-info">' +
         row('Надморска височина', h.ele ? esc(h.ele + ' м') : '') +
@@ -222,7 +223,6 @@ window.EKO = (() => {
       '</div>' +
       '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
         '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>' +
-      hutReviewsHtml() +
       (trails.length ? '<div><h3>Пътеки до тук</h3><div class="eko-lm-trails">' + trails.map((t) =>
         '<button type="button" class="eko-lm-trail" data-lt="' + t.n + '"><i style="background:' + t.color + '"></i><span><b>' + esc(t.name) + '</b>' +
         '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
