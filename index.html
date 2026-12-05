@@ -315,10 +315,25 @@ document.addEventListener('DOMContentLoaded', () => {
   let LMS = [], curLm = null, lmMarkers = null;   // забележителности
   let currentList = [];                           // пътеките, видими в момента (регион + трудност)
 
-  const map = new maplibregl.Map({
-    container: 'map', style: CFG.MAP_STYLE, center: CFG.START_CENTER, zoom: CFG.START_ZOOM,
+  // картата се създава направо в началния изглед (цяла България), а не в Русенски Лом –
+  // иначе за миг се виждаше Кошов, докато се заредят пътеките
+  const startView = (() => {
+    const el = document.getElementById('map'), W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight;
+    if (isPhone()) {
+      // същото като началния изглед на телефон: ширина ~3,3° дължина, Дунав (44° с.ш.) точно под горната лента
+      const z = Math.log2(W * 360 / (512 * 3.3)), world = 512 * Math.pow(2, z);
+      const yOf = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
+      const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 4;
+      const cy = yOf(44.0) + (H / 2 - top);
+      const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
+      return { center: [24.7, lat], zoom: z };
+    }
+    return { bounds: [[22.36, 41.24], [28.61, 44.21]], fitBoundsOptions: { padding: { top: 70, bottom: 0, left: 0, right: 0 } } };
+  })();
+  const map = new maplibregl.Map(Object.assign({
+    container: 'map', style: CFG.MAP_STYLE,
     attributionControl: { compact: true }
-  });
+  }, startView));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'top-right');
   const mapReady = new Promise((res) => map.on('load', res));
