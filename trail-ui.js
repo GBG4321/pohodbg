@@ -198,25 +198,50 @@ window.EKO = (() => {
         '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
   }
 
-  /* ---------- хижи (данни от БТС в huts.js) ---------- */
-  // най-близкият запис до точка [lng, lat] (до maxM метра) или null
-  function hutAt(p, maxM) {
-    const list = window.EKO_HUTS || [], k0 = Math.cos(p[1] * Math.PI / 180) * 111320, k1 = 110570;
+  /* ---------- хижи и заслони (таблица huts; резервно – huts.js) ---------- */
+  // ред от базата → хижа
+  function hutFromRow(r) {
+    return { id: r.id, slug: r.slug, osmId: r.osm_id || null, name: r.name || '', kind: r.kind === 'shelter' ? 'shelter' : 'hut',
+      at: [Number(r.lng), Number(r.lat)], ele: r.elevation == null ? null : Number(r.elevation),
+      about: r.about || '', sleep: r.sleep || '', amenities: r.amenities || '', prices: r.prices || '', booking: r.booking || '',
+      host: r.host || '', phones: Array.isArray(r.phones) ? r.phones.filter(Boolean) : [], phonesNote: r.phones_note || '',
+      email: r.email || '', url: r.source_url || '', status: r.status || 'published',
+      photos: (Array.isArray(r.photos) ? r.photos : []).map((g) => (typeof g === 'string' ? { url: g, credit: '' } : { url: g.url, credit: g.credit || '' })).filter((g) => g.url) };
+  }
+  // "х.Амбарица" → "Хижа Амбарица", "з. Ботев" → "Заслон Ботев"
+  function hutDisplayName(n) {
+    n = String(n || '').trim().replace(/\s+/g, ' ');
+    return n.replace(/^х(ижа|\.)\s*/i, 'Хижа ').replace(/^з(аслон|\.)\s*/i, 'Заслон ').replace(/^(Хижа|Заслон) ([„"«])?(.*?)([“"»])?$/, '$1 $3');
+  }
+  const hasHutInfo = (h) => !!(h.about || h.sleep || h.amenities || h.phones.length || h.email || h.photos.length);
+  // най-близкият запис до точка [lng, lat] (до maxM метра) или null; list – по подразбиране huts.js
+  function hutAt(p, maxM, list) {
+    list = list || window.EKO_HUTS || [];
+    const k0 = Math.cos(p[1] * Math.PI / 180) * 111320, k1 = 110570;
     let best = null, bd = (maxM || 500) ** 2;
     list.forEach((h) => { const d = ((h.at[0] - p[0]) * k0) ** 2 + ((h.at[1] - p[1]) * k1) ** 2; if (d < bd) { bd = d; best = h; } });
     return best;
   }
   // хижата като "забележителност" за панела; trails – номерата (uuid) на пътеките, които минават до нея
   function hutAsLm(h, trailIds) {
-    return { id: 'hut:' + h.url, kind: 'hut', name: h.name.replace(/^х(ижа|\.)\s*/i, 'Хижа '), at: h.at, ele: h.ele, about: h.about, trails: trailIds || [],
-      gallery: (h.photos || []).map((u) => ({ url: u, caption: '', credit: '' })), altPrefix: 'Снимка: ', hut: h };
+    return { id: 'hut:' + (h.slug || h.url), kind: 'hut', name: hutDisplayName(h.name), at: h.at, ele: h.ele, about: h.about, trails: trailIds || [],
+      gallery: (h.photos || []).map((g) => (typeof g === 'string' ? { url: g, caption: '', credit: '' } : { url: g.url, caption: '', credit: g.credit || '' })),
+      altPrefix: 'Снимка: ', hut: h };
+  }
+  // бележка за източника: при БТС – текстът за авторските права; иначе линк към източника
+  function hutSourceHtml(h) {
+    if (!h.url) return '';
+    if (/btsbg\.org/i.test(h.url)) return '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
+      '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>';
+    let host = h.url; try { host = new URL(h.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    return '<p class="eko-hut-src">Източник на информацията: <a href="' + esc(h.url) + '" target="_blank" rel="noopener">' + esc(host) + '</a></p>';
   }
   function hutHtml(lm, trails) {
     const h = lm.hut, row = (k, v) => (v ? '<div class="eko-hut-row"><b>' + k + '</b><span>' + v + '</span></div>' : '');
     const tel = (h.phones || []).map((p) => '<a href="tel:' + p.replace(/[^0-9+]/g, '') + '">' + esc(p) + '</a>').join(', ');
     return galleryHtml(lm, 'h3') +
       hutReviewsHtml() +
-      (h.about ? '<div><h3>За хижата</h3><p>' + esc(h.about) + '</p></div>' : '') +
+      (h.about ? '<div><h3>' + (h.kind === 'shelter' ? 'За заслона' : 'За хижата') + '</h3><p>' + esc(h.about) + '</p></div>' : '') +
       '<div class="eko-hut-info">' +
         row('Надморска височина', h.ele ? esc(h.ele + ' м') : '') +
         row('Спане', esc(h.sleep || '')) +
@@ -227,13 +252,12 @@ window.EKO = (() => {
         row('Телефон', tel ? tel + (h.phonesNote ? ' <small>(' + esc(h.phonesNote) + ')</small>' : '') : '') +
         row('Имейл', h.email ? '<a href="mailto:' + esc(h.email) + '">' + esc(h.email) + '</a>' : '') +
       '</div>' +
-      '<p class="eko-hut-src">Снимките и информацията са обект на авторски права на Български туристически съюз. ' +
-        '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">Виж хижата на сайта на БТС</a></p>' +
+      hutSourceHtml(h) +
       (trails.length ? '<div><h3>Пътеки до тук</h3><div class="eko-lm-trails">' + trails.map((t) =>
         '<button type="button" class="eko-lm-trail" data-lt="' + t.n + '"><i style="background:' + t.color + '"></i><span><b>' + esc(t.name) + '</b>' +
         '<small>' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>').join('') + '</div></div>' : '');
   }
-  const hutKey = (h) => (h.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const hutKey = (h) => h.slug || (h.url || '').replace(/\/+$/, '').split('/').pop().toLowerCase().replace(/[^a-z0-9-]/g, '');
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z"/></svg>';
   const starsHtml = (v) => '<span class="eko-stars" aria-label="' + v.toFixed(1).replace('.', ',') + ' от 5">' +
     [1, 2, 3, 4, 5].map((i) => '<i style="--f:' + Math.max(0, Math.min(1, v - i + 1)) * 100 + '%">' + STAR + '</i>').join('') + '</span>';
@@ -378,6 +402,24 @@ window.EKO = (() => {
     g.lineTo(6.5, 16); g.lineTo(6.5, 11.5); g.closePath(); g.fill();
     g.fillStyle = '#7A4A1E'; g.fillRect(9.7, 12.3, 2.6, 3.7);
     return { width: w, height: w, data: g.getImageData(0, 0, w, w).data };
+  }
+  // хижите от базата като слой на картата (същата иконка); скрива слоя от OpenStreetMap
+  function setHuts(map, list) {
+    if (!map.getStyle()) return;
+    const data = { type: 'FeatureCollection', features: list.map((h, i) => ({ type: 'Feature', id: i,
+      properties: { i, name: hutDisplayName(h.name) }, geometry: { type: 'Point', coordinates: h.at } })) };
+    if (map.getSource('eko-hut-data')) { map.getSource('eko-hut-data').setData(data); }
+    else {
+      if (!map.hasImage('eko-hut')) map.addImage('eko-hut', hutIcon(), { pixelRatio: 4 });
+      map.addSource('eko-hut-data', { type: 'geojson', data });
+      const font = (map.getStyle().layers || []).map((l) => l.layout && l.layout['text-font']).find((f) => Array.isArray(f));
+      const layout = { 'icon-image': 'eko-hut', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 13, 1.7], 'icon-allow-overlap': true };
+      if (font) Object.assign(layout, { 'text-field': ['step', ['zoom'], '', 11, ['get', 'name']],
+        'text-font': font, 'text-size': 11, 'text-offset': [0, 1.75], 'text-anchor': 'top', 'text-optional': true });
+      map.addLayer({ id: 'eko-huts-db', type: 'symbol', source: 'eko-hut-data', minzoom: 10, layout,
+        paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
+    }
+    if (map.getLayer('eko-huts')) map.setLayoutProperty('eko-huts', 'visibility', list.length ? 'none' : 'visible');
   }
   function addHuts(map) {
     const style = map.getStyle() || {}, layers = style.layers || [];
@@ -1071,5 +1113,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

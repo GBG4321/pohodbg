@@ -15,6 +15,7 @@
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script src="trail-ui.js"></script>
+<script src="huts.js"></script>
 <style>
 :root{--accent:#2F6B4F;--accent-2:#234F3B;--ink:#1C211E;--muted:#5B635D;--soft:#F2F4EF;--line:#E2E6DE;--pin:#D9822B;--warn:#B3261E;--draft:#9A5B00}
 *{box-sizing:border-box}
@@ -95,8 +96,8 @@ h3{margin:0 0 6px;font-size:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .tabs button{min-height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.list-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
-.list-tabs button{min-height:40px;border:0;border-radius:9px;background:transparent;font-size:14px;font-weight:600;color:var(--muted)}
+.list-tabs{display:grid;grid-template-columns:1.1fr 1.5fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
+.list-tabs button{min-height:40px;padding:0 4px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .list-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .list-tabs .n{font-weight:500;opacity:.7;margin-left:4px}
 .list-filter{margin:0 0 12px}
@@ -109,6 +110,15 @@ h3{margin:0 0 6px;font-size:14px}
 .fchips .eko-lm-ic{width:18px;height:18px;border-width:0}
 .fchips .eko-lm-ic svg{width:12px;height:12px}
 .f-empty{margin:4px 0 0}
+.hut-ic{flex:none;width:30px;height:30px;border-radius:999px;background:#7A4A1E;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center}
+.hut-ic svg{width:16px;height:16px}
+.hut-ic.shelter{background:#9A6B3E}
+.chip.info{background:#E6F0EA;color:#2F6B4F}
+.chip.noinfo{background:#F2F4EF;color:var(--muted)}
+.import-box{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted)}
+.import-box .btn{margin-top:6px}
+.hut-ph{display:flex;gap:6px;margin-top:8px}
+.hut-ph input{flex:1;min-width:0}
 .help{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 14px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .stat{padding:10px;border-radius:12px;background:#F5F6F2}
@@ -200,6 +210,7 @@ h3{margin:0 0 6px;font-size:14px}
       <div class="list-tabs" role="tablist" id="list-tabs">
         <button type="button" role="tab" data-ltab="trails" class="on">Пътеки<span class="n" id="n-trails"></span></button>
         <button type="button" role="tab" data-ltab="lms">Забележителности<span class="n" id="n-lms"></span></button>
+        <button type="button" role="tab" data-ltab="huts">Хижи<span class="n" id="n-huts"></span></button>
       </div>
       <div id="lpanel-trails">
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
@@ -224,6 +235,19 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="fchips" id="lf-kinds"></div>
       </div>
       <div id="lm-items"><p class="sub">Зареждане…</p></div>
+      </div>
+      <div id="lpanel-huts" hidden>
+      <div class="row" style="justify-content:space-between;margin:0 0 14px">
+        <h2 style="margin:0">Хижи и заслони</h2>
+        <button class="btn primary small" type="button" id="new-hut">+ Добави хижа</button>
+      </div>
+      <div class="import-box" id="hut-import-box">Хижите и заслоните от картата (OpenStreetMap) могат да се добавят наведнъж. Повторното натискане добавя само новите – редактираните не се пипат.<br>
+        <button class="btn ghost small" type="button" id="hut-import">Импортирай хижите от картата</button></div>
+      <div class="list-filter">
+        <input type="search" id="hf-q" placeholder="Търси хижа по име…" autocomplete="off">
+        <div class="fchips" id="hf-chips"></div>
+      </div>
+      <div id="hut-items"><p class="sub">Зареждане…</p></div>
       </div>
     </div>
 
@@ -356,6 +380,40 @@ h3{margin:0 0 6px;font-size:14px}
         <p class="help" style="margin:0 0 8px">Когато някой цъкне върху забележителността, тези пътеки се осветяват. Можеш да избираш и с клик върху пътеката на картата.</p>
         <div id="lm-trails"></div></div>
     </div>
+    <!-- редактор на хижа -->
+    <div id="view-hut" class="scroll" hidden>
+      <h2 id="hut-title">Нова хижа</h2>
+      <p class="sub">Само попълнените полета се показват на сайта. Местоположението се мести с влачене на иконката.</p>
+      <div class="field"><label>Вид</label><div class="mark-chips" id="hut-kind" role="radiogroup" aria-label="Вид">
+        <button type="button" data-hk="hut" role="radio">Хижа</button><button type="button" data-hk="shelter" role="radio">Заслон</button></div></div>
+      <div class="field"><label for="hut-name">Име *</label><input id="hut-name" type="text" maxlength="120" placeholder="напр. Хижа Рай"></div>
+      <div class="field"><label for="hut-ele">Надморска височина, м</label><input id="hut-ele" type="number" min="0" max="3000" step="1"></div>
+      <div class="field"><label>Място на картата *</label>
+        <p class="help" id="hut-place-help" style="margin:0 0 8px"></p>
+        <button class="btn ghost small" type="button" id="hut-place">Посочи на картата</button></div>
+      <div class="field"><label for="hut-about">Кратко описание</label><textarea id="hut-about" rows="3"></textarea></div>
+      <div class="field"><label for="hut-sleep">Спане (места, стаи)</label><textarea id="hut-sleep" rows="2"></textarea></div>
+      <div class="field"><label for="hut-amen">Удобства</label><textarea id="hut-amen" rows="2" placeholder="ток, отопление, баня, столова…"></textarea></div>
+      <div class="field"><label for="hut-prices">Цени</label><input id="hut-prices" type="text" maxlength="300"></div>
+      <div class="field"><label for="hut-booking">Резервации</label><input id="hut-booking" type="text" maxlength="400"></div>
+      <div class="field"><label for="hut-host">Стопанин</label><input id="hut-host" type="text" maxlength="200" placeholder="напр. ТД „Хайдут“, Калофер"></div>
+      <div class="field"><label for="hut-phones">Телефони</label><input id="hut-phones" type="text" maxlength="200" placeholder="разделени със запетая"></div>
+      <div class="field"><label for="hut-pnote">Бележка към телефоните</label><input id="hut-pnote" type="text" maxlength="200" placeholder="по желание"></div>
+      <div class="field"><label for="hut-email">Имейл</label><input id="hut-email" type="email" maxlength="200"></div>
+      <div class="field"><label for="hut-src">Линк към източника на информацията</label>
+        <p class="help" style="margin:0 0 8px">Ако е страница от btsbg.org, под описанието автоматично излиза бележката за авторските права на БТС.</p>
+        <input id="hut-src" type="url" maxlength="300" placeholder="https://www.btsbg.org/hizhi/..."></div>
+      <div class="field"><label>Снимки</label>
+        <div class="gal-edit" id="hut-gal"></div>
+        <label class="btn ghost small" style="margin-top:8px">+ Качи снимки<input type="file" id="hut-gal-add" accept="image/*" multiple hidden></label>
+        <div class="hut-ph"><input type="url" id="hut-ph-url" placeholder="или постави линк към снимка"><button class="btn ghost small" type="button" id="hut-ph-add">Добави</button></div></div>
+    </div>
+    <div id="hut-foot" class="foot" hidden>
+      <button class="btn primary" type="button" id="hut-publish">Публикувай</button>
+      <button class="btn ghost" type="button" id="hut-draft">Чернова</button>
+      <button class="btn ghost" type="button" id="hut-cancel">Отказ</button>
+      <button class="btn danger" type="button" id="hut-delete" style="margin-left:auto">Изтрий</button>
+    </div>
     <div id="lm-foot" class="foot" hidden>
       <button class="btn primary" type="button" id="lm-publish">Публикувай</button>
       <button class="btn ghost" type="button" id="lm-draft">Запази чернова</button>
@@ -395,16 +453,18 @@ h3{margin:0 0 6px;font-size:14px}
     $('view-edit').hidden = name !== 'edit'; $('edit-foot').hidden = name !== 'edit';
     $('view-reports').hidden = name !== 'reports';
     $('view-lm').hidden = name !== 'lm'; $('lm-foot').hidden = name !== 'lm';
+    $('view-hut').hidden = name !== 'hut'; $('hut-foot').hidden = name !== 'hut';
   }
   // разделите в списъка: Пътеки / Забележителности (помни последния)
   let listTab = 'trails';
-  try { if (localStorage.getItem('pohod-admin-tab') === 'lms') listTab = 'lms'; } catch (e) {}
+  try { const v = localStorage.getItem('pohod-admin-tab'); if (v === 'lms' || v === 'huts') listTab = v; } catch (e) {}
   function setListTab(name) {
     listTab = name;
     try { localStorage.setItem('pohod-admin-tab', name); } catch (e) {}
     $('list-tabs').querySelectorAll('[data-ltab]').forEach((b) => { const on = b.dataset.ltab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $('lpanel-trails').hidden = name !== 'trails';
     $('lpanel-lms').hidden = name !== 'lms';
+    $('lpanel-huts').hidden = name !== 'huts';
   }
   $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (b) setListTab(b.dataset.ltab); });
   setListTab(listTab);
@@ -477,7 +537,9 @@ h3{margin:0 0 6px;font-size:14px}
       map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } }, EKO.labelLayer(map));
       map.on('click', onMapClick);
       map.on('click', onLmMapClick);
+      map.on('click', onHutMapClick);
       map.on('click', 'eko-hit', (e) => {
+        if (he || e.defaultPrevented) return;
         if (lm) { if (!lmPlacing) toggleLmTrail(EKO.trailN(e.features[0])); return; }
         if (!ed) openPreview(views.find((v) => v.n === EKO.trailN(e.features[0])));
       });
@@ -494,6 +556,7 @@ h3{margin:0 0 6px;font-size:14px}
     updateElevBtn();
     loadReports();
     loadLandmarks();
+    loadHuts();
     views = rows.map((r, i) => EKO.fromRow(r, i + 1));
     $('n-trails').textContent = views.length;
     $('trail-items').innerHTML = views.length ? views.map((t) =>
@@ -528,7 +591,7 @@ h3{margin:0 0 6px;font-size:14px}
     if (!shown && views.length) { if (!empty) $('trail-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма пътеки по този филтър.</p>'); }
     else if (empty) empty.remove();
     // на картата – само филтрираните пътеки
-    if (!ed && !lm) {
+    if (!ed && !lm && !he) {
       const vis = views.filter((t) => (fState.region === 'all' || EKO.regionOf(t.region).id === fState.region) && (!q || norm(t.name).includes(q)));
       EKO.setTrails(map, vis);
       if (fit && vis.length) map.fitBounds(EKO.bounds(vis.flatMap((t) => t.coords)), { padding: 60, maxZoom: 13, duration: 700 });
@@ -621,6 +684,252 @@ h3{margin:0 0 6px;font-size:14px}
       ed.marking = ed.marking.includes(id) ? ed.marking.filter((x) => x !== id) : [...ed.marking, id];
     }
     renderMarking();
+  });
+
+  /* ---------- хижи и заслони (таблица huts) ---------- */
+  const HUT_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/><rect x="10.3" y="13.5" width="3.4" height="5.5" fill="#7A4A1E"/></svg>';
+  let hutRows = [], huts = [], he = null, heMarker = null, hePlacing = false, heDeleteArmed = false, hutDb = true;
+  async function loadHuts() {
+    const { data, error } = await sb.from('huts').select('*').order('name');
+    if (error) {
+      hutDb = false;
+      $('hut-items').innerHTML = '<p class="sub">За да добавяш хижи, пусни <b>supabase-update-11.sql</b> в Supabase → SQL Editor.</p>';
+      $('new-hut').disabled = true; $('hut-import').disabled = true; return;
+    }
+    hutDb = true; $('new-hut').disabled = false; $('hut-import').disabled = false;
+    hutRows = data; huts = data.map(EKO.hutFromRow);
+    $('n-huts').textContent = huts.length;
+    $('hut-items').innerHTML = huts.length ? huts.map((h, i) => {
+      const info = EKO.hasHutInfo(h);
+      return '<div class="trail-item hut-item" data-kind="' + h.kind + '" data-info="' + (info ? 1 : 0) + '" data-q="' + esc(h.name.toLowerCase()) + '">' +
+        '<span class="hut-ic' + (h.kind === 'shelter' ? ' shelter' : '') + '">' + HUT_SVG + '</span><div class="info"><b>' + esc(EKO.hutDisplayName(h.name)) + '</b><span>' +
+        (h.status === 'published' ? '' : '<span class="chip draft">Чернова</span> · ') + (h.kind === 'shelter' ? 'Заслон' : 'Хижа') + (h.ele ? ' · ' + h.ele + ' м' : '') + ' · ' +
+        '<span class="chip ' + (info ? 'info">С информация' : 'noinfo">Само име') + '</span></span></div>' +
+        '<button class="btn primary small" type="button" data-hedit="' + i + '">Редактирай</button></div>';
+    }).join('') : '<p class="sub">Още няма. Натисни „Импортирай хижите от картата“.</p>';
+    $('hut-import-box').hidden = false;
+    applyHutFilter();
+    await mapReady;
+    if (!he) EKO.setHuts(map, huts);
+  }
+  $('hut-items').addEventListener('click', (e) => { const b = e.target.closest('[data-hedit]'); if (b) openHutEd(huts[Number(b.dataset.hedit)]); });
+  $('new-hut').addEventListener('click', () => openHutEd(null));
+  // филтри: вид + с/без информация + търсене
+  function applyHutFilter() {
+    const k = fState.hkind || 'all', inf = fState.hinfo || 'all', q = norm(fState.hq || '');
+    const c = { all: huts.length, hut: 0, shelter: 0, yes: 0, no: 0 };
+    huts.forEach((h) => { c[h.kind]++; c[EKO.hasHutInfo(h) ? 'yes' : 'no']++; });
+    const chip = (attr, v, label, n, on) => '<button type="button" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + label + ' <span class="c">' + n + '</span></button>';
+    $('hf-chips').innerHTML = chip('fhk', 'all', 'Всички', c.all, k === 'all') + chip('fhk', 'hut', 'Хижи', c.hut, k === 'hut') + chip('fhk', 'shelter', 'Заслони', c.shelter, k === 'shelter') +
+      chip('fhi', 'yes', 'С информация', c.yes, inf === 'yes') + chip('fhi', 'no', 'Само име', c.no, inf === 'no');
+    let shown = 0;
+    $('hut-items').querySelectorAll('.hut-item').forEach((el) => {
+      const ok = (k === 'all' || el.dataset.kind === k) && (inf === 'all' || (inf === 'yes') === (el.dataset.info === '1')) && (!q || el.dataset.q.includes(q));
+      el.hidden = !ok; if (ok) shown++;
+    });
+    const empty = $('hut-items').querySelector('.f-empty');
+    if (!shown && huts.length) { if (!empty) $('hut-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма хижи по този филтър.</p>'); }
+    else if (empty) empty.remove();
+  }
+  $('hf-chips').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-fhk]'), b = e.target.closest('[data-fhi]');
+    if (a) fState.hkind = a.dataset.fhk;
+    if (b) fState.hinfo = fState.hinfo === b.dataset.fhi ? 'all' : b.dataset.fhi;   // повторно натискане – маха филтъра
+    if (a || b) { saveF(); applyHutFilter(); }
+  });
+  $('hf-q').value = fState.hq || '';
+  $('hf-q').addEventListener('input', () => { fState.hq = $('hf-q').value; saveF(); applyHutFilter(); });
+
+  // импорт от OpenStreetMap (Overpass) – само новите; данните от БТС (huts.js) се сливат при съвпадение по място
+  $('hut-import').addEventListener('click', async () => {
+    const btn = $('hut-import'); btn.disabled = true; btn.textContent = 'Свалям хижите от OpenStreetMap…';
+    try {
+      const q = '[out:json][timeout:90];area["ISO3166-1"="BG"][admin_level=2]->.a;nwr["tourism"~"^(alpine_hut|wilderness_hut)$"](area.a);out center tags;';
+      let els = null;
+      for (const u of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']) {
+        try {
+          const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+          const t = await r.text(); if (!r.ok || t[0] !== '{') continue;
+          els = JSON.parse(t).elements; break;
+        } catch (err) { /* следващият сървър */ }
+      }
+      if (!els) throw new Error('OpenStreetMap не отговаря в момента. Пробвай пак след малко.');
+      const k0 = Math.cos(42.7 * Math.PI / 180) * 111320, k1 = 110570;
+      const dist = (a, b) => Math.hypot((a[0] - b[0]) * k0, (a[1] - b[1]) * k1);
+      const haveOsm = new Set(hutRows.map((r) => r.osm_id).filter(Boolean));
+      const usedSlugs = new Set(hutRows.map((r) => r.slug));
+      const existingAt = huts.map((h) => h.at);
+      const fresh = [];
+      els.forEach((e) => {
+        const tg = e.tags || {}, raw = (tg['name:bg'] || tg.name || '').trim(); if (!raw) return;
+        const osm = e.type + '/' + e.id; if (haveOsm.has(osm)) return;
+        const at = e.type === 'node' ? [e.lon, e.lat] : e.center ? [e.center.lon, e.center.lat] : null; if (!at) return;
+        if (existingAt.some((p) => dist(p, at) < 60)) return;   // вече добавена ръчно на същото място
+        const shelterName = /^з(аслон|\.)/i.test(raw), hutName = /^х(ижа|\.)/i.test(raw);
+        const kind = shelterName ? 'shelter' : hutName ? 'hut' : tg.tourism === 'wilderness_hut' ? 'shelter' : 'hut';
+        const name = EKO.hutDisplayName(raw);   // имената без „х.“/„з.“ (напр. „КИП Нешковци“) остават както са
+        const ele = parseInt(String(tg.ele || '').replace(',', '.'), 10);
+        fresh.push({ osm_id: osm, name, kind, lng: at[0], lat: at[1], elevation: Number.isFinite(ele) && ele > 0 && ele < 3000 ? ele : null });
+      });
+      // данните от БТС (huts.js): към най-близката нова хижа до 300 м
+      (window.EKO_HUTS || []).forEach((h) => {
+        const key = EKO.hutKey(h);
+        if (hutRows.some((r) => r.slug === key)) return;
+        let best = null, bd = 300;
+        fresh.forEach((f) => { const d = dist([f.lng, f.lat], h.at); if (d < bd) { bd = d; best = f; } });
+        const info = { slug: key, about: h.about || '', sleep: h.sleep || '', amenities: h.amenities || '', prices: h.prices || '', booking: h.booking || '',
+          host: h.host || '', phones: h.phones || [], phones_note: h.phonesNote || '', email: h.email || '', source_url: h.url || '',
+          photos: (h.photos || []).map((u) => ({ url: u, credit: 'Български туристически съюз' })) };
+        if (best) Object.assign(best, info, { elevation: h.ele || best.elevation });
+        else fresh.push(Object.assign({ name: EKO.hutDisplayName(h.name), kind: 'hut', lng: h.at[0], lat: h.at[1], elevation: h.ele || null }, info));
+      });
+      // уникален адрес (slug) за всяка
+      fresh.forEach((f) => {
+        if (f.slug && !usedSlugs.has(f.slug)) { usedSlugs.add(f.slug); return; }
+        let base = slugify(f.name).slice(0, 60) || 'hizha', sl = base, i = 2;
+        if (usedSlugs.has(sl) && f.osm_id) sl = base + '-' + f.osm_id.split('/')[1];
+        while (usedSlugs.has(sl)) sl = base + '-' + (i++);
+        f.slug = sl; usedSlugs.add(sl);
+      });
+      if (!fresh.length) { toast('Няма нови хижи за добавяне – всички вече са в списъка.', 5000); return; }
+      btn.textContent = 'Добавям ' + fresh.length + ' хижи…';
+      for (let i = 0; i < fresh.length; i += 100) {
+        const res = await sb.from('huts').insert(fresh.slice(i, i + 100).map((f) => Object.assign({ status: 'published' }, f)));
+        if (res.error) throw new Error(res.error.message);
+      }
+      toast('Добавени: ' + fresh.length + ' хижи и заслони.', 5000);
+      await loadHuts();
+    } catch (err) {
+      toast(err.message || 'Импортът не успя.', 7000);
+    } finally { btn.disabled = false; btn.textContent = 'Импортирай хижите от картата'; }
+  });
+
+  // редактор
+  async function openHutEd(x) {
+    await mapReady;
+    closePreviewMarkers(); previewing = null;
+    he = { id: x ? x.id : null, slug: x ? x.slug : null, kind: x ? x.kind : 'hut', at: x ? x.at.slice() : null,
+      photos: (x ? x.photos : []).map((g) => ({ url: g.url, caption: '', credit: g.credit || '' })) };
+    $('hut-title').textContent = x ? 'Редактирай: ' + EKO.hutDisplayName(x.name) : 'Нова хижа';
+    $('hut-name').value = x ? x.name : ''; $('hut-ele').value = x && x.ele ? x.ele : '';
+    $('hut-about').value = x ? x.about : ''; $('hut-sleep').value = x ? x.sleep : ''; $('hut-amen').value = x ? x.amenities : '';
+    $('hut-prices').value = x ? x.prices : ''; $('hut-booking').value = x ? x.booking : ''; $('hut-host').value = x ? x.host : '';
+    $('hut-phones').value = x ? x.phones.join(', ') : ''; $('hut-pnote').value = x ? x.phonesNote : ''; $('hut-email').value = x ? x.email : '';
+    $('hut-src').value = x ? x.url : ''; $('hut-ph-url').value = '';
+    $('hut-delete').hidden = !x; heDisarm();
+    showView('hut');
+    renderHutKind(); renderHutGallery();
+    hePlacing = !he.at; placeHutMarker(); updateHutPlace();
+    if (he.at) map.easeTo({ center: he.at, zoom: Math.max(map.getZoom(), 14), duration: 700 });
+  }
+  function closeHutEd() {
+    he = null; hePlacing = false;
+    if (heMarker) { heMarker.remove(); heMarker = null; }
+    $('mode-badge').hidden = true; map.getCanvas().style.cursor = '';
+    showView('list');
+    refreshList();
+  }
+  $('hut-cancel').addEventListener('click', closeHutEd);
+  function renderHutKind() {
+    $('hut-kind').querySelectorAll('[data-hk]').forEach((b) => { const on = b.dataset.hk === he.kind; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+  }
+  $('hut-kind').addEventListener('click', (e) => { const b = e.target.closest('[data-hk]'); if (b && he) { he.kind = b.dataset.hk; renderHutKind(); } });
+  function placeHutMarker() {
+    if (heMarker) { heMarker.remove(); heMarker = null; }
+    if (!he || !he.at) return;
+    const el = document.createElement('div'); el.className = 'hut-ic drag'; el.innerHTML = HUT_SVG; el.style.cursor = 'grab';
+    heMarker = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(he.at).addTo(map);
+    heMarker.on('dragend', () => { const ll = heMarker.getLngLat(); he.at = [ll.lng, ll.lat]; });
+  }
+  function updateHutPlace() {
+    $('hut-place-help').textContent = hePlacing ? 'Кликни на картата, където е хижата.' : he.at ? 'Готово. Можеш да преместиш иконката с мишката.' : '';
+    $('hut-place').textContent = he.at ? 'Премести на друго място' : 'Посочи на картата';
+    $('mode-badge').textContent = 'Кликни на картата, където е хижата';
+    $('mode-badge').hidden = !hePlacing;
+    map.getCanvas().style.cursor = hePlacing ? 'crosshair' : '';
+  }
+  $('hut-place').addEventListener('click', () => { if (!he) return; hePlacing = true; updateHutPlace(); });
+  function onHutMapClick(e) {
+    if (he) {
+      if (!hePlacing) return;
+      he.at = [e.lngLat.lng, e.lngLat.lat]; hePlacing = false; placeHutMarker(); updateHutPlace(); return;
+    }
+    // клик на хижа на картата (в списъка) – отваря я за редакция
+    if (ed || lm || !map.getLayer('eko-huts-db')) return;
+    const f = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ['eko-huts-db'] })[0];
+    if (f && huts[f.properties.i]) { e.preventDefault(); openHutEd(huts[f.properties.i]); }
+  }
+  function renderHutGallery() {
+    $('hut-gal').innerHTML = he.photos.map((g, i) =>
+      '<div class="gal-item" data-g="' + i + '"><img src="' + esc(g._preview || g.url) + '" alt="">' +
+      '<input type="text" data-gcred maxlength="200" value="' + esc(g.credit || '') + '" placeholder="Кредит: сайт (по желание)" aria-label="Кредит">' +
+      '<div class="gal-tools"><button type="button" data-gmove="-1" aria-label="Наляво"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
+      '<button type="button" class="del" data-gdel aria-label="Премахни">×</button>' +
+      '<button type="button" data-gmove="1" aria-label="Надясно"' + (i === he.photos.length - 1 ? ' disabled' : '') + '>›</button></div></div>').join('');
+  }
+  $('hut-gal-add').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const f of files) {
+      try { const b = await shrink(f); he.photos.push({ url: null, credit: '', _blob: b, _preview: URL.createObjectURL(b) }); }
+      catch { toast('Снимката „' + f.name + '“ не може да се отвори.'); }
+    }
+    renderHutGallery();
+  });
+  $('hut-ph-add').addEventListener('click', () => {
+    const u = $('hut-ph-url').value.trim(); if (!/^https?:\/\//i.test(u)) { toast('Постави линк, който започва с https://'); return; }
+    he.photos.push({ url: u, credit: '' }); $('hut-ph-url').value = ''; renderHutGallery();
+  });
+  $('hut-gal').addEventListener('input', (e) => { const box = e.target.closest('[data-g]'); if (box && e.target.matches('[data-gcred]')) he.photos[Number(box.dataset.g)].credit = e.target.value; });
+  $('hut-gal').addEventListener('click', (e) => {
+    const box = e.target.closest('[data-g]'); if (!box) return;
+    const i = Number(box.dataset.g);
+    if (e.target.closest('[data-gdel]')) { he.photos.splice(i, 1); renderHutGallery(); }
+    const mv = e.target.closest('[data-gmove]');
+    if (mv) { const j = i + Number(mv.dataset.gmove); if (j < 0 || j >= he.photos.length) return; [he.photos[i], he.photos[j]] = [he.photos[j], he.photos[i]]; renderHutGallery(); }
+  });
+  async function saveHut(status) {
+    const name = $('hut-name').value.trim();
+    if (name.length < 2) { $('hut-name').focus(); toast('Попълни име.'); return; }
+    if (!he.at) { hePlacing = true; updateHutPlace(); toast('Посочи мястото на картата.'); return; }
+    const btns = ['hut-publish', 'hut-draft']; btns.forEach((b) => { $(b).disabled = true; });
+    try {
+      let slug = he.slug;
+      if (!slug) {
+        const used = new Set(hutRows.map((r) => r.slug)); const base = slugify(name).slice(0, 60) || 'hizha'; let i = 2; slug = base;
+        while (used.has(slug)) slug = base + '-' + (i++);
+      }
+      for (let i = 0; i < he.photos.length; i++) {
+        const g = he.photos[i]; if (!g._blob) continue;
+        const isWebp = g._blob.type === 'image/webp';
+        const path = 'huts/' + slug + '/' + Date.now() + '-' + (i + 1) + (isWebp ? '.webp' : '.jpg');
+        const up = await sb.storage.from('trail-photos').upload(path, g._blob, { contentType: isWebp ? 'image/webp' : 'image/jpeg' });
+        if (up.error) throw new Error('Снимката не се качи: ' + up.error.message);
+        g.url = sb.storage.from('trail-photos').getPublicUrl(path).data.publicUrl; delete g._blob;
+      }
+      const ele = parseInt($('hut-ele').value, 10);
+      const row = { slug, name, status, kind: he.kind, lng: he.at[0], lat: he.at[1], elevation: Number.isFinite(ele) ? ele : null,
+        about: $('hut-about').value.trim(), sleep: $('hut-sleep').value.trim(), amenities: $('hut-amen').value.trim(),
+        prices: $('hut-prices').value.trim(), booking: $('hut-booking').value.trim(), host: $('hut-host').value.trim(),
+        phones: $('hut-phones').value.split(/[,;]/).map((x) => x.trim()).filter(Boolean), phones_note: $('hut-pnote').value.trim(),
+        email: $('hut-email').value.trim(), source_url: $('hut-src').value.trim(),
+        photos: he.photos.filter((g) => g.url).map((g) => ({ url: g.url, ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}) })) };
+      const res = he.id ? await sb.from('huts').update(row).eq('id', he.id) : await sb.from('huts').insert(row);
+      if (res.error) throw new Error(res.error.message);
+      toast(status === 'published' ? 'Публикувано: ' + EKO.hutDisplayName(name) : 'Черновата е запазена.');
+      closeHutEd();
+    } catch (err) {
+      toast(err.message || 'Нещо се обърка при записа.', 7000);
+    } finally { btns.forEach((b) => { $(b).disabled = false; }); }
+  }
+  $('hut-publish').addEventListener('click', () => saveHut('published'));
+  $('hut-draft').addEventListener('click', () => saveHut('draft'));
+  function heDisarm() { heDeleteArmed = false; $('hut-delete').textContent = 'Изтрий'; }
+  $('hut-delete').addEventListener('click', async () => {
+    if (!he || !he.id) return;
+    if (!heDeleteArmed) { heDeleteArmed = true; $('hut-delete').textContent = 'Сигурен ли си? Натисни пак'; setTimeout(heDisarm, 4000); return; }
+    const { error } = await sb.from('huts').delete().eq('id', he.id);
+    if (error) { toast('Грешка: ' + error.message); return; }
+    toast('Хижата е изтрита.'); closeHutEd();
   });
 
   /* ---------- отзиви за проходимост ---------- */

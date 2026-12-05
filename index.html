@@ -319,7 +319,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('panel').classList.add('open');
     panelMode('lm');
     setExpanded(true);
-    $('p-kicker').textContent = lm.hut ? 'Хижа' + (lm.ele ? ' · ' + lm.ele + ' м' : '') : EKO.lmKicker(lm);
+    $('p-kicker').textContent = lm.hut ? (lm.hut.kind === 'shelter' ? 'Заслон' : 'Хижа') + (lm.ele ? ' · ' + lm.ele + ' м' : '') : EKO.lmKicker(lm);
     $('p-name').textContent = lm.name;
     $('p-body').innerHTML = (lm.hut ? EKO.hutHtml(lm, linked) : EKO.landmarkHtml(lm, linked)) || '<p>Още няма повече информация за това място.</p>';
     EKO.bindGallery($('p-body'), lm, (i) => track('view_gallery', { landmark_name: lm.name, photo: i + 1 }));
@@ -507,9 +507,21 @@ h3{margin:0 0 6px;font-size:14px}
 
     EKO.addLayers(map);
     // хижа от картата, за която има информация (huts.js) → панел; иначе кликът е за пътеката отдолу
+    // хижите от базата (таблица huts); докато ги няма – слоят от OpenStreetMap + huts.js
+    let HUTS = [];
+    sb.from('huts').select('*').eq('status', 'published').then(({ data, error }) => {
+      if (error || !data || !data.length) return;
+      HUTS = data.map(EKO.hutFromRow);
+      EKO.setHuts(map, HUTS);
+    });
     const hutFromEvent = (e) => {
+      const box = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
+      if (HUTS.length && map.getLayer('eko-huts-db')) {
+        const f = map.queryRenderedFeatures(box, { layers: ['eko-huts-db'] })[0];
+        return f ? HUTS[f.properties.i] || null : null;
+      }
       if (!map.getLayer('eko-huts')) return null;
-      const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['eko-huts'] })[0];
+      const f = map.queryRenderedFeatures(box, { layers: ['eko-huts'] })[0];
       return f ? EKO.hutAt(f.geometry.coordinates, 500) : null;
     };
     const openHut = (h) => {
