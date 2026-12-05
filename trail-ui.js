@@ -887,7 +887,8 @@ window.EKO = (() => {
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
     let peek = null;
     const setPeek = (el) => { if (peek === el) return; if (peek) peek.classList.remove('peek'); peek = el; if (el) el.classList.add('peek'); };
-    const onMove = (e) => setPeek(byN[trailN(e.features[0])] || null);
+    // името при посочване – чак от мащаб 11.5 (отдалеч само пречи)
+    const onMove = (e) => setPeek(map.getZoom() >= 11.5 ? byN[trailN(e.features[0])] || null : null);
     const onLeave = () => setPeek(null);
     map.on('zoom', onZoom); onZoom();
     // показване на името при посочване – само с мишка: на телефон (iPhone) поява на съдържание при "посочване"
