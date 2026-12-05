@@ -2,6 +2,7 @@
 .eko-pin{width:30px;height:30px;border-radius:999px;border:3px solid #fff;background:#D9822B;color:#fff;font:700 13px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);padding:0}
 .eko-spot{width:30px;height:30px;cursor:pointer}
 .eko-spot.front{z-index:5}
+.eko-spot.front .eko-card:has(img){cursor:zoom-in}
 .eko-card{position:absolute;top:50%;transform:translateY(-50%);width:176px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 16px rgba(20,30,25,.22);text-align:left;border:0;padding:0;font-family:Inter,system-ui,sans-serif;cursor:pointer}
 .eko-spot.r .eko-card{left:40px}
 .eko-spot.l .eko-card{right:40px}

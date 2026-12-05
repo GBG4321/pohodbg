@@ -864,14 +864,27 @@ window.EKO = (() => {
   function showMarkers(map, t, onSpot) {
     const ms = [];
     const add = (el, at, anchor) => ms.push(new maplibregl.Marker({ element: el, anchor: anchor || 'center' }).setLngLat(at).addTo(map));
-    const front = (el) => el.addEventListener('click', (e) => {
-      e.stopPropagation(); document.querySelectorAll('.eko-spot').forEach((m) => m.classList.toggle('front', m === el));
+    // снимките на всички карти (акценти, обекти, старт/финиш) – за голям изглед с кредит
+    const photos = [];
+    const addPhoto = (el, url, title, text, credit) => { if (!url) return; el.dataset.ph = photos.length; photos.push({ url, caption: title + (text ? ' – ' + text : ''), credit: credit || '' }); };
+    // докосване на карта: първото я избира (и отваря, ако е свита), второто върху вече избрана карта отваря снимката
+    const wire = (el, onFirst) => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const onCard = e.target.closest('.eko-card');
+      if (onCard && el.dataset.ph != null && el.classList.contains('front') && (!el.classList.contains('mini') || el.classList.contains('show'))) {
+        openLightbox(photos, Number(el.dataset.ph)); return;
+      }
+      document.querySelectorAll('.eko-spot').forEach((m) => { m.classList.toggle('front', m === el); if (m !== el) m.classList.remove('show'); });
+      if (el.classList.contains('mini')) el.classList.add('show');
+      if (onFirst) onFirst();
     });
+    const front = (el) => wire(el);
     t.pois.forEach((p) => {
       if (!p.photo_url) { add(poiEl(p.type), p.at); return; }
       // обект със снимка: карта до иконката
       const el = cardEl({ side: p.side, photo_url: p.photo_url, title: p.name || POI[p.type].name, text: p.text, credit: p.credit,
         anchor: '<span class="eko-poi" role="img" aria-label="' + POI[p.type].name + '">' + POI[p.type].svg + '</span>' });
+      addPhoto(el, p.photo_url, p.name || POI[p.type].name, p.text, p.credit);
       front(el); add(el, p.at);
     });
     [['start', t.coords[0]], ['finish', t.coords[t.coords.length - 1]]].forEach(([k, at]) => {
@@ -879,17 +892,15 @@ window.EKO = (() => {
       if (f.show && f.text) add(flagEl(k, f.text, f.icon, f.style), at, 'bottom');
       if (f.photo_url) {
         const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, credit: f.credit, extra: 'flagcard' });
+        addPhoto(el, f.photo_url, f.text || (k === 'start' ? 'Старт' : 'Финиш'), f.ptext, f.credit);
         front(el); add(el, at);
       }
     });
     t.labels.forEach((l) => add(flagEl('label', l.text, false), l.at, 'bottom'));
     t.spots.forEach((p, i) => {
       const el = spotEl(p, i);
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.querySelectorAll('.eko-spot').forEach((m) => m.classList.toggle('front', m === el));
-        if (onSpot) onSpot(p, i);
-      });
+      addPhoto(el, p.photo_url, (i + 1) + '. ' + p.name, p.text, p.credit);
+      wire(el, () => { if (onSpot) onSpot(p, i); });
       add(el, p.at);
     });
     // без застъпване: точките/иконките/флагчетата винаги се виждат; картите със снимки се пробват на своята страна,
@@ -904,6 +915,7 @@ window.EKO = (() => {
         const el = m.getElement();
         if (el.classList.contains('eko-flag')) { const r = rectOf(el.querySelector('.pill')); if (r) taken.push(r); return; }
         if (el.classList.contains('eko-spot')) {
+          el._wasShow = el.classList.contains('show');   // отворена с докосване – остава отворена и след приближаването
           el.classList.remove('mini', 'show');
           const pin = el.querySelector('.eko-pin, .eko-poi');
           const r = pin ? rectOf(pin) : null; if (r) taken.push(r);
@@ -923,16 +935,15 @@ window.EKO = (() => {
         }
         el.classList.toggle('l', first === 'l'); el.classList.toggle('r', first === 'r');
         el.classList.add('mini');
+        if (el._wasShow) el.classList.add('show');
       });
     };
-    ms.forEach((m) => {
-      const el = m.getElement();
-      if (el.classList.contains('eko-spot')) el.addEventListener('click', () => { if (el.classList.contains('mini')) el.classList.toggle('show'); });
-    });
     const run = () => requestAnimationFrame(declutter);
-    map.on('zoomend', run); run();
+    // клик другаде по картата затваря отворената свита карта
+    const closeAll = () => document.querySelectorAll('.eko-spot.show').forEach((m) => m.classList.remove('show'));
+    map.on('zoomend', run); map.on('click', closeAll); run();
     ms.forEach((m) => m.getElement().querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', run, { once: true }); }));
-    return () => { map.off('zoomend', run); ms.forEach((m) => m.remove()); };
+    return () => { map.off('zoomend', run); map.off('click', closeAll); ms.forEach((m) => m.remove()); };
   }
 
   // маркировка: бяло – цвят – бяло (български стандарт)
