@@ -637,6 +637,22 @@ window.EKO = (() => {
       });
       flush();
     });
+    // по-леки данни, без видима разлика: излишните точки по правите (през ~15 м) се махат (отклонение < 0,5 м),
+    // а координатите се закръглят до 6 знака (~0,1 м)
+    const slim = (coords) => {
+      const X = coords.map(xy), keep = new Array(X.length).fill(false);
+      keep[0] = keep[X.length - 1] = true;
+      const st = [[0, X.length - 1]];
+      while (st.length) {
+        const [a, b] = st.pop(); if (b - a < 2) continue;
+        const dx = X[b][0] - X[a][0], dy = X[b][1] - X[a][1], L = Math.hypot(dx, dy) || 1e-9;
+        let mi = -1, md = 0.5;
+        for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (X[i][0] - X[a][0]) - dx * (X[i][1] - X[a][1])) / L; if (d > md) { md = d; mi = i; } }
+        if (mi >= 0) { keep[mi] = true; st.push([a, mi], [mi, b]); }
+      }
+      return coords.filter((_, i) => keep[i]).map((c) => [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6]);
+    };
+    out.forEach((x) => { if (x.coords.length > 2) x.coords = slim(x.coords); else x.coords = x.coords.map((c) => [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6]); });
     return { single: out, shared: [] };
   }
   const shareCache = new Map();   // изчислените общи участъци за даден набор пътеки
