@@ -640,6 +640,26 @@ window.EKO = (() => {
     return { single: out, shared: [] };
   }
   const shareCache = new Map();   // изчислените общи участъци за даден набор пътеки
+  /* Изчислението на общите участъци е тежко (на телефон ~1 сек.), затова върви в отделна нишка (Web Worker),
+     за да не спира зареждането и местенето на картата. Докато се смята, пътеките се показват като цели линии. */
+  let shareWorker = null, shareJob = 0;
+  const shareWaiting = new Map();
+  function getShareWorker() {
+    if (shareWorker !== null) return shareWorker;
+    try {
+      // константите на splitShared (ако се добави нова – добави я и тук; при липса Worker-ът гърми и се смята тук, на място)
+      const consts = 'const ALT_BANDS = ' + JSON.stringify(ALT_BANDS) + ', SH_SAME = ' + SH_SAME + ', SH_LOOSE = ' + SH_LOOSE + ', SH_STEP = ' + SH_STEP +
+        ', SH_MIN = ' + SH_MIN + ', SH_COS = ' + SH_COS + ', SH_W = ' + SH_W + ', SH_GAP = ' + SH_GAP + ';\n';
+      const src = consts + colorPieces.toString() + '\n' + splitShared.toString() + '\n' +
+        'onmessage = (e) => { const { id, trails } = e.data; let out = null;' +
+        ' try { const r = splitShared(trails); out = r.single.map((x) => ({ n: x.t.n, color: x.color, coords: x.coords, off: x.off || 0, w: x.w || SH_W, alt: x.alt || 0 })); } catch (err) {}' +
+        ' postMessage({ id, out }); };';
+      shareWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      shareWorker.onmessage = (e) => { const cb = shareWaiting.get(e.data.id); shareWaiting.delete(e.data.id); if (cb) cb(e.data.out); };
+      shareWorker.onerror = () => { shareWorker = false; shareWaiting.forEach((cb) => cb(null)); shareWaiting.clear(); };
+    } catch (e) { shareWorker = false; }
+    return shareWorker;
+  }
   function setTrails(map, trails) {
     // всяко цветно парче има свое id (n*1000 + k); properties.n е номерът на пътеката.
     // setFocus осветява всички парчета на пътеката.
@@ -656,8 +676,26 @@ window.EKO = (() => {
       let res = null;
       const pub = trails.filter((t) => t.coords.length > 1 && t.status !== 'draft');
       const key = pub.map((t) => t.n + ':' + t.color + ':' + t.coords.length + ':' + t.coords[0] + ':' + t.coords[t.coords.length - 1] + ':' + JSON.stringify(t.parts || [])).join('|');
-      try { res = shareCache.get(key) || splitShared(pub); shareCache.set(key, res); if (shareCache.size > 8) shareCache.delete(shareCache.keys().next().value); }
-      catch (e) { console.warn('общи участъци:', e); }
+      res = shareCache.get(key) || null;
+      map._ekoShareJob = 0;   // по-стар незавършен резултат вече не важи
+      const wk = res ? null : getShareWorker();
+      if (!res && !wk) {   // без Worker (стар браузър) – както досега, направо тук
+        try { res = splitShared(pub); shareCache.set(key, res); } catch (e) { console.warn('общи участъци:', e); }
+      } else if (!res) {
+        const id = ++shareJob; map._ekoShareJob = id;
+        const byN = new Map(pub.map((t) => [t.n, t]));
+        shareWaiting.set(id, (out) => {
+          if (!out) {   // Worker-ът не успя – смятаме тук, както преди
+            try { shareCache.set(key, splitShared(pub)); } catch (e) { console.warn('общи участъци:', e); return; }
+            if (map._ekoShareJob === id) setTrails(map, trails);
+            return;
+          }
+          const r = { single: out.filter((x) => byN.has(x.n)).map((x) => Object.assign(x, { t: byN.get(x.n) })), shared: [] };
+          shareCache.set(key, r); if (shareCache.size > 8) shareCache.delete(shareCache.keys().next().value);
+          if (map._ekoShareJob === id) setTrails(map, trails);   // все още са същите пътеки – прерисува се с готовия резултат
+        });
+        wk.postMessage({ id, trails: pub.map((t) => ({ n: t.n, color: t.color, coords: t.coords, parts: t.parts || [] })) });
+      }
       const drafts = trails.filter((t) => t.coords.length > 1 && t.status === 'draft').flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })));
       const single = (res ? res.single : pub.flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })))).concat(drafts);
       map.getSource('eko-cut').setData({ type: 'FeatureCollection', features: single.filter((x) => x.coords.length > 1).map((x) => ({ type: 'Feature',
