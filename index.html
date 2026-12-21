@@ -87,6 +87,12 @@
 html,body{margin:0;height:100%}
 body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 #map{position:absolute;inset:0}
+/* семпъл екран за зареждане върху картата – изчезва, щом пътеките са нарисувани */
+#loader{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
+#loader.done{opacity:0;pointer-events:none}
+#loader .spin{width:28px;height:28px;border-radius:50%;border:3px solid #DCE3DA;border-top-color:#2F6B4F;animation:ldspin .8s linear infinite}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){#loader .spin{animation-duration:2s}}
 button{font:inherit;color:inherit;cursor:pointer}
 .card{background:#fff;box-shadow:0 2px 12px rgba(20,30,25,.14)}
 
@@ -237,6 +243,7 @@ h3{margin:0 0 6px;font-size:14px}
 </head>
 <body>
 <div id="map" role="region" aria-label="Карта на пътеките"></div>
+<div id="loader" role="status" aria-live="polite"><div class="spin"></div><span>Зареждаме пътеките…</span></div>
 
 <header>
   <div class="brand card">
@@ -609,6 +616,14 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => { if (!$('filter-menu').hidden && !e.composedPath().includes($('filter-menu'))) toggleFilter(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('filter-menu').hidden) { toggleFilter(false); $('filter-btn').focus(); } });
 
+  // екранът за зареждане се маха, щом картата нарисува пътеките (най-много след 8 сек., за всеки случай)
+  let loaderOff = false;
+  const hideLoader = () => {
+    if (loaderOff) return; loaderOff = true;
+    const el = $('loader'); if (!el) return;
+    el.classList.add('done'); setTimeout(() => el.remove(), 400);
+  };
+  setTimeout(hideLoader, 8000);
   (async () => {
     let rows;
     try {
@@ -619,6 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [rows] = await Promise.all([load, mapReady]);
     } catch (err) {
       $('trail-list').innerHTML = '<p class="empty">Пътеките не успяха да се заредят. Опитай пак след малко.</p>';
+      hideLoader();
       console.error(err);
       return;
     }
@@ -815,6 +831,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else setRegion(region, true, true);
     // началният мащаб е отправната точка за балончетата (след като картата застане)
     map.once('idle', bubbleVis);
+    map.once('idle', hideLoader);
   })();
 });
 </script>
