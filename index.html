@@ -90,9 +90,9 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 /* семпъл екран за зареждане върху картата – изчезва, щом пътеките са нарисувани */
 #loader{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
 #loader.done{opacity:0;pointer-events:none}
-/* търсачката не се вижда, докато сайтът зарежда (мястото ѝ се пази, за да не скача лентата) */
-body.loading .search{visibility:hidden;opacity:0}
-.search{transition:opacity .35s ease}
+/* горната лента (лого, филтър, търсачка) не се вижда, докато сайтът зарежда */
+body.loading header{visibility:hidden;opacity:0}
+header{transition:opacity .35s ease}
 #loader{gap:16px}
 #loader .ld-brand{display:flex;align-items:center;gap:8px;color:#1C211E;font-size:22px;font-weight:700}
 #loader .ld-bar{width:180px;height:8px;border-radius:999px;background:#DCE3DA;overflow:hidden}
