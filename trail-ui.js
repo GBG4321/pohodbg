@@ -371,7 +371,7 @@ window.EKO = (() => {
     try {
       map.addSource('eko-dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 13,
         tiles: ['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'] });
-      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem',
+      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem', minzoom: 10,   // сенките – чак при приближаване
         paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4A3B2A',
           'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#6B5A45' } }, before);
     } catch (e) { console.warn('сенки:', e); }
@@ -1168,7 +1168,26 @@ window.EKO = (() => {
     });
   }
 
+  /* По-лека и по-бърза карта (на всички страници):
+     – имената са на български, където ги има (иначе – оригиналното име), вместо двойни надписи на два езика;
+     – всички надписи с един шрифт (Noto Sans Regular) – вместо три (обикновен, удебелен, курсив) → много по-малко файлове.
+     Прилага се веднага щом се зареди стилът, преди да се изтеглят плочките и шрифтовете. */
+  const MAP_FONT = ['Noto Sans Regular'];
+  function tuneStyle(map) {
+    let done = false;
+    const apply = () => {
+      if (done || !map.getStyle()) return; done = true;
+      (map.getStyle().layers || []).forEach((l) => {
+        if (l.type !== 'symbol' || String(l.id).startsWith('eko-') || !l.layout) return;
+        const tf = l.layout['text-field'];
+        if (tf && /name/.test(JSON.stringify(tf))) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:bg'], ['get', 'name']]);
+        if (l.layout['text-font']) map.setLayoutProperty(l.id, 'text-font', MAP_FONT);
+      });
+    };
+    map.on('style.load', apply);
+    map.on('styledata', apply);
+  }
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { tuneStyle, hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

@@ -537,7 +537,8 @@ h3{margin:0 0 6px;font-size:14px}
   function startApp() {
     if (started) { refreshList(); return; }
     started = true;
-    map = new maplibregl.Map({ container: 'map', style: CFG.MAP_STYLE, center: CFG.START_CENTER, zoom: CFG.START_ZOOM, attributionControl: { compact: true } });
+    map = new maplibregl.Map({ container: 'map', style: CFG.MAP_STYLE, center: CFG.START_CENTER, zoom: CFG.START_ZOOM, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), attributionControl: { compact: true } });
+    EKO.tuneStyle(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     mapReady = new Promise((res) => map.on('load', () => {
       EKO.addLayers(map);

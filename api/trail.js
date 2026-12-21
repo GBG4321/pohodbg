@@ -171,7 +171,8 @@ ${sourcesBlock(t.sources)}
   });
   if (D.coords.length > 1) {
     const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-      bounds: EKO.bounds(D.coords), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
+      bounds: EKO.bounds(D.coords), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), attributionControl: { compact: true } });
+    EKO.tuneStyle(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
       EKO.addLayers(map);
