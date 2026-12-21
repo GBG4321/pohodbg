@@ -193,6 +193,32 @@ window.EKO = (() => {
       (withName === false ? '' : '<span class="eko-lm-name">' + esc(lm.name) + '</span>');
     return el;
   }
+  // заети места от хижите (слой на картата): иконка + приблизително името под нея, в пиксели спрямо картата
+  function hutBoxes(map) {
+    const ids = ['eko-huts-db', 'eko-huts'].filter((id) => map.getLayer(id)), out = [];
+    if (!ids.length) return out;
+    let fs = []; try { fs = map.queryRenderedFeatures({ layers: ids }); } catch (e) {}
+    const seen = new Set();
+    fs.forEach((f) => {
+      const g = f.geometry && f.geometry.coordinates; if (!g) return;
+      const p = map.project(g), key = Math.round(p.x / 4) + ':' + Math.round(p.y / 4);
+      if (seen.has(key)) return; seen.add(key);
+      const name = String((f.properties && f.properties.name) || ''), tw = map.getZoom() >= 11 ? Math.min(160, name.length * 6.5) : 0;
+      out.push({ x: p.x - 13, y: p.y - 13, w: 26, h: 26 });
+      if (tw) out.push({ x: p.x - tw / 2, y: p.y + 14, w: tw, h: 15 });
+    });
+    return out;
+  }
+  // правоъгълниците (иконка и видимо име) на забележителностите, в пиксели спрямо картата
+  function lmBoxes(map) {
+    const box = map.getContainer().getBoundingClientRect(), out = [];
+    map.getContainer().querySelectorAll('.eko-lm .eko-lm-ic, .eko-lm .eko-lm-name').forEach((el) => {
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return;
+      out.push({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
+    });
+    return out;
+  }
+  const overlaps = (r, list, gap) => list.some((t) => r.x < t.x + t.w + gap && r.x + r.w + gap > t.x && r.y < t.y + t.h + gap && r.y + r.h + gap > t.y);
   // маркери за всички забележителности; onPick(lm) при клик
   function landmarkMarkers(map, list, onPick) {
     const ms = list.map((lm) => {
@@ -208,9 +234,32 @@ window.EKO = (() => {
       c.toggle('eko-lm-far', far); c.toggle('eko-lm-mid', mid);
       if (changed) lmFire();
     };
-    map.on('zoom', zoomCls); zoomCls(); lmFire();
+    // имената на забележителностите: под иконката; ако там има хижа или друга забележителност – над нея; иначе се скриват
+    const lmDeclutter = () => {
+      const box = map.getContainer().getBoundingClientRect();
+      const taken = hutBoxes(map);
+      const vis = ms.map((x) => x.m.getElement()).filter((el) => el.offsetWidth);
+      vis.forEach((el) => { const r = el.querySelector('.eko-lm-ic').getBoundingClientRect(); taken.push({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }); });
+      vis.forEach((el) => {
+        const nm = el.querySelector('.eko-lm-name'); if (!nm) return;
+        el.classList.remove('up', 'noname');
+        if (!nm.offsetWidth) return;
+        for (const up of [false, true]) {
+          el.classList.toggle('up', up);
+          const r0 = nm.getBoundingClientRect(), r = { x: r0.left - box.left, y: r0.top - box.top, w: r0.width, h: r0.height };
+          if (!overlaps(r, taken, 2)) { taken.push(r); return; }
+        }
+        el.classList.remove('up'); el.classList.add('noname');
+      });
+      lmFire();
+    };
+    let lmZ = null;
+    const lmRelayout = () => { const z = map.getZoom(); if (lmZ === null || Math.abs(z - lmZ) > 0.2) { lmZ = z; requestAnimationFrame(lmDeclutter); } };
+    const lmIdle = () => { lmZ = null; lmRelayout(); };
+    map.on('zoom', zoomCls); zoomCls();
+    map.on('moveend', lmRelayout); map.once('idle', lmIdle); lmRelayout();
     return {
-      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
+      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); map.off('moveend', lmRelayout); },
       // active: избраната забележителност (другите избледняват); null = всички нормални
       focus: (active) => ms.forEach((x) => {
         const el = x.m.getElement();
@@ -937,26 +986,9 @@ window.EKO = (() => {
     const declutter = () => {
       if (map.getZoom() < TAG_Z) return;
       const box = map.getContainer().getBoundingClientRect(), c = map.project(map.getCenter());
-      // забележителностите (иконка + име) са заети места – името на пътеката не ляга върху тях
+      // забележителностите (иконка + име) и хижите са заети места – името на пътеката не ляга до тях
       const taken = [];
-      map.getContainer().querySelectorAll('.eko-lm').forEach((el) => {
-        const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
-        taken.push({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
-      });
-      // хижите (слой на картата): иконката и името под нея – приблизителна кутийка
-      const hutLayers = ['eko-huts-db', 'eko-huts'].filter((id) => map.getLayer(id));
-      if (hutLayers.length) {
-        let fs = []; try { fs = map.queryRenderedFeatures({ layers: hutLayers }); } catch (e) {}
-        const seen = new Set();
-        fs.forEach((f) => {
-          const g = f.geometry && f.geometry.coordinates; if (!g) return;
-          const p = map.project(g), key = Math.round(p.x / 4) + ':' + Math.round(p.y / 4);
-          if (seen.has(key)) return; seen.add(key);
-          const name = String((f.properties && (f.properties.name || f.properties['name:latin'])) || ''), tw = Math.min(160, name.length * 6.5);
-          taken.push({ x: p.x - 13, y: p.y - 13, w: 26, h: 26 });
-          if (tw) taken.push({ x: p.x - tw / 2, y: p.y + 14, w: tw, h: 15 });
-        });
-      }
+      const blocked = [...lmBoxes(map), ...hutBoxes(map)].map((t) => ({ x: t.x - 8, y: t.y - 8, w: t.w + 16, h: t.h + 16 }));
       const items = ms.map((m) => {
         const el = m.getElement(); el.classList.remove('eko-tag-off');
         const p = map.project(m.getLngLat());
@@ -968,7 +1000,7 @@ window.EKO = (() => {
         const fits = (o) => {
           const r = { x: p.x + o[0], y: p.y + o[1] - h / 2, w, h };
           if (r.x < 0 || r.y < 0 || r.x + w > box.width || r.y + h > box.height) return false;
-          return !taken.some((t) => r.x < t.x + t.w + GAP && r.x + w + GAP > t.x && r.y < t.y + t.h + GAP && r.y + h + GAP > t.y) ? r : false;
+          return !overlaps(r, taken, GAP) && !overlaps(r, blocked, 0) ? r : false;
         };
         let ok = null, off = tries[0];
         for (const o of tries) { const r = fits(o); if (r) { ok = r; off = o; break; } }
