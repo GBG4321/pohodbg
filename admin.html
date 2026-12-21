@@ -97,7 +97,7 @@ h3{margin:0 0 6px;font-size:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .tabs button{min-height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.list-tabs{display:grid;grid-template-columns:1.1fr 1.5fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
+.list-tabs{display:grid;grid-template-columns:1fr 1.4fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .list-tabs button{min-height:40px;padding:0 4px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .list-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .list-tabs .n{font-weight:500;opacity:.7;margin-left:4px}
@@ -211,7 +211,7 @@ h3{margin:0 0 6px;font-size:14px}
       <div class="list-tabs" role="tablist" id="list-tabs">
         <button type="button" role="tab" data-ltab="trails" class="on">Пътеки<span class="n" id="n-trails"></span></button>
         <button type="button" role="tab" data-ltab="lms">Забележителности<span class="n" id="n-lms"></span></button>
-        <button type="button" role="tab" data-ltab="huts">Хижи<span class="n" id="n-huts"></span></button>
+        <span id="n-huts" hidden></span>
       </div>
       <div id="lpanel-trails">
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
@@ -232,20 +232,20 @@ h3{margin:0 0 6px;font-size:14px}
         <button class="btn primary small" type="button" id="new-lm">+ Добави забележителност</button>
       </div>
       <div class="list-filter">
-        <input type="search" id="lf-q" placeholder="Търси забележителност по име…" autocomplete="off">
+        <input type="search" id="lf-q" placeholder="Търси забележителност или хижа…" autocomplete="off">
         <div class="fchips" id="lf-kinds"></div>
       </div>
       <div id="lm-items"><p class="sub">Зареждане…</p></div>
       </div>
       <div id="lpanel-huts" hidden>
       <div class="row" style="justify-content:space-between;margin:0 0 14px">
-        <h2 style="margin:0">Хижи и заслони</h2>
+        <h3 style="margin:0">Хижи и заслони</h3>
         <button class="btn primary small" type="button" id="new-hut">+ Добави хижа</button>
       </div>
       <div class="import-box" id="hut-import-box">Хижите и заслоните от картата (OpenStreetMap) могат да се добавят наведнъж. Повторното натискане добавя само новите – редактираните не се пипат.<br>
         <button class="btn ghost small" type="button" id="hut-import">Импортирай хижите от картата</button></div>
       <div class="list-filter">
-        <input type="search" id="hf-q" placeholder="Търси хижа по име…" autocomplete="off">
+        <input type="search" id="hf-q" placeholder="Търси хижа по име…" autocomplete="off" hidden>
         <div class="fchips" id="hf-chips"></div>
       </div>
       <div id="hut-items"><p class="sub">Зареждане…</p></div>
@@ -466,14 +466,19 @@ h3{margin:0 0 6px;font-size:14px}
   }
   // разделите в списъка: Пътеки / Забележителности (помни последния)
   let listTab = 'trails';
-  try { const v = localStorage.getItem('pohod-admin-tab'); if (v === 'lms' || v === 'huts') listTab = v; } catch (e) {}
+  try { const v = localStorage.getItem('pohod-admin-tab'); if (v === 'lms' || v === 'huts') listTab = 'lms'; } catch (e) {}
   function setListTab(name) {
     listTab = name;
     try { localStorage.setItem('pohod-admin-tab', name); } catch (e) {}
     $('list-tabs').querySelectorAll('[data-ltab]').forEach((b) => { const on = b.dataset.ltab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $('lpanel-trails').hidden = name !== 'trails';
     $('lpanel-lms').hidden = name !== 'lms';
-    $('lpanel-huts').hidden = name !== 'huts';
+    showHutsPanel();
+  }
+  // хижите и заслоните са част от забележителностите: показват се под тях при „Всички“, „Хижа“ или „Заслон“
+  function showHutsPanel() {
+    const k = fState.kind || 'all';
+    $('lpanel-huts').hidden = listTab !== 'lms' || !(k === 'all' || k === 'hut' || k === 'shelter');
   }
   $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (b) setListTab(b.dataset.ltab); });
   setListTab(listTab);
@@ -611,8 +616,11 @@ h3{margin:0 0 6px;font-size:14px}
   function applyLmFilter() {
     const cnt = { all: lms.length };
     lms.forEach((x) => { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
-    if (fState.kind !== 'all' && !cnt[fState.kind]) fState.kind = 'all';
-    $('lf-kinds').innerHTML = '<button type="button" data-fkind="all" aria-pressed="' + (fState.kind === 'all') + '">Всички <span class="c">' + lms.length + '</span></button>' +
+    huts.forEach((h) => { cnt[h.kind] = (cnt[h.kind] || 0) + 1; });
+    if (fState.kind !== 'all' && !cnt[fState.kind] && lmsReady && hutsReady) fState.kind = 'all';
+    const hutChip = (k, label) => cnt[k] ? '<button type="button" data-fkind="' + k + '" aria-pressed="' + (fState.kind === k) + '"><span class="hut-ic' + (k === 'shelter' ? ' shelter' : '') +
+      '" style="width:18px;height:18px;border-width:0;box-shadow:none">' + HUT_SVG + '</span>' + label + ' <span class="c">' + cnt[k] + '</span></button>' : '';
+    $('lf-kinds').innerHTML = '<button type="button" data-fkind="all" aria-pressed="' + (fState.kind === 'all') + '">Всички <span class="c">' + (lms.length + huts.length) + '</span></button>' + hutChip('hut', 'Хижа') + hutChip('shelter', 'Заслон') +
       Object.keys(EKO.LANDMARK).filter((k) => cnt[k]).map((k) => '<button type="button" data-fkind="' + k + '" aria-pressed="' + (fState.kind === k) + '">' +
         '<span class="eko-lm-ic" style="background:' + EKO.LANDMARK[k].color + '">' + EKO.LANDMARK[k].svg + '</span>' + EKO.LANDMARK[k].name + ' <span class="c">' + (cnt[k] || 0) + '</span></button>').join('');
     const q = norm(fState.lq);
@@ -621,8 +629,11 @@ h3{margin:0 0 6px;font-size:14px}
       const ok = (fState.kind === 'all' || el.dataset.kind === fState.kind) && (!q || el.dataset.q.includes(q));
       el.hidden = !ok; if (ok) shown++;
     });
+    const hutKind = fState.kind === 'hut' || fState.kind === 'shelter';
+    $('lm-items').hidden = hutKind;
+    showHutsPanel(); if (typeof applyHutFilter === 'function') applyHutFilter();
     let empty = $('lm-items').querySelector('.f-empty');
-    if (!shown && lms.length) { if (!empty) $('lm-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма забележителности по този филтър.</p>'); }
+    if (!shown && lms.length && (fState.kind !== 'all' || !huts.length)) { if (!empty) $('lm-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма забележителности по този филтър.</p>'); }
     else if (empty) empty.remove();
   }
   $('lf-kinds').addEventListener('click', (e) => { const b = e.target.closest('[data-fkind]'); if (!b) return; fState.kind = b.dataset.fkind; saveF(); applyLmFilter(); });
@@ -697,7 +708,7 @@ h3{margin:0 0 6px;font-size:14px}
 
   /* ---------- хижи и заслони (таблица huts) ---------- */
   const HUT_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/><rect x="10.3" y="13.5" width="3.4" height="5.5" fill="#7A4A1E"/></svg>';
-  let hutRows = [], huts = [], he = null, heMarker = null, hePlacing = false, heDeleteArmed = false, hutDb = true;
+  let hutsReady = false, hutRows = [], huts = [], he = null, heMarker = null, hePlacing = false, heDeleteArmed = false, hutDb = true;
   async function loadHuts() {
     const { data, error } = await sb.from('huts').select('*').order('name');
     if (error) {
@@ -706,8 +717,8 @@ h3{margin:0 0 6px;font-size:14px}
       $('new-hut').disabled = true; $('hut-import').disabled = true; return;
     }
     hutDb = true; $('new-hut').disabled = false; $('hut-import').disabled = false;
-    hutRows = data; huts = data.map(EKO.hutFromRow);
-    $('n-huts').textContent = huts.length;
+    hutRows = data; huts = data.map(EKO.hutFromRow); hutsReady = true;
+    $('n-huts').textContent = huts.length; $('n-lms').textContent = lms.length + huts.length;
     $('hut-items').innerHTML = huts.length ? huts.map((h, i) => {
       const info = EKO.hasHutInfo(h);
       return '<div class="trail-item hut-item" data-kind="' + h.kind + '" data-info="' + (info ? 1 : 0) + '" data-q="' + esc(h.name.toLowerCase()) + '">' +
@@ -717,7 +728,7 @@ h3{margin:0 0 6px;font-size:14px}
         '<button class="btn primary small" type="button" data-hedit="' + i + '">Редактирай</button></div>';
     }).join('') : '<p class="sub">Още няма. Натисни „Импортирай хижите от картата“.</p>';
     $('hut-import-box').hidden = false;
-    applyHutFilter();
+    applyLmFilter();
     await mapReady;
     if (!he) EKO.setHuts(map, huts);
   }
@@ -725,19 +736,18 @@ h3{margin:0 0 6px;font-size:14px}
   $('new-hut').addEventListener('click', () => openHutEd(null));
   // филтри: вид + с/без информация + търсене
   function applyHutFilter() {
-    const k = fState.hkind || 'all', inf = fState.hinfo || 'all', q = norm(fState.hq || '');
+    const k = fState.kind === 'hut' || fState.kind === 'shelter' ? fState.kind : 'all', inf = fState.hinfo || 'all', q = norm(fState.lq || '');
     const c = { all: huts.length, hut: 0, shelter: 0, yes: 0, no: 0 };
     huts.forEach((h) => { c[h.kind]++; c[EKO.hasHutInfo(h) ? 'yes' : 'no']++; });
     const chip = (attr, v, label, n, on) => '<button type="button" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + label + ' <span class="c">' + n + '</span></button>';
-    $('hf-chips').innerHTML = chip('fhk', 'all', 'Всички', c.all, k === 'all') + chip('fhk', 'hut', 'Хижи', c.hut, k === 'hut') + chip('fhk', 'shelter', 'Заслони', c.shelter, k === 'shelter') +
-      chip('fhi', 'yes', 'С информация', c.yes, inf === 'yes') + chip('fhi', 'no', 'Само име', c.no, inf === 'no');
+    $('hf-chips').innerHTML = chip('fhi', 'yes', 'С информация', c.yes, inf === 'yes') + chip('fhi', 'no', 'Само име', c.no, inf === 'no');
     let shown = 0;
     $('hut-items').querySelectorAll('.hut-item').forEach((el) => {
       const ok = (k === 'all' || el.dataset.kind === k) && (inf === 'all' || (inf === 'yes') === (el.dataset.info === '1')) && (!q || el.dataset.q.includes(q));
       el.hidden = !ok; if (ok) shown++;
     });
     const empty = $('hut-items').querySelector('.f-empty');
-    if (!shown && huts.length) { if (!empty) $('hut-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма хижи по този филтър.</p>'); }
+    if (!shown && huts.length && (k !== 'all' || inf !== 'all')) { if (!empty) $('hut-items').insertAdjacentHTML('beforeend', '<p class="sub f-empty">Няма хижи по този филтър.</p>'); }
     else if (empty) empty.remove();
   }
   $('hf-chips').addEventListener('click', (e) => {
@@ -1072,14 +1082,14 @@ h3{margin:0 0 6px;font-size:14px}
   });
 
   /* ---------- забележителности ---------- */
-  let lms = [], lmRows = [], lmListMarkers = null;
+  let lms = [], lmRows = [], lmListMarkers = null, lmsReady = false;
   let lm = null, lmMarker = null, lmPlacing = false, lmDeleteArmed = false;
   async function loadLandmarks() {
     const { data, error } = await sb.from('landmarks').select('*').order('name');
     if (error) { $('lm-items').innerHTML = '<p class="sub">За да добавяш забележителности, пусни <b>supabase-update-7.sql</b> в Supabase → SQL Editor.</p>'; $('new-lm').disabled = true; return; }
     $('new-lm').disabled = false;
-    lmRows = data; lms = data.map(EKO.lmFromRow);
-    $('n-lms').textContent = lms.length;
+    lmRows = data; lms = data.map(EKO.lmFromRow); lmsReady = true;
+    $('n-lms').textContent = lms.length + huts.length;
     $('lm-items').innerHTML = lms.length ? lms.map((x, i) => {
       const k = EKO.LANDMARK[x.kind];
       return '<div class="trail-item lm-item" data-kind="' + x.kind + '" data-q="' + esc(x.name.toLowerCase()) + '"><span class="sw" style="background:' + k.color + '">' + k.svg + '</span><div class="info"><b>' + esc(x.name) + '</b><span>' +
@@ -1331,6 +1341,7 @@ h3{margin:0 0 6px;font-size:14px}
   function setTab(name) {
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    if (name === 'points' && ed) renderSpots();
     tool = name === 'route' ? 'route' : 'none';
     paintColor = null; paintFrom = null;
     updateBadge(); if (ed) renderPartSwatches();
@@ -1731,11 +1742,18 @@ h3{margin:0 0 6px;font-size:14px}
   /* забележителности, вързани към пътеката (само за преглед; редактират се в раздел „Забележителности“) */
   function renderSpots() {
     const mine = ed && ed.id ? lms.filter((x) => x.trails.includes(ed.id)) : [];
-    $('spot-list').innerHTML = mine.length ? mine.map((x) => {
+    // хижите и заслоните до 400 м от пътеката (както на сайта)
+    let line = []; try { line = fullCoords(); } catch (e) {}
+    const near = line.length ? huts.filter((h) => { const k0 = Math.cos(h.at[1] * Math.PI / 180) * 111320, k1 = 110570;
+      return line.some((c) => ((c[0] - h.at[0]) * k0) ** 2 + ((c[1] - h.at[1]) * k1) ** 2 < 400 * 400); }) : [];
+    const hutRowsHtml = near.map((h) => '<div class="lm-tr" style="cursor:default"><span class="hut-ic' + (h.kind === 'shelter' ? ' shelter' : '') + '" style="width:26px;height:26px">' + HUT_SVG + '</span>' +
+      '<span><b>' + esc(EKO.hutDisplayName(h.name)) + '</b> <small class="sub">' + (h.kind === 'shelter' ? 'Заслон' : 'Хижа') + ' · до пътеката</small></span></div>').join('');
+    if (!mine.length && hutRowsHtml) { $('spot-list').innerHTML = hutRowsHtml; return; }
+    $('spot-list').innerHTML = (mine.length ? mine.map((x) => {
       const k = EKO.LANDMARK[x.kind] || EKO.LANDMARK.sight;
       return '<div class="lm-tr" style="cursor:default"><span class="eko-lm-ic" style="width:26px;height:26px;border-width:0;flex:none;background:' + k.color + '">' + k.svg + '</span>' +
         '<span><b>' + esc(x.name) + '</b> <small class="sub">' + esc(k.name) + (x.status === 'draft' ? ' · чернова' : '') + '</small></span></div>';
-    }).join('') : '<p class="sub">Още няма забележителности към тази пътека.</p>';
+    }).join('') : '<p class="sub">Още няма забележителности към тази пътека.</p>') + hutRowsHtml;
   }
   // смалява снимката до макс. 1600 px и WebP (или JPEG), за да пести място в Supabase
   async function shrink(file) {
