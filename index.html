@@ -612,12 +612,11 @@ document.addEventListener('DOMContentLoaded', () => {
   (async () => {
     let rows;
     try {
-      const [res] = await Promise.all([
-        sb.from('trails').select('*').eq('status', 'published').order('name'),
-        mapReady
-      ]);
-      if (res.error) throw res.error;
-      rows = res.data;
+      // пътеките идват от кеша на сайта (/api/trails – по-бързо); ако той не отговори – направо от базата
+      const viaSite = fetch('/api/trails').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (Array.isArray(d) ? d : Promise.reject('bad')));
+      const load = viaSite.catch(() => sb.from('trails').select('*').eq('status', 'published').order('name')
+        .then((res) => { if (res.error) throw res.error; return res.data; }));
+      [rows] = await Promise.all([load, mapReady]);
     } catch (err) {
       $('trail-list').innerHTML = '<p class="empty">Пътеките не успяха да се заредят. Опитай пак след малко.</p>';
       console.error(err);
