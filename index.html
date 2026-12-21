@@ -613,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let rows;
     try {
       // пътеките идват от кеша на сайта (/api/trails – по-бързо); ако той не отговори – направо от базата
-      const viaSite = fetch('/api/trails').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (Array.isArray(d) ? d : Promise.reject('bad')));
+      const viaSite = Promise.resolve().then(() => fetch('/api/trails')).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (Array.isArray(d) ? d : Promise.reject('bad')));
       const load = viaSite.catch(() => sb.from('trails').select('*').eq('status', 'published').order('name')
         .then((res) => { if (res.error) throw res.error; return res.data; }));
       [rows] = await Promise.all([load, mapReady]);
