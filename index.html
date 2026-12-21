@@ -88,7 +88,7 @@ html,body{margin:0;height:100%}
 body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 #map{position:absolute;inset:0}
 /* семпъл екран за зареждане върху картата – изчезва, щом пътеките са нарисувани */
-#loader{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
+#loader{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
 #loader.done{opacity:0;pointer-events:none}
 #loader .spin{width:28px;height:28px;border-radius:50%;border:3px solid #DCE3DA;border-top-color:#2F6B4F;animation:ldspin .8s linear infinite}
 @keyframes ldspin{to{transform:rotate(360deg)}}
