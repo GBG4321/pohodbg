@@ -90,9 +90,10 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 /* семпъл екран за зареждане върху картата – изчезва, щом пътеките са нарисувани */
 #loader{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
 #loader.done{opacity:0;pointer-events:none}
-#loader .spin{width:28px;height:28px;border-radius:50%;border:3px solid #DCE3DA;border-top-color:#2F6B4F;animation:ldspin .8s linear infinite}
-@keyframes ldspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion: reduce){#loader .spin{animation-duration:2s}}
+#loader{gap:16px}
+#loader .ld-brand{display:flex;align-items:center;gap:8px;color:#1C211E;font-size:22px;font-weight:700}
+#loader .ld-bar{width:180px;height:8px;border-radius:999px;background:#DCE3DA;overflow:hidden}
+#loader .ld-fill{height:100%;width:8%;border-radius:999px;background:#2F6B4F;transition:width .5s ease}
 button{font:inherit;color:inherit;cursor:pointer}
 .card{background:#fff;box-shadow:0 2px 12px rgba(20,30,25,.14)}
 
@@ -243,7 +244,10 @@ h3{margin:0 0 6px;font-size:14px}
 </head>
 <body>
 <div id="map" role="region" aria-label="Карта на пътеките"></div>
-<div id="loader" role="status" aria-live="polite"><div class="spin"></div><span>Зареждаме пътеките…</span></div>
+<div id="loader" role="status" aria-label="Зареждане">
+  <div class="ld-brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>Pohod.bg</div>
+  <div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div>
+</div>
 
 <header>
   <div class="brand card">
@@ -620,10 +624,16 @@ document.addEventListener('DOMContentLoaded', () => {
   let loaderOff = false;
   const hideLoader = () => {
     if (loaderOff) return; loaderOff = true;
+    const f = $('ld-fill'); if (f) f.style.width = '100%';
     const el = $('loader'); if (!el) return;
     el.classList.add('done'); setTimeout(() => el.remove(), 400);
   };
   setTimeout(hideLoader, 8000);
+  // лентата расте по етапите на зареждането; между тях бавно пълзи напред, за да не стои на място
+  let ldPct = 8;
+  const ldSet = (p) => { ldPct = Math.max(ldPct, p); const f = $('ld-fill'); if (f) f.style.width = ldPct + '%'; };
+  const ldCreep = setInterval(() => { if (loaderOff) return clearInterval(ldCreep); ldSet(Math.min(ldPct + 2, 90)); }, 400);
+  map.once('load', () => ldSet(45));
   (async () => {
     let rows;
     try {
@@ -639,6 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     TRAILS = rows.map((r, i) => EKO.fromRow(r, i + 1)).filter((t) => t.coords.length > 1);
+    ldSet(70);
 
     EKO.addLayers(map);
     // хижа от картата, за която има информация (huts.js) → панел; иначе кликът е за пътеката отдолу
@@ -831,7 +842,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else setRegion(region, true, true);
     // началният мащаб е отправната точка за балончетата (след като картата застане)
     map.once('idle', bubbleVis);
-    map.once('idle', hideLoader);
+    map.once('idle', () => { ldSet(100); setTimeout(hideLoader, 250); });
   })();
 });
 </script>
