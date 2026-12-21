@@ -253,13 +253,14 @@ window.EKO = (() => {
       });
       lmFire();
     };
-    let lmZ = null;
-    const lmRelayout = () => { const z = map.getZoom(); if (lmZ === null || Math.abs(z - lmZ) > 0.2) { lmZ = z; requestAnimationFrame(lmDeclutter); } };
-    const lmIdle = () => { lmZ = null; lmRelayout(); };
+    // пренареждане при смяна на мащаба – веднага и още веднъж, когато картата дорисува хижите (idle)
+    let lmZ = null, lmPending = true;
+    const lmRelayout = () => { const z = map.getZoom(); if (lmZ === null || Math.abs(z - lmZ) > 0.2) { lmZ = z; lmPending = true; requestAnimationFrame(lmDeclutter); } };
+    const lmIdle = () => { if (!lmPending) return; lmPending = false; requestAnimationFrame(lmDeclutter); };
     map.on('zoom', zoomCls); zoomCls();
-    map.on('moveend', lmRelayout); map.once('idle', lmIdle); lmRelayout();
+    map.on('moveend', lmRelayout); map.on('idle', lmIdle); lmRelayout();
     return {
-      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); map.off('moveend', lmRelayout); },
+      remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); map.off('moveend', lmRelayout); map.off('idle', lmIdle); },
       // active: избраната забележителност (другите избледняват); null = всички нормални
       focus: (active) => ms.forEach((x) => {
         const el = x.m.getElement();
