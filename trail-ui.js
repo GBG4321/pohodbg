@@ -201,8 +201,14 @@ window.EKO = (() => {
       return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
     });
     // отдалеч не се виждат: иконките се появяват от мащаб 10.7, имената — от 11.7
-    const zoomCls = () => { const z = map.getZoom(), c = map.getContainer().classList; c.toggle('eko-lm-far', z < 10.7); c.toggle('eko-lm-mid', z < 11.7); };
-    map.on('zoom', zoomCls); zoomCls();
+    const lmFire = () => { try { map.fire('eko-lm'); } catch (e) {} };
+    const zoomCls = () => {
+      const z = map.getZoom(), c = map.getContainer().classList, far = z < 10.7, mid = z < 11.7;
+      const changed = c.contains('eko-lm-far') !== far || c.contains('eko-lm-mid') !== mid;
+      c.toggle('eko-lm-far', far); c.toggle('eko-lm-mid', mid);
+      if (changed) lmFire();
+    };
+    map.on('zoom', zoomCls); zoomCls(); lmFire();
     return {
       remove: () => { ms.forEach((x) => x.m.remove()); map.off('zoom', zoomCls); },
       // active: избраната забележителност (другите избледняват); null = всички нормални
@@ -931,7 +937,26 @@ window.EKO = (() => {
     const declutter = () => {
       if (map.getZoom() < TAG_Z) return;
       const box = map.getContainer().getBoundingClientRect(), c = map.project(map.getCenter());
+      // забележителностите (иконка + име) са заети места – името на пътеката не ляга върху тях
       const taken = [];
+      map.getContainer().querySelectorAll('.eko-lm').forEach((el) => {
+        const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+        taken.push({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
+      });
+      // хижите (слой на картата): иконката и името под нея – приблизителна кутийка
+      const hutLayers = ['eko-huts-db', 'eko-huts'].filter((id) => map.getLayer(id));
+      if (hutLayers.length) {
+        let fs = []; try { fs = map.queryRenderedFeatures({ layers: hutLayers }); } catch (e) {}
+        const seen = new Set();
+        fs.forEach((f) => {
+          const g = f.geometry && f.geometry.coordinates; if (!g) return;
+          const p = map.project(g), key = Math.round(p.x / 4) + ':' + Math.round(p.y / 4);
+          if (seen.has(key)) return; seen.add(key);
+          const name = String((f.properties && (f.properties.name || f.properties['name:latin'])) || ''), tw = Math.min(160, name.length * 6.5);
+          taken.push({ x: p.x - 13, y: p.y - 13, w: 26, h: 26 });
+          if (tw) taken.push({ x: p.x - tw / 2, y: p.y + 14, w: tw, h: 15 });
+        });
+      }
       const items = ms.map((m) => {
         const el = m.getElement(); el.classList.remove('eko-tag-off');
         const p = map.project(m.getLngLat());
@@ -959,6 +984,9 @@ window.EKO = (() => {
       if (zoomed || moved) { lastZ = z; requestAnimationFrame(declutter); }
     };
     map.on('moveend', relayout); relayout();
+    // забележителностите идват по-късно (или се показват/скриват с мащаба) – пренареждане
+    const reLm = () => requestAnimationFrame(declutter);
+    map.on('eko-lm', reLm);
     const box = map.getContainer();
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
     let peek = null;
@@ -974,7 +1002,7 @@ window.EKO = (() => {
     return {
       remove: () => {
         ms.forEach((m) => m.remove());
-        map.off('zoom', onZoom); map.off('moveend', relayout); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
+        map.off('zoom', onZoom); map.off('moveend', relayout); map.off('eko-lm', reLm); map.off('mousemove', 'eko-hit', onMove); map.off('mouseleave', 'eko-hit', onLeave);
       },
       show: (on) => ms.forEach((m) => { m.getElement().style.display = on ? '' : 'none'; })
     };
