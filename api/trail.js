@@ -46,7 +46,7 @@ function trailPage(t, others) {
     : L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
   const lead = L.isEko(t) ? `Екопътека в ${region}.` : (L.isPeakRoute(t) && L.peakOf(t) ? `Маршрут за изкачване на ${L.peakOf(t)} в ${region}.` : `Маршрут в ${region}.`);
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
-  const spots = Array.isArray(t.spots) ? t.spots : [];
+  const spots = Array.isArray(t.sights) ? t.sights : (Array.isArray(t.spots) ? t.spots : []);
   const start = coords[0];
   const hubUrl = '/ekopateki/' + L.regionId(t);
   const hubName = 'Екопътеки и маршрути в ' + region;
@@ -102,7 +102,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
   const othersHtml = others.length ? `<h2>Още пътеки в ${esc(L.regionName(t))}</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}${L.elevTxt(o) ? ' · ' + esc(L.elevTxt(o).split(' · ')[0]) : ''}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots, pois: t.pois || [],
+  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots: Array.isArray(t.spots) ? t.spots : [], lms: t.lms || [], pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null,
     marking_season: Array.isArray(t.marking_season) ? t.marking_season : [] };
@@ -178,6 +178,7 @@ ${sourcesBlock(t.sources)}
       const t = EKO.fromRow({ name: D.name, slug: D.slug, color: D.color, status: 'published', geometry: { coordinates: D.coords, parts: D.parts }, spots: D.spots, pois: D.pois }, 1);
       EKO.setTrails(map, [t]);
       EKO.showMarkers(map, t, (p) => track('view_spot', { trail_slug: D.slug, spot_name: p.name }));
+      if (D.lms && D.lms.length) EKO.landmarkMarkers(map, D.lms.map(EKO.lmFromRow));
     });
   }
 }
@@ -191,10 +192,12 @@ module.exports = async (req, res) => {
   try {
     if (!/^[a-z0-9-]{1,80}$/.test(slug)) out = L.errorPage(404);
     else {
-      const [rows, all] = await Promise.all([
+      const [rows, all, lms] = await Promise.all([
         L.sbGet('slug=eq.' + encodeURIComponent(slug) + '&status=eq.published&select=*&limit=1'),
-        L.sbGet('status=eq.published&select=*&order=name')
+        L.sbGet('status=eq.published&select=*&order=name'),
+        L.sbLandmarks()
       ]);
+      if (rows.length) L.withSights(rows[0], lms);
       if (!rows.length) out = L.errorPage(404);
       else {
         const t = rows[0], reg = L.regionId(t);

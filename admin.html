@@ -67,6 +67,7 @@ h3{margin:0 0 6px;font-size:14px}
 .chip.pub{background:#E2F0E7;color:var(--accent-2)}
 .chip.draft{background:#FBEFD9;color:var(--draft)}
 .mark-chips{display:flex;flex-wrap:wrap;gap:6px}
+#lm-kind{max-height:300px;overflow:auto;padding:2px}
 .mark-chips button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:500}
 .mark-chips button[aria-pressed="true"]{border-color:var(--accent);background:#EAF3EE;font-weight:600}
 .reports-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;margin-bottom:12px;border:1px solid #F1D9A8;border-radius:14px;background:#FFF7E8;font-weight:600;font-size:14px;text-align:left}
@@ -321,10 +322,9 @@ h3{margin:0 0 6px;font-size:14px}
       </div>
 
       <div data-panel="points" hidden>
-        <h3>Акценти</h3>
-        <p class="help">Забележителности със снимка и кратък текст. Натисни бутона и кликни на картата. Препоръчваме 3.</p>
-        <button class="btn primary small" type="button" id="add-spot">+ Добави акцент</button>
-        <div id="spot-list" style="margin-top:14px"></div>
+        <h3>Забележителности по пътеката</h3>
+        <p class="help">Добавят се от раздел „Забележителности“ – там избираш иконката, снимките и към кои пътеки е.</p>
+        <div id="spot-list" style="margin-top:10px"></div>
 
         <div class="section">
           <h3>Обекти по пътя</h3>
@@ -613,7 +613,7 @@ h3{margin:0 0 6px;font-size:14px}
     lms.forEach((x) => { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
     if (fState.kind !== 'all' && !cnt[fState.kind]) fState.kind = 'all';
     $('lf-kinds').innerHTML = '<button type="button" data-fkind="all" aria-pressed="' + (fState.kind === 'all') + '">Всички <span class="c">' + lms.length + '</span></button>' +
-      Object.keys(EKO.LANDMARK).map((k) => '<button type="button" data-fkind="' + k + '" aria-pressed="' + (fState.kind === k) + '">' +
+      Object.keys(EKO.LANDMARK).filter((k) => cnt[k]).map((k) => '<button type="button" data-fkind="' + k + '" aria-pressed="' + (fState.kind === k) + '">' +
         '<span class="eko-lm-ic" style="background:' + EKO.LANDMARK[k].color + '">' + EKO.LANDMARK[k].svg + '</span>' + EKO.LANDMARK[k].name + ' <span class="c">' + (cnt[k] || 0) + '</span></button>').join('');
     const q = norm(fState.lq);
     let shown = 0;
@@ -1099,7 +1099,6 @@ h3{margin:0 0 6px;font-size:14px}
     '<button type="button" data-lmk="' + k + '" role="radio"><span class="eko-lm-ic" style="width:26px;height:26px;border-width:0;background:' + EKO.LANDMARK[k].color + '">' + EKO.LANDMARK[k].svg + '</span>' + EKO.LANDMARK[k].name + '</button>').join('');
   function renderLmKind() {
     $('lm-kind').querySelectorAll('[data-lmk]').forEach((b) => { const on = b.dataset.lmk === lm.kind; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
-    $('lm-ele-wrap').hidden = lm.kind !== 'peak';
     if (lmMarker) placeLmMarker();
   }
   $('lm-kind').addEventListener('click', (e) => { const b = e.target.closest('[data-lmk]'); if (b && lm) { lm.kind = b.dataset.lmk; renderLmKind(); } });
@@ -1108,7 +1107,7 @@ h3{margin:0 0 6px;font-size:14px}
     await mapReady;
     closePreviewMarkers(); previewing = null;
     if (lmListMarkers) { lmListMarkers.remove(); lmListMarkers = null; }
-    lm = { id: x ? x.id : null, kind: x ? x.kind : 'peak', at: x ? x.at.slice() : null, status: x ? x.status : 'draft',
+    lm = { id: x ? x.id : null, kind: x ? x.kind : 'sight', at: x ? x.at.slice() : null, status: x ? x.status : 'draft',
       trails: new Set(x ? x.trails : []), gallery: (x ? x.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '', credit: g.credit || '' })) };
     $('lm-title').textContent = x ? 'Редактирай: ' + x.name : 'Нова забележителност';
     $('lm-name').value = x ? x.name : ''; $('lm-ele').value = x && x.ele ? x.ele : ''; $('lm-about').value = x ? x.about : '';
@@ -1219,7 +1218,7 @@ h3{margin:0 0 6px;font-size:14px}
       }
       const ele = parseInt($('lm-ele').value, 10);
       const row = { name, status, kind: lm.kind, lng: lm.at[0], lat: lm.at[1],
-        elevation: lm.kind === 'peak' && Number.isFinite(ele) ? ele : null,
+        elevation: Number.isFinite(ele) ? ele : null,
         about: $('lm-about').value.trim(),
         gallery: lm.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim(), ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}) })),
         trail_ids: [...lm.trails].filter((id) => views.some((v) => v.uuid === id)) };
@@ -1269,7 +1268,7 @@ h3{margin:0 0 6px;font-size:14px}
   // waypoints: точките, които админът кликва; modes[i]: 'trace' (по пунктира на картата), 'snap' (по пътеките, ORS), 'straight' (права линия по избор), 'line' (резервна права линия), 'fixed' (от GPX/стар запис); segs[i]: координатите на участъка
   let ed = null;
   let wpMarkers = [], spotMarkers = [], poiMarkers = [], labelMarkers = [], flagMarkers = [];
-  let tool = 'route';          // 'route' | 'spot-add' | 'poi:bridge' | 'poi:shelter' | 'poi:fountain' | 'none'
+  let tool = 'route';          // 'route' | 'poi:bridge' | 'poi:shelter' | 'poi:fountain' | 'none'
   let pending = 0, deleteArmed = false;
 
   async function openEditor(t) {
@@ -1342,7 +1341,6 @@ h3{margin:0 0 6px;font-size:14px}
     let text = '';
     if (ed && tool === 'route') text = 'Кликни, за да добавиш точка от маршрута';
     else if (ed && tool === 'paint') text = paintFrom ? 'Сега кликни върху линията, където свършва участъкът' : 'Кликни върху линията, където започва участъкът';
-    else if (ed && tool === 'spot-add') text = 'Кликни на картата, където е акцентът';
     else if (ed && tool === 'label-add') text = 'Кликни на картата, където да е надписът';
     else if (ed && tool.startsWith('poi:')) text = 'Кликни на картата, където е обектът: ' + EKO.POI[tool.slice(4)].name.toLowerCase();
     badge.textContent = text; badge.hidden = !text;
@@ -1358,12 +1356,7 @@ h3{margin:0 0 6px;font-size:14px}
       const onLine = ed.waypoints.length > 1 && map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers: ['edit-halo'] }).length;
       if (!(onLine && insertOnLine(p))) addWaypoint(p);
     }
-    else if (tool === 'spot-add') {
-      ed.spots.push({ name: '', text: '', photo_url: null, at: p, side: ed.spots.length % 2 ? 'l' : 'r' });
-      tool = 'none'; updateBadge(); renderSpots();
-      const inputs = document.querySelectorAll('.spot-edit input[data-k="name"]');
-      if (inputs.length) inputs[inputs.length - 1].focus();
-    } else if (tool === 'label-add') {
+    else if (tool === 'label-add') {
       ed.labels.push({ type: 'label', text: 'Надпис', at: p });
       tool = 'none'; updateBadge(); renderLabels();
       const inputs = document.querySelectorAll('#label-list input[type=text]');
@@ -1735,45 +1728,15 @@ h3{margin:0 0 6px;font-size:14px}
     map.fitBounds(EKO.bounds(c.map((p) => [p[0], p[1]])), { padding: 60, duration: 600 });
   }
 
-  /* акценти */
-  $('add-spot').addEventListener('click', () => { tool = 'spot-add'; updateBadge(); });
+  /* забележителности, вързани към пътеката (само за преглед; редактират се в раздел „Забележителности“) */
   function renderSpots() {
-    spotMarkers.forEach((m) => m.remove()); spotMarkers = [];
-    ed.spots.forEach((s, i) => {
-      const el = document.createElement('div'); el.className = 'eko-pin drag'; el.textContent = i + 1;
-      const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(s.at).addTo(map);
-      mk.on('dragend', () => { const ll = mk.getLngLat(); s.at = [ll.lng, ll.lat]; });
-      spotMarkers.push(mk);
-    });
-    $('spot-list').innerHTML = ed.spots.length ? ed.spots.map((s, i) => {
-      const src = s._preview || s.photo_url;
-      return '<div class="spot-edit" data-i="' + i + '"><div class="hd"><span class="n">' + (i + 1) + '</span><b style="flex:1;font-size:14px">Акцент ' + (i + 1) + '</b>' +
-        '<button class="btn danger small" type="button" data-del="' + i + '">Премахни</button></div>' +
-        '<div class="field"><label>Име</label><input type="text" data-k="name" value="' + esc(s.name) + '" placeholder="напр. Извор „Чочана“"></div>' +
-        '<div class="field"><label>Кратък текст (до 80 знака)</label><input type="text" data-k="text" maxlength="80" value="' + esc(s.text) + '"></div>' +
-        '<div class="row" style="align-items:flex-start"><div class="field" style="flex:1"><label>Снимка</label><div class="photo-box"><span class="ph">' +
-        (src ? '<img src="' + esc(src) + '" alt="">' : 'няма') + '</span><label class="btn ghost small" style="margin:0">Избери<input type="file" accept="image/*" data-photo="' + i + '" hidden></label></div>' +
-        '<input type="text" data-k="credit" maxlength="200" value="' + esc(s.credit || '') + '" placeholder="Кредит: сайт (по желание)" aria-label="Кредит за снимката" style="margin-top:8px"></div>' +
-        '<div class="field" style="width:120px"><label>Карта отстрани</label><select data-k="side"><option value="r"' + (s.side !== 'l' ? ' selected' : '') + '>Дясно</option><option value="l"' + (s.side === 'l' ? ' selected' : '') + '>Ляво</option></select></div></div></div>';
-    }).join('') : '<p class="sub">Още няма акценти.</p>';
+    const mine = ed && ed.id ? lms.filter((x) => x.trails.includes(ed.id)) : [];
+    $('spot-list').innerHTML = mine.length ? mine.map((x) => {
+      const k = EKO.LANDMARK[x.kind] || EKO.LANDMARK.sight;
+      return '<div class="lm-tr" style="cursor:default"><span class="eko-lm-ic" style="width:26px;height:26px;border-width:0;flex:none;background:' + k.color + '">' + k.svg + '</span>' +
+        '<span><b>' + esc(x.name) + '</b> <small class="sub">' + esc(k.name) + (x.status === 'draft' ? ' · чернова' : '') + '</small></span></div>';
+    }).join('') : '<p class="sub">Още няма забележителности към тази пътека.</p>';
   }
-  $('spot-list').addEventListener('input', (e) => {
-    const box = e.target.closest('.spot-edit'); const k = e.target.dataset.k;
-    if (box && k) ed.spots[Number(box.dataset.i)][k] = e.target.value;
-  });
-  $('spot-list').addEventListener('click', (e) => {
-    const d = e.target.closest('[data-del]');
-    if (d) { ed.spots.splice(Number(d.dataset.del), 1); renderSpots(); }
-  });
-  $('spot-list').addEventListener('change', async (e) => {
-    const inp = e.target.closest('[data-photo]'); if (!inp || !inp.files[0]) return;
-    const s = ed.spots[Number(inp.dataset.photo)];
-    try {
-      s._blob = await shrink(inp.files[0]);
-      s._preview = URL.createObjectURL(s._blob);
-      renderSpots();
-    } catch { toast('Тази снимка не може да се отвори.'); }
-  });
   // смалява снимката до макс. 1600 px и WebP (или JPEG), за да пести място в Supabase
   async function shrink(file) {
     const img = await createImageBitmap(file);
@@ -1932,7 +1895,7 @@ h3{margin:0 0 6px;font-size:14px}
     try {
       let slug = ed.slug || slugify(name);
       try { elev = await EKO.elevationOf(coords.map((c) => [c[0], c[1]])); } catch (e) { console.warn('денивелация:', e); }
-      const withPhotos = [...ed.spots, ...ed.pois, ed.start, ed.finish];
+      const withPhotos = [...ed.pois, ed.start, ed.finish];
       for (let i = 0; i < withPhotos.length; i++) {
         const s = withPhotos[i];
         if (!s._blob) continue;
@@ -1970,8 +1933,7 @@ h3{margin:0 0 6px;font-size:14px}
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         ...($('f-sources').value.trim() || ed.hadSources ? { sources: $('f-sources').value.trim() || null } : {}),
         geometry: { type: 'LineString', coordinates: coords, ...colorParts(), ...(elev ? { elev } : {}), editor: { waypoints: ed.waypoints, modes: ed.modes, segs: ed.segs, cols: ed.cols } },
-        spots: ed.spots.map((s) => ({ name: (s.name || '').trim(), text: (s.text || '').trim(), photo_url: s.photo_url || null, at: s.at, side: s.side === 'l' ? 'l' : 'r',
-          ...(s.photo_url && (s.credit || '').trim() ? { credit: s.credit.trim() } : {}) })),
+        // акцентите вече са забележителности (таблица landmarks) – полето spots не се пипа
         pois: [
           ...ed.pois.map((p) => ({ type: p.type, at: p.at,
             ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim(),

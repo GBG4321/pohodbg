@@ -193,4 +193,23 @@ function send(res, out, cache) {
 
 // "↑ 750 м · ↓ 120 м" от geometry.elev (ако е изчислена)
 const elevTxt = (t) => { const e = t && t.geometry && t.geometry.elev; return e && Number.isFinite(e.up) ? '↑ ' + e.up + ' м · ↓ ' + e.down + ' м' : ''; };
-module.exports = { peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };
+// публикуваните забележителности (за страниците на пътеките); при грешка – празен списък
+async function sbLandmarks() {
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/landmarks?status=eq.published&select=id,kind,name,lng,lat,elevation,about,gallery,trail_ids&order=name',
+      { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
+    return r.ok ? await r.json() : [];
+  } catch { return []; }
+}
+// t.lms – забележителностите към пътеката; t.sights – те (и старите акценти, ако има) във вид за картите на страницата
+function withSights(t, lms) {
+  const mine = (lms || []).filter((l) => Array.isArray(l.trail_ids) && l.trail_ids.includes(t.id));
+  t.lms = mine;
+  t.sights = [...(Array.isArray(t.spots) ? t.spots : []), ...mine.map((l) => {
+    const g = (Array.isArray(l.gallery) ? l.gallery : []).find((x) => x && x.url);
+    return { name: l.name, text: shorten(String(l.about || '').replace(/\s+/g, ' ').trim(), 220), photo_url: g ? g.url : null, credit: g ? g.credit || '' : '', at: [Number(l.lng), Number(l.lat)] };
+  })];
+  return t;
+}
+
+module.exports = { sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, page, errorPage, send };

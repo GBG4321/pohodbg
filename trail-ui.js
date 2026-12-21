@@ -148,15 +148,37 @@ window.EKO = (() => {
 
   /* ---------- забележителности (върхове, крепости…) ---------- */
   const W = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  // библиотека от иконки за забележителностите; нов вид = нов ред тук (ключът се пази в базата)
   const LANDMARK = {
-    peak:     { name: 'Връх',    color: '#3D5266', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 10 6.5l4.2 6.8 2.3-3.3 5 9.5Z"/><path d="M7.4 11l1.6 1.4 1.8-1.5 1.7 1.3"/></svg>' },
+    sight: { name: 'Забележителност', color: '#A8791C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9Z"/></svg>' },
+    peak: { name: 'Връх', color: '#3D5266', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 10 6.5l4.2 6.8 2.3-3.3 5 9.5Z"/><path d="M7.4 11l1.6 1.4 1.8-1.5 1.7 1.3"/></svg>' },
+    viewpoint: { name: 'Гледка', color: '#C2742B', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15.5h4"/><path d="M3.5 14 6 5.5h3l1 7"/><path d="M20.5 14 18 5.5h-3l-1 7"/></svg>' },
+    rock: { name: 'Скално образувание', color: '#6B6259', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 20l2.5-7 3-2 1-5 4 1 2 4 3 2 2.5 7Z"/><path d="M9.5 6l1 6 3 1"/></svg>' },
+    rock_bridge: { name: 'Скален мост', color: '#6B6259', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 20V9.5h19V20"/><path d="M6.5 20v-2.5a5.5 5.5 0 0 1 11 0V20"/></svg>' },
+    cave: { name: 'Пещера', color: '#4E4A45', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 6 11.5l3 1.8 3.4-6 4.2 5 2-1.2 2.9 8.4Z"/><path d="M8.8 19.5v-2.3a3.2 3.2 0 0 1 6.4 0v2.3Z" fill="currentColor"/></svg>' },
+    gorge: { name: 'Каньон / ждрело', color: '#3F6F6A', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 4v16h5l1.5-6L8 8.5 9 4"/><path d="M21 4v16h-5l-1.5-6L16 8.5 15 4"/><path d="M10.8 20c.8-1.2 1.6-1.2 2.4 0"/></svg>' },
+    waterfall: { name: 'Водопад', color: '#2F6E8C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3.5 4.5h17"/><path d="M8 4.5v10"/><path d="M12 4.5v12"/><path d="M16 4.5v10"/><path d="M3.5 19.5c1.4-1.2 2.9-1.2 4.3 0s2.9 1.2 4.2 0 2.9-1.2 4.2 0 2.9 1.2 4.3 0"/></svg>' },
+    lake: { name: 'Езеро', color: '#2F6E8C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 14c0-3 4-5.5 9-5.5s9 2.5 9 5.5-4 5.5-9 5.5-9-2.5-9-5.5Z"/><path d="M7.5 14c1.1-.8 2.2-.8 3.3 0s2.2.8 3.3 0 2.2-.8 3.3 0"/></svg>' },
+    river: { name: 'Река', color: '#2F6E8C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 7.5c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/><path d="M3 12c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/><path d="M3 16.5c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/></svg>' },
+    spring: { name: 'Извор / чешма', color: '#2F7E9C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M12 3.5c3 4 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 3-6.5 6-10.5Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>' },
+    forest: { name: 'Гора', color: '#3F7A3A', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M8 3 3.5 11h3L3 17h10l-3.5-6h3Z"/><path d="M8 17v3.5"/><path d="M16.5 7 13 13h2.5L13 17.5h8L18.5 13H21Z"/><path d="M16.5 17.5v3"/></svg>' },
+    old_tree: { name: 'Вековно дърво', color: '#3F7A3A', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M12 15v6M9 21h6M12 17.5l-2.5-2M12 16.5l2.5-2"/></svg>' },
+    meadow: { name: 'Поляна', color: '#6E8B2E', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 20h18"/><path d="M6 20c0-3-1-5-2.5-6.5M6 20c0-3 1-5 2.5-6.5"/><path d="M17 20v-7"/><circle cx="17" cy="10.5" r="2.5"/><path d="M11.5 20c0-2.5.5-4 2-5.5"/></svg>' },
     fortress: { name: 'Крепост', color: '#8A4B2D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 20V7.5h3.4V10h2.9V7.5h3.4V10h2.9V7.5H20V20Z"/><path d="M9.8 20v-3.6a2.2 2.2 0 0 1 4.4 0V20"/></svg>' },
-    cave:     { name: 'Пещера',  color: '#4E4A45', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 6 11.5l3 1.8 3.4-6 4.2 5 2-1.2 2.9 8.4Z"/><path d="M8.8 19.5v-2.3a3.2 3.2 0 0 1 6.4 0v2.3Z" fill="currentColor"/></svg>' },
-    waterfall:{ name: 'Водопад', color: '#2F6E8C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3.5 4.5h17"/><path d="M8 4.5v10"/><path d="M12 4.5v12"/><path d="M16 4.5v10"/><path d="M3.5 19.5c1.4-1.2 2.9-1.2 4.3 0s2.9 1.2 4.2 0 2.9-1.2 4.2 0 2.9 1.2 4.3 0"/></svg>' }
+    ruins: { name: 'Руини / античен обект', color: '#8A6A2D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 20h18"/><path d="M5.5 20V9h3v11"/><path d="M10.5 20v-7l3-1.5V20"/><path d="M15.5 20V8h3v12"/><path d="M4.5 9h5M14.5 8h5"/></svg>' },
+    monument: { name: 'Паметник', color: '#6B5A45', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M10 18 10.8 6 12 3.5 13.2 6 14 18"/><path d="M8 18h8v2.5H8Z"/></svg>' },
+    museum: { name: 'Музей', color: '#5C4D7A', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 9.5 12 4l9 5.5Z"/><path d="M5.5 10v8M9.8 10v8M14.2 10v8M18.5 10v8"/><path d="M3 20.5h18"/></svg>' },
+    monastery: { name: 'Манастир', color: '#6D4C7D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 20v-9h16v9Z"/><path d="M8 11a4 4 0 0 1 8 0"/><path d="M12 2.5V7M10.5 4h3"/><path d="M10.5 20v-3.5a1.5 1.5 0 0 1 3 0V20"/></svg>' },
+    rock_monastery: { name: 'Скален манастир', color: '#7A5236', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M3 20V9l4-4.5h10L21 9v11Z"/><path d="M9.8 20v-4a2.2 2.2 0 0 1 4.4 0v4"/><path d="M12 7.5v5M10.3 9.3h3.4"/></svg>' },
+    church: { name: 'Църква', color: '#6D4C7D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M5 20v-8l7-5 7 5v8Z"/><path d="M12 2.5v4.5M10 4.3h4"/><path d="M10 20v-4a2 2 0 0 1 4 0v4"/></svg>' },
+    chapel: { name: 'Параклис', color: '#6D4C7D', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M7 20v-7l5-4 5 4v7Z"/><path d="M12 3v6M10.2 5h3.6"/></svg>' },
+    village: { name: 'Село / стара архитектура', color: '#9A5B3C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 20v-9l8-6.5 8 6.5v9Z"/><path d="M9.5 20v-5h5v5"/></svg>' },
+    bridge: { name: 'Мост', color: '#55606B', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 9h19"/><path d="M2.5 18c3-6.5 16-6.5 19 0"/><path d="M7 9v4.5M12 9v3M17 9v4.5"/></svg>' },
+    picnic: { name: 'Място за почивка', color: '#5E7D4E', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M4 9h16"/><path d="M7.5 9 4.5 20M16.5 9l3 11"/><path d="M4.8 15h14.4"/></svg>' }
   };
   const lmKind = (k) => LANDMARK[k] || LANDMARK.peak;
   function lmFromRow(r) {
-    return { id: r.id, kind: LANDMARK[r.kind] ? r.kind : 'peak', name: r.name || '', at: [Number(r.lng), Number(r.lat)],
+    return { id: r.id, kind: LANDMARK[r.kind] ? r.kind : 'sight', name: r.name || '', at: [Number(r.lng), Number(r.lat)],
       ele: r.elevation == null ? null : Number(r.elevation), about: r.about || '', status: r.status || 'published',
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
       trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], altPrefix: 'Снимка: ' };

@@ -7,7 +7,7 @@ function hubPage(city, regionId, trails) {
   const n = trails.length;
   const title = `Екопътеки и маршрути в ${city} – карта и снимки | Pohod.bg`;
   const description = L.shorten(`Екопътеки и маршрути в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
-  const firstPhoto = trails.map((t) => (t.spots || []).find((s) => s.photo_url)).find(Boolean)?.photo_url;
+  const firstPhoto = trails.map((t) => (t.sights || t.spots || []).find((s) => s.photo_url)).find(Boolean)?.photo_url;
 
   const ld = [
     {
@@ -35,7 +35,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <link rel="stylesheet" href="/trail-ui.css">`;
 
   const cards = trails.map((t) => {
-    const photo = (t.spots || []).find((s) => s.photo_url);
+    const photo = (t.sights || t.spots || []).find((s) => s.photo_url);
     const h = L.trailH1(t);
     return `<a class="card" href="/pateki/${encodeURIComponent(t.slug)}">
 <div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
@@ -82,8 +82,8 @@ module.exports = async (req, res) => {
   try {
     if (!L.REGIONS[id]) out = L.errorPage(404);
     else {
-      const all = await L.sbGet('status=eq.published&select=*&order=name');
-      const trails = all.filter((t) => L.regionId(t) === id);
+      const [all, lms] = await Promise.all([L.sbGet('status=eq.published&select=*&order=name'), L.sbLandmarks()]);
+      const trails = all.filter((t) => L.regionId(t) === id).map((t) => L.withSights(t, lms));
       out = trails.length ? hubPage(L.REGIONS[id], id, trails) : L.errorPage(404);
     }
   } catch (err) {
