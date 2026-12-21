@@ -90,6 +90,9 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 /* семпъл екран за зареждане върху картата – изчезва, щом пътеките са нарисувани */
 #loader{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#F4F2EC;color:#5B635D;font-size:14px;transition:opacity .35s ease}
 #loader.done{opacity:0;pointer-events:none}
+/* търсачката не се вижда, докато сайтът зарежда (мястото ѝ се пази, за да не скача лентата) */
+body.loading .search{visibility:hidden;opacity:0}
+.search{transition:opacity .35s ease}
 #loader{gap:16px}
 #loader .ld-brand{display:flex;align-items:center;gap:8px;color:#1C211E;font-size:22px;font-weight:700}
 #loader .ld-bar{width:180px;height:8px;border-radius:999px;background:#DCE3DA;overflow:hidden}
@@ -242,7 +245,7 @@ h3{margin:0 0 6px;font-size:14px}
 @media(min-width:601px){.grab{display:none}}
 </style>
 </head>
-<body>
+<body class="loading">
 <div id="map" role="region" aria-label="Карта на пътеките"></div>
 <div id="loader" role="status" aria-label="Зареждане">
   <div class="ld-brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>Pohod.bg</div>
@@ -626,6 +629,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (loaderOff) return; loaderOff = true;
     const f = $('ld-fill'); if (f) f.style.width = '100%';
     const el = $('loader'); if (!el) return;
+    document.body.classList.remove('loading');
     el.classList.add('done'); setTimeout(() => el.remove(), 400);
   };
   setTimeout(hideLoader, 8000);
