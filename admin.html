@@ -477,7 +477,7 @@ h3{margin:0 0 6px;font-size:14px}
   }
   // хижите и заслоните са част от забележителностите: показват се под тях при „Всички“, „Хижа“ или „Заслон“
   function showHutsPanel() {
-    const k = fState.kind || 'all';
+    let k = 'all'; try { k = fState.kind || 'all'; } catch (e) {}   // fState се създава по-долу
     $('lpanel-huts').hidden = listTab !== 'lms' || !(k === 'all' || k === 'hut' || k === 'shelter');
   }
   $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (b) setListTab(b.dataset.ltab); });
