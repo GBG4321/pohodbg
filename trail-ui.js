@@ -450,7 +450,7 @@ window.EKO = (() => {
     const reliefNew = /[?&]relief=new\b/.test(location.search);
     if (reliefNew) try {
       map.addSource('eko-relief', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 12, bounds: [21.8, 40.8, 29.2, 44.6],
-        tiles: [location.origin + '/relief/{z}/{x}/{y}.png'] });
+        tiles: [location.origin + '/relief/{z}/{x}/{y}.png?v=2'] });
       map.addLayer({ id: 'eko-relief', type: 'raster', source: 'eko-relief', maxzoom: 11.5, paint: { 'raster-fade-duration': 0 } }, before);
     } catch (e) { console.warn('релеф:', e); }
     try {

@@ -93,17 +93,18 @@ function encodePalette(w, h, rgba) {
 
 /* ---------- сенки (същата формула като hillshade в MapLibre GL) ---------- */
 // elev(x, y) за x, y в [-1, 256] – с пикселите от съседните плочки
-function shade(elev, z) {
+function shade(elev, z, latOf) {
   const N = 256, out = Buffer.alloc(N * N * 4);
   const ef = z < 2 ? 0.4 : z < 4.5 ? 0.35 : 0.3, ex = z < 15 ? (z - 15) * ef : 0, div = Math.pow(2, ex + (19.2562 - z));
   const az = STYLE.dir * Math.PI / 180 + Math.PI, I = STYLE.intensity, base = 1.875 - I * 1.75, maxV = Math.PI / 2;
   const k2 = Math.min(Math.max(I * 2, 0), 1), sh = STYLE.shadow.map((v) => v / 255), hi = STYLE.highlight.map((v) => v / 255), ac = STYLE.accent.map((v) => v / 255);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const a = elev(x - 1, y - 1), b = elev(x, y - 1), c = elev(x + 1, y - 1), d = elev(x - 1, y), f = elev(x + 1, y), g = elev(x - 1, y + 1), h = elev(x, y + 1), i = elev(x + 1, y + 1);
-    let dx = ((c + f + f + i) - (a + d + d + g)) / div, dy = ((g + h + h + i) - (a + b + b + c)) / div;
+    // в MapLibre височината се чете ÷ 4 (getElevation), после се дели на 2^(…)
+    let dx = ((c + f + f + i) - (a + d + d + g)) / 4 / div, dy = ((g + h + h + i) - (a + b + b + c)) / 4 / div;
     // в MapLibre производните минават през текстура 0..1 – същото отрязване до [-1, 1]
     dx = Math.max(-1, Math.min(1, dx)); dy = Math.max(-1, Math.min(1, dy));
-    const slope = Math.atan(1.25 * Math.hypot(dx, dy));
+    const slope = Math.atan(1.25 * Math.hypot(dx, dy) / Math.cos(latOf(y) * Math.PI / 180));
     const aspect = dx !== 0 ? Math.atan2(dy, -dx) : Math.PI / 2 * (dy > 0 ? 1 : -1);
     const ss = I !== 0.5 ? ((Math.pow(base, slope) - 1) / (Math.pow(base, maxV) - 1)) * maxV : slope;
     const accent = Math.cos(ss);
@@ -145,7 +146,8 @@ async function render(z, x, y) {
     if (t) return t[ly * 256 + lx];
     return mid[Math.min(255, Math.max(0, py)) * 256 + Math.min(255, Math.max(0, px))];   // няма съсед – ръбът се повтаря
   };
-  return encodePalette(256, 256, shade(elev, z));
+  const n = Math.pow(2, z), latOf = (py) => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / 256) / n))) * 180 / Math.PI;
+  return encodePalette(256, 256, shade(elev, z, latOf));
 }
 
 module.exports = async (req, res) => {
