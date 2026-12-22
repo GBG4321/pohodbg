@@ -446,10 +446,17 @@ window.EKO = (() => {
       dem.setupMaplibre(maplibregl);
     }
     // сенки на релефа (hillshade) – от същите данни, под изохипсите
+    // проба (?relief=new): отдалеч – готови плочки със сенките (/relief/…), отблизо – смятани от данните както досега
+    const reliefNew = /[?&]relief=new\b/.test(location.search);
+    if (reliefNew) try {
+      map.addSource('eko-relief', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 12, bounds: [21.8, 40.8, 29.2, 44.6],
+        tiles: [location.origin + '/relief/{z}/{x}/{y}.png'] });
+      map.addLayer({ id: 'eko-relief', type: 'raster', source: 'eko-relief', maxzoom: 11.5, paint: { 'raster-fade-duration': 0 } }, before);
+    } catch (e) { console.warn('релеф:', e); }
     try {
       map.addSource('eko-dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 13,
         tiles: ['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'] });
-      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem',
+      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem', ...(reliefNew ? { minzoom: 11.5 } : {}),
         paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4A3B2A',
           'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#6B5A45' } }, before);
     } catch (e) { console.warn('сенки:', e); }

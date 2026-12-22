@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" },
     { "source": "/ekopateki/:region", "destination": "/api/hub?region=:region" },
-    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/relief/:z/:x/:y", "destination": "/api/relief?z=:z&x=:x&y=:y" }
   ]
 }
