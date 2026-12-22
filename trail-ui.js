@@ -446,8 +446,9 @@ window.EKO = (() => {
       dem.setupMaplibre(maplibregl);
     }
     // сенки на релефа (hillshade) – от същите данни, под изохипсите
-    // проба (?relief=new): отдалеч – готови плочки със сенките (/relief/…), отблизо – смятани от данните както досега
-    const reliefNew = /[?&]relief=new\b/.test(location.search);
+    // отдалеч – готови плочки със сенките (/relief/…, кеширани в CDN), отблизо – смятани от данните както досега
+    // (?relief=old връща стария начин – за сравнение)
+    const reliefNew = !/[?&]relief=old\b/.test(location.search);
     if (reliefNew) try {
       map.addSource('eko-relief', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 12, bounds: [21.8, 40.8, 29.2, 44.6],
         tiles: [location.origin + '/relief/{z}/{x}/{y}.png?v=2'] });
