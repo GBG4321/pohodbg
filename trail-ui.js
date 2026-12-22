@@ -350,7 +350,7 @@ window.EKO = (() => {
       '<div class="eko-rev-list"></div>' +
       '<button type="button" class="eko-pass-open">Остави оценка</button>' +
       '<form class="eko-pass-form" hidden novalidate>' +
-        '<p class="eko-pass-q">' + (forLm ? 'Как ти хареса мястото?' : 'Как беше в хижата?') + '</p>' +
+        '<p class="eko-pass-q">Твоята оценка</p>' +
         '<div class="eko-rev-pick" role="radiogroup" aria-label="Оценка">' + [1, 2, 3, 4, 5].map((i) =>
           '<button type="button" role="radio" aria-checked="false" data-star="' + i + '" aria-label="' + i + ' от 5">' + STAR + '</button>').join('') + '</div>' +
         '<label class="eko-pass-lbl">Твоето име<input type="text" name="name" maxlength="60" autocomplete="name" required></label>' +
