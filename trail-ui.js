@@ -342,17 +342,19 @@ window.EKO = (() => {
   const starsHtml = (v) => '<span class="eko-stars" aria-label="' + v.toFixed(1).replace('.', ',') + ' от 5">' +
     [1, 2, 3, 4, 5].map((i) => '<i style="--f:' + Math.max(0, Math.min(1, v - i + 1)) * 100 + '%">' + STAR + '</i>').join('') + '</span>';
   const ratingWord = (n) => (n === 1 ? 'оценка' : 'оценки');
-  // оценки на хижата: средна оценка, одобрените мнения и форма (съдържанието идва от bindHutReviews)
-  function hutReviewsHtml() {
+  // оценки (хижа или забележителност): средна оценка, одобрените мнения и форма (съдържанието идва от bindReviews)
+  // забележителностите ползват същата таблица hut_reviews с ключ „lm-<id>“
+  const lmReviewKey = (lm) => 'lm-' + String(lm.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  function hutReviewsHtml(forLm) {
     return '<div class="eko-pass eko-rev"><h3>Оценки от посетители</h3><div class="eko-rev-sum"><span class="eko-pass-last">Зареждане…</span></div>' +
       '<div class="eko-rev-list"></div>' +
       '<button type="button" class="eko-pass-open">Остави оценка</button>' +
       '<form class="eko-pass-form" hidden novalidate>' +
-        '<p class="eko-pass-q">Как беше в хижата?</p>' +
+        '<p class="eko-pass-q">' + (forLm ? 'Как ти хареса мястото?' : 'Как беше в хижата?') + '</p>' +
         '<div class="eko-rev-pick" role="radiogroup" aria-label="Оценка">' + [1, 2, 3, 4, 5].map((i) =>
           '<button type="button" role="radio" aria-checked="false" data-star="' + i + '" aria-label="' + i + ' от 5">' + STAR + '</button>').join('') + '</div>' +
         '<label class="eko-pass-lbl">Твоето име<input type="text" name="name" maxlength="60" autocomplete="name" required></label>' +
-        '<label class="eko-pass-lbl">Мнение <span class="opt">(по желание)</span><textarea name="comment" maxlength="500" rows="3" placeholder="напр. Чисто, топло и много вкусна храна"></textarea></label>' +
+        '<label class="eko-pass-lbl">Мнение <span class="opt">(по желание)</span><textarea name="comment" maxlength="500" rows="3" placeholder="' + (forLm ? 'напр. Страхотна гледка, пътят дотам е лек' : 'напр. Чисто, топло и много вкусна храна') + '"></textarea></label>' +
         '<div class="eko-pass-photo"><label class="eko-pass-pick">Добави снимка <span class="opt">(по желание)</span><input type="file" name="photo" accept="image/*" hidden></label>' +
         '<span class="eko-pass-prev" hidden><img alt=""><button type="button" class="eko-pass-rm" aria-label="Махни снимката">×</button></span></div>' +
         '<div class="eko-pass-actions"><button type="submit" class="eko-pass-send">Изпрати</button><button type="button" class="eko-pass-cancel">Отказ</button></div>' +
@@ -360,9 +362,12 @@ window.EKO = (() => {
       '</form></div>';
   }
   // зарежда одобрените оценки и закача формата; sb = Supabase клиент, onSent(rating) за анализи
-  function bindHutReviews(root, h, sb, onSent) {
-    const box = root.querySelector('.eko-rev'); if (!box || !sb) return;
-    const key = hutKey(h), sum = box.querySelector('.eko-rev-sum'), list = box.querySelector('.eko-rev-list');
+  function bindHutReviews(root, h, sb, onSent) { bindReviews(root, { key: hutKey(h), name: h.name, what: 'тази хижа' }, sb, onSent); }
+  function bindLmReviews(root, lm, sb, onSent) { bindReviews(root, { key: lmReviewKey(lm), name: lm.name, what: 'това място' }, sb, onSent); }
+  function bindReviews(root, o, sb, onSent) {
+    const box = root.querySelector('.eko-rev'); if (!box || !sb || !o.key || o.key.length < 4) return;
+    const h = { name: o.name };
+    const key = o.key, sum = box.querySelector('.eko-rev-sum'), list = box.querySelector('.eko-rev-list');
     const form = box.querySelector('.eko-pass-form'), open = box.querySelector('.eko-pass-open'), msg = box.querySelector('.eko-pass-msg');
     const one = (r) => '<div class="eko-rev-item"><div class="eko-rev-head">' + starsHtml(r.rating) + '<b>' + esc(r.name) + '</b><span>' + fmtDate(r.created_at) + '</span></div>' +
       (r.comment || r.photo_url ? '<div class="eko-pass-review">' +
@@ -410,7 +415,7 @@ window.EKO = (() => {
       const name = form.elements.name.value.trim();
       if (!chosen) { msg.textContent = 'Избери от 1 до 5 звезди.'; return; }
       if (name.length < 2) { msg.textContent = 'Напиши името си.'; form.elements.name.focus(); return; }
-      try { const last = Number(localStorage.getItem(KEY) || 0); if (Date.now() - last < 24 * 3600 * 1000) { msg.textContent = 'Вече остави оценка за тази хижа. Благодарим!'; return; } } catch (err) {}
+      try { const last = Number(localStorage.getItem(KEY) || 0); if (Date.now() - last < 24 * 3600 * 1000) { msg.textContent = 'Вече остави оценка за ' + o.what + '. Благодарим!'; return; } } catch (err) {}
       const btn = form.querySelector('.eko-pass-send'); btn.disabled = true; msg.textContent = 'Изпращане…';
       try {
         const comment = form.elements.comment.value.trim().slice(0, 500) || null;
@@ -1261,5 +1266,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

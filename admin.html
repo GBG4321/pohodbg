@@ -981,8 +981,8 @@ h3{margin:0 0 6px;font-size:14px}
   function renderReports() {
     const extra = (r) => (r.comment || r._photo ? '<div class="r-extra">' + (r._photo ? '<a href="' + esc(r._photo) + '" target="_blank" rel="noopener"><img src="' + esc(r._photo) + '" alt="Снимка от отзива"></a>' : '') +
       (r.comment ? '<p>„' + esc(r.comment) + '“</p>' : '') + '</div>' : '');
-    const hutHtml = hutRevs.length ? '<h3 style="margin:18px 0 10px">Оценки на хижи</h3>' + hutRevs.map((r) =>
-      '<div class="report" data-r="' + r.id + '"><div class="r-top"><b>' + esc(r.hut_name) + '</b><span class="r-when">' + EKO.fmtDate(r.created_at) + '</span></div>' +
+    const hutHtml = hutRevs.length ? '<h3 style="margin:18px 0 10px">Оценки на хижи и забележителности</h3>' + hutRevs.map((r) =>
+      '<div class="report" data-r="' + r.id + '"><div class="r-top"><b>' + esc(r.hut_name) + '</b> <small class="sub">' + (String(r.hut_key).startsWith('lm-') ? 'забележителност' : 'хижа') + '</small><span class="r-when">' + EKO.fmtDate(r.created_at) + '</span></div>' +
         '<div class="r-body">' + EKO.starsHtml(r.rating) + ' <b>' + r.rating + '/5</b> от <b>' + esc(r.name) + '</b></div>' + extra(r) +
         '<div class="row"><button class="btn primary small" type="button" data-happrove="' + r.id + '">Одобри</button>' +
         '<button class="btn danger small" type="button" data-hreject="' + r.id + '">Откажи</button></div></div>').join('') : '';
@@ -1007,7 +1007,7 @@ h3{margin:0 0 6px;font-size:14px}
     if (ok && r.photo_path) {
       const dl = await sb.storage.from('report-photos').download(r.photo_path);
       if (!dl.error) {
-        const dest = 'huts/' + r.hut_key + '/' + r.id + (r.photo_path.endsWith('.webp') ? '.webp' : '.jpg');
+        const dest = (String(r.hut_key).startsWith('lm-') ? 'landmarks/' : 'huts/') + r.hut_key + '/' + r.id + (r.photo_path.endsWith('.webp') ? '.webp' : '.jpg');
         const up = await sb.storage.from('trail-photos').upload(dest, dl.data, { contentType: dl.data.type || 'image/webp' });
         if (!up.error) photoUrl = sb.storage.from('trail-photos').getPublicUrl(dest).data.publicUrl;
       }
