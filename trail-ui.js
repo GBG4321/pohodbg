@@ -1138,7 +1138,28 @@ window.EKO = (() => {
     const closeAll = () => document.querySelectorAll('.eko-spot.show').forEach((m) => m.classList.remove('show'));
     map.on('zoomend', run); map.on('click', closeAll); run();
     ms.forEach((m) => m.getElement().querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', run, { once: true }); }));
-    return () => { map.off('zoomend', run); map.off('click', closeAll); ms.forEach((m) => m.remove()); };
+    // надписите над обектите не се застъпват с флагчетата, другите иконки, забележителностите и помежду си:
+    // над иконката → под нея → скрит
+    const poiLbl = () => {
+      const box = map.getContainer().getBoundingClientRect(), rel = (r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
+      const taken = [...lmBoxes(map), ...hutBoxes(map)];
+      map.getContainer().querySelectorAll('.eko-flag .pill, .eko-poi, .eko-tag:not(.eko-tag-off)').forEach((el) => {
+        const r = el.getBoundingClientRect(); if (r.width && r.height) taken.push(rel(r));
+      });
+      ms.map((m) => m.getElement()).filter((el) => el.classList.contains('eko-poi')).forEach((el) => {
+        const lb = el.querySelector('.eko-poi-lbl'); if (!lb) return;
+        el.classList.remove('lbl-below', 'lbl-off');
+        for (const below of [false, true]) {
+          el.classList.toggle('lbl-below', below);
+          const r = rel(lb.getBoundingClientRect());
+          if (!overlaps(r, taken, 3)) { taken.push(r); return; }
+        }
+        el.classList.remove('lbl-below'); el.classList.add('lbl-off');
+      });
+    };
+    const poiLblSoon = () => requestAnimationFrame(poiLbl);
+    map.on('moveend', poiLblSoon); map.on('eko-lm', poiLblSoon); poiLblSoon(); setTimeout(poiLbl, 400);
+    return () => { map.off('zoomend', run); map.off('click', closeAll); map.off('moveend', poiLblSoon); map.off('eko-lm', poiLblSoon); ms.forEach((m) => m.remove()); };
   }
 
   // маркировка: бяло – цвят – бяло (български стандарт)
