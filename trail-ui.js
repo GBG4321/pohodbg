@@ -41,6 +41,7 @@ window.EKO = (() => {
     bridge:   { name: 'Мост',   svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 12Q12 2 20 12"/><path d="M2 19Q12 8 22 19"/><path d="M4 12v5M9.3 6.6v7M14.7 6.6v7M20 12v5"/></svg>' },
     shelter:  { name: 'Заслон', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg>' },
     fountain: { name: 'Чешма',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M12 3.5c3.4 4.3 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.2z"/></svg>' },
+    grill:    { name: 'Скара',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 10.5h16a8 8 0 0 1-16 0Z"/><path d="M8.2 17.6 6.6 21M15.8 17.6l1.6 3.4M12 18.5V21"/><path d="M9 3.5c-.8 1 .8 2 0 3.2M12 3c-.8 1 .8 2 0 3.2M15 3.5c-.8 1 .8 2 0 3.2"/></svg>' },
     parking:  { name: 'Паркинг', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3.2a2.7 2.7 0 0 1 0 5.4H10"/></svg>' }
   };
   const FLAG_START = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
@@ -829,10 +830,11 @@ window.EKO = (() => {
   }
 
   // елементи на маркерите
-  function poiEl(type) {
-    const el = document.createElement('div');
-    el.className = 'eko-poi'; el.title = POI[type].name; el.innerHTML = POI[type].svg;
-    el.setAttribute('role', 'img'); el.setAttribute('aria-label', POI[type].name);
+  // label – дискретен надпис над иконката (името на обекта или вида му)
+  function poiEl(type, label) {
+    const el = document.createElement('div'), txt = label || POI[type].name;
+    el.className = 'eko-poi'; el.title = txt; el.innerHTML = POI[type].svg + '<span class="eko-poi-lbl" aria-hidden="true">' + esc(txt) + '</span>';
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', txt);
     return el;
   }
   // kind: 'start' | 'finish' | 'label'; icon=false → само текст; style='parking' → синьо с „P“
@@ -1073,7 +1075,7 @@ window.EKO = (() => {
     });
     const front = (el) => wire(el);
     t.pois.forEach((p) => {
-      if (!p.photo_url) { add(poiEl(p.type), p.at); return; }
+      if (!p.photo_url) { add(poiEl(p.type, p.name), p.at); return; }
       // обект със снимка: карта до иконката
       const el = cardEl({ side: p.side, photo_url: p.photo_url, title: p.name || POI[p.type].name, text: p.text, credit: p.credit,
         anchor: '<span class="eko-poi" role="img" aria-label="' + POI[p.type].name + '">' + POI[p.type].svg + '</span>' });

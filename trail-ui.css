@@ -53,6 +53,11 @@
 /* обекти: мост, заслон, чешма */
 .eko-poi{width:28px;height:28px;border-radius:999px;background:#fff;border:1.5px solid #1C211E;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .eko-poi svg{width:16px;height:16px;display:block}
+/* дискретен надпис над иконката на обекта (мост, чешма, скара…) */
+.eko-poi-lbl{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+  font:600 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.02em;color:rgba(28,33,30,.62);
+  text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.eko-spot .eko-poi-lbl{display:none}
 
 /* старт / финиш */
 .eko-flag{display:flex;flex-direction:column;align-items:center;pointer-events:none}
