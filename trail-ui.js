@@ -1144,7 +1144,7 @@ window.EKO = (() => {
       const box = map.getContainer().getBoundingClientRect(), rel = (r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
       const taken = [...lmBoxes(map), ...hutBoxes(map)];
       map.getContainer().querySelectorAll('.eko-flag .pill, .eko-poi, .eko-tag:not(.eko-tag-off)').forEach((el) => {
-        const r = el.getBoundingClientRect(); if (r.width && r.height) taken.push(rel(r));
+        const r = el.getBoundingClientRect(); if (r.width && r.height) taken.push({ ...rel(r), el });
       });
       ms.map((m) => m.getElement()).filter((el) => el.classList.contains('eko-poi')).forEach((el) => {
         const lb = el.querySelector('.eko-poi-lbl'); if (!lb) return;
@@ -1152,7 +1152,7 @@ window.EKO = (() => {
         for (const below of [false, true]) {
           el.classList.toggle('lbl-below', below);
           const r = rel(lb.getBoundingClientRect());
-          if (!overlaps(r, taken, 3)) { taken.push(r); return; }
+          if (!overlaps(r, taken.filter((t) => t.el !== el), 3)) { taken.push(r); return; }
         }
         el.classList.remove('lbl-below'); el.classList.add('lbl-off');
       });
