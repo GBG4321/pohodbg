@@ -91,6 +91,7 @@ a{color:var(--accent)}
 .top .map-link{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:var(--soft);color:var(--ink)}
 main{max-width:860px;margin:0 auto;padding:20px 20px 64px}
 .crumbs{font-size:13px;color:var(--muted);margin:4px 0 14px}
+.hub-more{margin-top:26px;font-weight:600}
 .crumbs a{color:var(--muted);text-decoration:none}
 .crumbs a:hover{text-decoration:underline}
 .kicker{font-size:14px;font-weight:600;color:var(--accent);margin:0}
@@ -170,7 +171,7 @@ ${ANALYTICS}
 <body>
 <header class="top"><div class="in"><a class="brand" href="/">${LOGO}Pohod.bg</a><a class="map-link" href="/">Карта на пътеките</a></div></header>
 ${body}
-<footer><p>© Copyright Pohod.bg 2026. Всички права запазени.</p><p>Контакт: <a href="mailto:pohodbg@gmail.com">pohodbg@gmail.com</a></p></footer>
+<footer><p><a href="/ekopateki/rusenski-lom">Екопътеки край Русе – Русенски Лом</a></p><p>© Copyright Pohod.bg 2026. Всички права запазени.</p><p>Контакт: <a href="mailto:pohodbg@gmail.com">pohodbg@gmail.com</a></p></footer>
 </body>
 </html>` };
 }
