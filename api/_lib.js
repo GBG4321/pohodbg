@@ -76,11 +76,11 @@ window.track = function (name, params) {
 };
 </script>`;
 
-const FAVICON = `<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+const FAVICON = `<link rel="icon" href="/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/site.webmanifest">`;
-const LOGO = '<img src="/logo-96.png" width="30" height="30" alt="" aria-hidden="true" class="logo-img">';
+const LOGO = '<img src="/logo-96.png?v=2" width="30" height="30" alt="" aria-hidden="true" class="logo-img">';
 
 const CSS = `
 :root{--accent:#2F6B4F;--ink:#1C211E;--muted:#5B635D;--soft:#F2F4EF;--line:#E6E9E2}
@@ -90,7 +90,7 @@ body{margin:0;font:17px/1.65 Inter,system-ui,sans-serif;color:var(--ink);backgro
 a{color:var(--accent)}
 .top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 .top .in{max-width:860px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:8px}
-.logo-img{display:block;flex:none;border-radius:50%}
+.logo-img{display:block;flex:none;object-fit:contain}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;color:var(--ink);text-decoration:none}
 .top .map-link{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:var(--soft);color:var(--ink)}
 main{max-width:860px;margin:0 auto;padding:20px 20px 64px}

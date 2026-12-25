@@ -82,7 +82,7 @@ function trailPage(t, others) {
 <meta property="og:locale" content="bg_BG">
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:site_name" content="Pohod.bg">
-<meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg')}">
+<meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="/trail-ui.css">`;
