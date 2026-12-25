@@ -71,8 +71,10 @@ function trailPage(t, others) {
       ]
     }
   ];
-  const gallery = (Array.isArray(t.gallery) ? t.gallery : []).filter((g) => g && g.url);
-  const firstPhoto = gallery[0]?.url || spots.find((s) => s.photo_url)?.photo_url;
+  // снимките с thumb_only са само за миниатюрата в списъците – не се показват в галерията
+  const allPhotos = (Array.isArray(t.gallery) ? t.gallery : []).filter((g) => g && g.url);
+  const gallery = allPhotos.filter((g) => !g.thumb_only);
+  const firstPhoto = gallery[0]?.url || spots.find((s) => s.photo_url)?.photo_url || allPhotos[0]?.url;
   const head = `
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">

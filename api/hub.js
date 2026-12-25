@@ -7,7 +7,13 @@ function hubPage(city, regionId, trails) {
   const n = trails.length;
   const title = `Екопътеки и маршрути в ${city} – карта и снимки | Pohod.bg`;
   const description = L.shorten(`Екопътеки и маршрути в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
-  const firstPhoto = trails.map((t) => (t.sights || t.spots || []).find((s) => s.photo_url)).find(Boolean)?.photo_url;
+  // миниатюра на пътеката: първата ѝ снимка (вкл. „само за миниатюра“), иначе снимка на забележителност по нея
+  const thumbOf = (t) => {
+    const g = (Array.isArray(t.gallery) ? t.gallery : []).find((x) => x && x.url);
+    if (g) return { photo_url: g.url, name: g.caption || t.name };
+    return (t.sights || t.spots || []).find((s) => s.photo_url) || null;
+  };
+  const firstPhoto = trails.map(thumbOf).find(Boolean)?.photo_url;
 
   const ld = [
     {
@@ -35,7 +41,7 @@ ${firstPhoto ? `<meta property="og:image" content="${esc(firstPhoto)}">` : ''}
 <link rel="stylesheet" href="/trail-ui.css">`;
 
   const cards = trails.map((t) => {
-    const photo = (t.sights || t.spots || []).find((s) => s.photo_url);
+    const photo = thumbOf(t);
     const h = L.trailH1(t);
     return `<a class="card" href="/pateki/${encodeURIComponent(t.slug)}">
 <div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>

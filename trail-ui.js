@@ -77,7 +77,7 @@ window.EKO = (() => {
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
       marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '', sources: r.sources || '',
       markingSeason: Array.isArray(r.marking_season) ? r.marking_season.filter((m) => SEASONS.some((x) => x.id === m)) : [],
-      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
+      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url && !g.thumb_only) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
       start: flagOf(all, 'start'),
@@ -181,7 +181,7 @@ window.EKO = (() => {
   function lmFromRow(r) {
     return { id: r.id, kind: LANDMARK[r.kind] ? r.kind : 'sight', name: r.name || '', at: [Number(r.lng), Number(r.lat)],
       ele: r.elevation == null ? null : Number(r.elevation), about: r.about || '', status: r.status || 'published',
-      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url) : [],
+      gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url && !g.thumb_only) : [],
       trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], altPrefix: 'Снимка: ' };
   }
   function lmKicker(lm) { return lmKind(lm.kind).name + (lm.ele ? ' · ' + lm.ele + ' м' : ''); }
