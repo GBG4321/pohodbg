@@ -13,7 +13,10 @@
 <meta property="og:locale" content="bg_BG">
 <meta property="og:url" content="https://pohod.bg/">
 <meta property="og:site_name" content="Pohod.bg">
-<!-- og:image: добавя се, когато има лого/снимка 1200x630 -->
+<meta property="og:image" content="https://pohod.bg/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -22,10 +25,15 @@
   "alternateName": ["Pohod", "pohod.bg"],
   "url": "https://pohod.bg/",
   "description": "Намери актуален маршрут за следващия си поход в природата за секунди. Безплатно, без регистрация.",
-  "inLanguage": "bg"
+  "inLanguage": "bg",
+  "image": "https://pohod.bg/logo-512.png",
+  "publisher": { "@type": "Organization", "name": "Pohod.bg", "url": "https://pohod.bg/", "logo": "https://pohod.bg/logo-512.png" }
 }
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232F6B4F%27/%3E%3Cpath d=%27M6 24 L13.5 11 L18 18 L21 14 L26 24 Z%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://unpkg.com">
@@ -94,6 +102,7 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 body.loading header{visibility:hidden;opacity:0}
 header{transition:opacity .35s ease}
 #loader{gap:16px}
+.logo-img{display:block;flex:none;border-radius:50%}
 #loader .ld-brand{display:flex;align-items:center;gap:8px;color:#1C211E;font-size:22px;font-weight:700}
 #loader .ld-bar{width:180px;height:8px;border-radius:999px;background:#DCE3DA;overflow:hidden}
 #loader .ld-fill{height:100%;width:8%;border-radius:999px;background:#2F6B4F;transition:width .5s ease}
@@ -248,13 +257,13 @@ h3{margin:0 0 6px;font-size:14px}
 <body class="loading">
 <div id="map" role="region" aria-label="Карта на пътеките"></div>
 <div id="loader" role="status" aria-label="Зареждане">
-  <div class="ld-brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>Pohod.bg</div>
+  <div class="ld-brand"><img src="/logo-192.png" width="56" height="56" alt="" aria-hidden="true" class="logo-img">Pohod.bg</div>
   <div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div>
 </div>
 
 <header>
   <div class="brand card">
-    <a class="home" href="/" id="home" aria-label="Pohod.bg – към началния изглед"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>
+    <a class="home" href="/" id="home" aria-label="Pohod.bg – към началния изглед"><img src="/logo-96.png" width="28" height="28" alt="" aria-hidden="true" class="logo-img">
     <b>Pohod.bg</b></a>
     <button class="filter-btn" type="button" id="filter-btn" aria-label="Филтър" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.8V19l-4 2v-8.2Z"/></svg>

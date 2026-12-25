@@ -76,8 +76,11 @@ window.track = function (name, params) {
 };
 </script>`;
 
-const FAVICON = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232F6B4F%27/%3E%3Cpath d=%27M6 24 L13.5 11 L18 18 L21 14 L26 24 Z%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">`;
-const LOGO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 L10 8 L14 14 L17 10 L21 20 Z"/><path d="M3 20 H21"/></svg>';
+const FAVICON = `<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">`;
+const LOGO = '<img src="/logo-96.png" width="30" height="30" alt="" aria-hidden="true" class="logo-img">';
 
 const CSS = `
 :root{--accent:#2F6B4F;--ink:#1C211E;--muted:#5B635D;--soft:#F2F4EF;--line:#E6E9E2}
@@ -87,6 +90,7 @@ body{margin:0;font:17px/1.65 Inter,system-ui,sans-serif;color:var(--ink);backgro
 a{color:var(--accent)}
 .top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 .top .in{max-width:860px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:8px}
+.logo-img{display:block;flex:none;border-radius:50%}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;color:var(--ink);text-decoration:none}
 .top .map-link{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:var(--soft);color:var(--ink)}
 main{max-width:860px;margin:0 auto;padding:20px 20px 64px}
