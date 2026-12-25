@@ -10,7 +10,8 @@ function hubPage(city, regionId, trails) {
   // миниатюра на пътеката: първата ѝ снимка (вкл. „само за миниатюра“), иначе снимка на забележителност по нея
   const thumbOf = (t) => {
     const g = (Array.isArray(t.gallery) ? t.gallery : []).find((x) => x && x.url);
-    if (g) return { photo_url: g.url, name: g.caption || t.name };
+    // от Wikimedia – по-малкият вариант (500 px) стига за миниатюрата
+    if (g) return { photo_url: String(g.url).replace(/(upload\.wikimedia\.org\/.+\/)\d+px-/, '$1500px-'), name: g.caption || t.name };
     return (t.sights || t.spots || []).find((s) => s.photo_url) || null;
   };
   const firstPhoto = trails.map(thumbOf).find(Boolean)?.photo_url;
