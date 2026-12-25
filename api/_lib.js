@@ -129,8 +129,9 @@ p{margin:0 0 12px;max-width:68ch;white-space:pre-line}
 .cards{display:grid;gap:14px;margin-top:8px}
 .card{display:grid;grid-template-columns:200px minmax(0,1fr);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink)}
 .card:hover{border-color:var(--accent)}
-.card .ph{background:#DDE2D8;min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
-.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card .ph{position:relative;background:#DDE2D8;min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+/* снимката запълва полето, но не определя височината на картата – тя идва от текста */
+.card .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .card .tx{padding:16px 18px}
 .card h2{margin:0 0 4px;font-size:20px}
 .card .meta{font-size:14px;color:var(--muted);margin:0 0 8px}
