@@ -185,13 +185,19 @@ window.EKO = (() => {
       trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], altPrefix: 'Снимка: ' };
   }
   function lmKicker(lm) { return lmKind(lm.kind).name + (lm.ele ? ' · ' + lm.ele + ' м' : ''); }
+  // кратко име за надписа на картата: без „Скален манастир/комплекс“ в началото и без кавичките
+  // („Скален манастир "Малък Рай"“ → „Малък Рай“); в панела остава пълното име
+  function lmShortName(name) {
+    const n = String(name || '').trim(), s = n.replace(/^скал(ен|на)\s+(манастир|комплекс|църква|обител)\s+/i, '').replace(/^["„“”«»']+|["„“”«»']+$/g, '').trim();
+    return s || n;
+  }
   function landmarkEl(lm, withName) {
     const k = lmKind(lm.kind);
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'eko-lm';
     el.setAttribute('aria-label', k.name + ' ' + lm.name);
     el.innerHTML = '<span class="eko-lm-ic" style="background:' + k.color + '">' + k.svg + '</span>' +
-      (withName === false ? '' : '<span class="eko-lm-name">' + esc(lm.name) + '</span>');
+      (withName === false ? '' : '<span class="eko-lm-name" title="' + esc(lm.name) + '">' + esc(lmShortName(lm.name)) + '</span>');
     return el;
   }
   // заети места от хижите (слой на картата): иконка + приблизително името под нея, в пиксели спрямо картата
@@ -1289,5 +1295,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
