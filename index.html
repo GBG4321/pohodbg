@@ -167,9 +167,17 @@ h3{margin:0 0 6px;font-size:14px}
 .search:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
 .search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
 .search-res[hidden]{display:none}
-/* бутонът (i): информацията за източниците се пренася на редове, вместо да излиза извън екрана */
-.maplibregl-ctrl-attrib.maplibregl-compact-show{max-width:min(440px,calc(100vw - 24px))}
-.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner{white-space:normal;line-height:1.55;font-size:12px}
+/* бутон (i) и прозорец „За сайта“ */
+.info-btn{width:30px;height:30px;border-radius:999px;border:0;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#1C211E}
+.info-pop{position:absolute;right:12px;bottom:52px;z-index:6;width:min(320px,calc(100vw - 24px));padding:16px 16px 14px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:13.5px;line-height:1.5;color:#3F4842}
+.info-pop[hidden]{display:none}
+.info-pop h2{margin:0 0 4px;font-size:16px;color:#1C211E}
+.info-pop .team{margin:0 0 10px}
+.info-pop .ct{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
+.info-pop .ct a{color:var(--accent);font-weight:600;text-decoration:none}
+.info-pop .src{margin:0;padding-top:10px;border-top:1px solid #ECEEE9;font-size:12px;color:#6B746E}
+.info-pop .src a{color:inherit}
+.info-pop .x{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;border-radius:999px;background:#F2F4EF;cursor:pointer;font-size:16px;line-height:1;color:#3F4842}
 .sr-dist{color:var(--accent);font-weight:600}
 .sr-words{display:flex;flex-wrap:wrap;gap:6px;margin:0 8px 8px}
 .sr-words button{border:1px solid var(--line,#E3E6E0);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
@@ -267,6 +275,16 @@ h3{margin:0 0 6px;font-size:14px}
 </head>
 <body class="loading">
 <div id="map" role="region" aria-label="Карта на пътеките"></div>
+<div class="info-pop" id="info-pop" role="dialog" aria-labelledby="info-title" hidden>
+  <button type="button" class="x" id="info-close" aria-label="Затвори">×</button>
+  <h2 id="info-title">Pohod.bg</h2>
+  <p class="team">Карта на пътеки и екопътеки в България, създадена от всеотдаен русенски екип.</p>
+  <div class="ct">
+    <a href="tel:+359889005125">0889 005 125</a>
+    <!-- имейл: <a href="mailto:...">...</a> -->
+  </div>
+  <p class="src">Карта: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, данни © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Релеф: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>. Хижи: <a href="https://www.btsbg.org/hizhi" target="_blank" rel="noopener">БТС</a> и OpenStreetMap. Снимки: Wikimedia Commons, БТС и автори – посочени под всяка снимка.</p>
+</div>
 <div id="loader" role="status" aria-label="Зареждане">
   <div class="ld-brand"><img src="/logo-192.png?v=2" width="56" height="56" alt="" aria-hidden="true" class="logo-img">Pohod.bg</div>
   <div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div>
@@ -374,15 +392,23 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
   const map = new maplibregl.Map(Object.assign({
     container: 'map', style: CFG.MAP_STYLE,
-    // бутонът (i) в долния десен ъгъл: освен картата – и откъде са релефът, хижите и снимките
-    attributionControl: { compact: true, customAttribution: [
-      '<b>Pohod.bg</b> – карта на пътеки и екопътеки в България',
-      'Релеф и хоризонтали: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles (AWS)</a>',
-      'Хижи: <a href="https://www.btsbg.org/hizhi" target="_blank" rel="noopener">Български туристически съюз</a> и OpenStreetMap',
-      'Снимки: Wikimedia Commons, БТС и автори – посочени под всяка снимка'
-    ] }
+    attributionControl: false   // вместо него – бутон (i) с малък прозорец „За сайта“ (по-долу)
   }, startView));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  // бутон (i) долу вдясно → малък прозорец „За сайта“ (контакти + източници на данните)
+  map.addControl({
+    onAdd() {
+      const c = document.createElement('div'); c.className = 'maplibregl-ctrl';
+      c.innerHTML = '<button type="button" class="info-btn" id="info-btn" aria-label="За сайта" aria-expanded="false" aria-controls="info-pop"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2Zm0-8h-2V7h2Z"/></svg></button>';
+      return c;
+    }, onRemove() {}
+  }, 'bottom-right');
+  const infoToggle = (open) => { $('info-pop').hidden = !open; $('info-btn').setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) track('open_info', {}); };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#info-btn')) { infoToggle($('info-pop').hidden); return; }
+    if (e.target.closest('#info-close') || (!$('info-pop').hidden && !e.target.closest('#info-pop'))) infoToggle(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('info-pop').hidden) infoToggle(false); });
   const geo = new maplibregl.GeolocateControl({ trackUserLocation: true });
   map.addControl(geo, 'top-right');
   window.__geo = geo;
