@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=6"></script>
+<script defer src="planner.js?v=7"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s2"></script>
 <script defer src="huts.js"></script>
@@ -433,7 +433,7 @@ body.planning .plan-ctrl{color:#E0662B}
   <div class="plan-loop" id="plan-loop" hidden><span>Кръгов маршрут, около:</span><button type="button" data-km="5">5 км</button><button type="button" data-km="8">8 км</button><button type="button" data-km="12">12 км</button><button type="button" data-km="18">18 км</button></div>
   <p class="plan-hint" id="plan-hint"></p>
   <div class="plan-opts" id="plan-opts"></div>
-  <p class="plan-warn" id="plan-warn" hidden>Не успях да намеря пътека – показвам права линия. Опитай с точки по-близо до пътеките.</p>
+  <p class="plan-warn" id="plan-warn" hidden></p>
   <div class="plan-btns">
     <button type="button" class="btn second" id="plan-gpx">Свали GPX</button>
     <button type="button" class="btn primary" id="plan-share">Сподели</button>
@@ -521,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const mapReady = new Promise((res) => map.on('load', res));
   mapReady.then(() => {
     if (!window.PLAN) return;
-    PLAN.init({ map, track, padding, places: () => (window.__places ? window.__places() : []),
+    PLAN.init({ map, track, padding, trails: () => TRAILS, places: () => (window.__places ? window.__places() : []),
       onStart: () => { if (window.__getHuts) window.__getHuts(); if (curLm) closeLandmark(); else if (selected !== null) select(null); $('search-res').hidden = true; toggleFilter(false); } });
   });
 

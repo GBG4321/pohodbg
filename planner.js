@@ -1,34 +1,127 @@
 // Планирай маршрут: избираш откъде и докъде (с търсене или с клик по картата) →
-// получаваш до 3 варианта по пътеките (OpenRouteService, профил „туризъм пеша“, alternative_routes),
+// получаваш до 3 варианта САМО по маркираните маршрути от картата (граф от трасетата им),
 // всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
-  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8, lastErr = '';
+  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8, warnMsg = '';
   const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
   const ACC = '#E0662B';
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dist = (a, b) => { const k = Math.cos((a[1] + b[1]) / 2 * Math.PI / 180) * 111320; return Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 110570); };
 
-  /* ---------- маршрути ---------- */
-  async function fetchRoutes(a, b) {
-    const body = { coordinates: [[a[0], a[1]], [b[0], b[1]]] };
-    if (dist(a, b) < 95000) body.alternative_routes = true;
-    const r = await fetch('/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) { lastErr = r.status + ' ' + (await r.text()).slice(0, 200); throw new Error('ors-' + r.status); }
-    return (await r.json()).features.map((f) => f.geometry.coordinates);
-  }
-  // кръгов маршрут: OpenRouteService round_trip с желана дължина; 3 различни варианта (seed)
-  async function fetchLoops(a, km) {
-    const one = async (seed) => {
-      const r = await fetch('/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ coordinates: [[a[0], a[1]]], round_trip: { length: Math.round(km * 1000), seed } }) });
-      if (!r.ok) { lastErr = r.status + ' ' + (await r.text()).slice(0, 200); throw new Error('ors-' + r.status); }
-      return (await r.json()).features[0].geometry.coordinates;
+  /* ---------- маршрути: само по маркираните пътеки от картата ---------- */
+  // Граф от трасетата на всички публикувани пътеки: точките на различни пътеки на <12 м се сливат,
+  // а краищата на всяка пътека се свързват с най-близката точка от друга пътека до 80 м (хижи, разклонения).
+  let G = null, gSig = '';
+  function graph() {
+    const T = (opts.trails ? opts.trails() : []).filter((t) => t.coords && t.coords.length > 1);
+    const sig = T.length + ':' + T.reduce((s, t) => s + t.coords.length, 0);
+    if (G && sig === gSig) return G;
+    const X = [], Y = [], adj = [], E = [], cell = new Map(), C = 0.00025;
+    const ck = (x, y) => Math.floor(x / C) + ':' + Math.floor(y / C);
+    const near = (p, r) => {   // най-близкият възел до p в радиус r (м)
+      const gx = Math.floor(p[0] / C), gy = Math.floor(p[1] / C), R = Math.ceil(r / 18);
+      let best = -1, bd = r;
+      for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+        const l = cell.get((gx + i) + ':' + (gy + j)); if (!l) continue;
+        for (const n of l) { const d = dist(p, [X[n], Y[n]]); if (d < bd) { bd = d; best = n; } }
+      }
+      return best;
     };
-    const res = await Promise.allSettled([1, 2, 3].map(one));
-    const ok = res.filter((x) => x.status === 'fulfilled').map((x) => x.value);
-    if (!ok.length) throw new Error('loop-failed');
-    return ok;
+    const node = (p) => {
+      let n = near(p, 12); if (n >= 0) return n;
+      n = X.length; X.push(p[0]); Y.push(p[1]); adj.push([]);
+      const k = ck(p[0], p[1]); (cell.get(k) || cell.set(k, []).get(k)).push(n); return n;
+    };
+    const edge = (u, v, t) => { if (u === v) return; const w = dist([X[u], Y[u]], [X[v], Y[v]]); const id = E.length; E.push({ u, v, w, t }); adj[u].push(id); adj[v].push(id); };
+    const ends = [];
+    T.forEach((t, ti) => {
+      let prev = -1;
+      t.coords.forEach((p, i) => { const n = node(p); if (prev >= 0) edge(prev, n, ti); prev = n; if (i === 0 || i === t.coords.length - 1) ends.push([n, ti]); });
+    });
+    const tOf = (n) => new Set(adj[n].map((id) => E[id].t));
+    ends.forEach(([n, ti]) => {   // край на пътека → най-близката точка от друга пътека
+      const p = [X[n], Y[n]], gx = Math.floor(p[0] / C), gy = Math.floor(p[1] / C);
+      let best = -1, bd = 80;
+      for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
+        const l = cell.get((gx + i) + ':' + (gy + j)); if (!l) continue;
+        for (const m of l) { if (m === n || tOf(m).has(ti)) continue; const d = dist(p, [X[m], Y[m]]); if (d < bd) { bd = d; best = m; } }
+      }
+      if (best >= 0) edge(n, best, -1);
+    });
+    G = { X, Y, adj, E, T, near }; gSig = sig;
+    return G;
+  }
+  // най-кратък път (Дейкстра); pen = множители за ребрата (за алтернативи и кръгове)
+  function dijkstra(g, s, goal, pen) {
+    const N = g.X.length, D = new Float64Array(N).fill(Infinity), P = new Int32Array(N).fill(-1);
+    const H = [[0, s]]; D[s] = 0;
+    const push = (x) => { H.push(x); let i = H.length - 1; while (i) { const q = (i - 1) >> 1; if (H[q][0] <= H[i][0]) break; [H[q], H[i]] = [H[i], H[q]]; i = q; } };
+    const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } } return top; };
+    while (H.length) {
+      const [d, u] = pop(); if (d > D[u]) continue; if (u === goal) break;
+      for (const id of g.adj[u]) { const e = g.E[id], v = e.u === u ? e.v : e.u, nd = d + e.w * (pen ? pen[id] : 1); if (nd < D[v]) { D[v] = nd; P[v] = id; push([nd, v]); } }
+    }
+    return { D, P };
+  }
+  function pathTo(g, P, s, t) {   // списък от ребра s → t
+    const ids = []; let n = t;
+    while (n !== s) { const id = P[n]; if (id < 0) return null; ids.push(id); const e = g.E[id]; n = e.u === n ? e.v : e.u; }
+    return ids.reverse();
+  }
+  function toRoute(g, s, ids, from, to) {
+    const c = [[from[0], from[1]], [g.X[s], g.Y[s]]]; let n = s, m = 0; const names = [];
+    ids.forEach((id) => {
+      const e = g.E[id]; n = e.u === n ? e.v : e.u; c.push([g.X[n], g.Y[n]]); m += e.w;
+      if (e.t >= 0) { const nm = g.T[e.t].name; if (names[names.length - 1] !== nm) names.push(nm); }
+    });
+    if (to) c.push([to[0], to[1]]);
+    return { c, ids, m, trails: names.filter((x, i) => names.indexOf(x) === i) };
+  }
+  const lenOf = (g, ids) => ids.reduce((s, id) => s + g.E[id].w, 0);
+  const shared = (g, a, b) => { const B = new Set(b); return a.reduce((s, id) => s + (B.has(id) ? g.E[id].w : 0), 0); };
+  function snap(g, p, label) {
+    const n = g.near(p, 1500);
+    if (n < 0) throw Object.assign(new Error('far'), { msg: 'Няма маркиран маршрут близо до ' + label + '. Избери точка по някоя от пътеките на картата.' });
+    return n;
+  }
+  // от A до B: до 3 варианта – след всеки намерен път ребрата му „поскъпват“ и търсим отново
+  function routesAB(a, b) {
+    const g = graph(), s = snap(g, a, 'началото'), t = snap(g, b, 'края');
+    if (s === t) throw Object.assign(new Error('same'), { msg: 'Началото и краят са на едно място – избери кръгов маршрут.' });
+    const pen = new Float64Array(g.E.length).fill(1), out = [];
+    for (let k = 0; k < 7 && out.length < 3; k++) {
+      const ids = pathTo(g, dijkstra(g, s, t, pen).P, s, t);
+      if (!ids) break;
+      const m = lenOf(g, ids);
+      if (!out.length || (m <= out[0].m * 1.6 && out.every((o) => shared(g, ids, o.ids) / m < 0.6))) out.push(toRoute(g, s, ids, a, b));
+      ids.forEach((id) => { pen[id] *= 2.5; });
+    }
+    if (!out.length) throw Object.assign(new Error('none'), { msg: 'Тези точки не са свързани с маркираните маршрути на сайта.' });
+    return out;
+  }
+  // кръгов: тръгваш по най-краткия път до далечна точка и се връщаш по друг път (ребрата на отиването са „скъпи“)
+  function routesLoop(a, km) {
+    const g = graph(), s = snap(g, a, 'началото'), L = km * 1000;
+    const { D, P } = dijkstra(g, s, -1);
+    const cand = [];
+    for (let n = 0; n < g.X.length; n++) if (D[n] > L * 0.2 && D[n] < L * 0.6 && g.adj[n].length !== 2) cand.push(n);
+    cand.sort((x, y) => Math.abs(D[x] - L * 0.42) - Math.abs(D[y] - L * 0.42));
+    const picked = [];
+    for (const n of cand) { if (picked.length >= 40) break; if (picked.every((m) => dist([g.X[n], g.Y[n]], [g.X[m], g.Y[m]]) > 300)) picked.push(n); }
+    const opts2 = [];
+    picked.forEach((x) => {
+      const go = pathTo(g, P, s, x); if (!go) return;
+      const pen = new Float64Array(g.E.length).fill(1); go.forEach((id) => { pen[id] = 20; });
+      const back = pathTo(g, dijkstra(g, x, s, pen).P, x, s); if (!back) return;
+      const ids = go.concat(back), m = lenOf(g, ids), again = shared(g, back, go) / m;
+      opts2.push({ ids, m, again, score: Math.abs(m - L) / L + again * 1.2 });
+    });
+    opts2.sort((p, q) => p.score - q.score);
+    const out = [];
+    for (const o of opts2) { if (out.length >= 3) break; if (out.every((q) => shared(g, o.ids, q.ids) / o.m < 0.7)) out.push(o); }
+    if (!out.length) throw Object.assign(new Error('none'), { msg: 'Не намерих кръгов маршрут по маркираните пътеки оттук.' });
+    return out.map((o) => Object.assign(toRoute(g, s, o.ids, a, a), { back: o.again > 0.35 }));
   }
   function statsOf(c) {
     let m = 0, up = 0, down = 0;
@@ -51,19 +144,29 @@ window.PLAN = (() => {
     const uniq = found.sort((x, y) => x.i - y.i).filter((x) => (seen.has(x.name) ? false : seen.add(x.name)));
     return uniq.sort((x, y) => (y.major - x.major) || (x.i - y.i)).slice(0, 4).sort((x, y) => x.i - y.i).map((x) => x.name);
   }
+  let runId = 0;
   async function compute() {
     if (!A || !B) { routes = []; draw(); render(); return; }
-    busy = true; failed = false; routes = []; draw(); render();
+    const my = ++runId;
+    busy = true; failed = false; warnMsg = ''; routes = []; draw(); render();
+    await new Promise((r) => setTimeout(r, 30));   // да се покаже „Търся…“ преди изчислението
     try {
       const loop = isLoop();
-      const rs = loop ? await fetchLoops(A, loopKm) : await fetchRoutes(A, B);
-      routes = rs.map((c) => ({ c, s: statsOf(c), via: viaOf(c), loop })).sort((x, y) => x.s.hours - y.s.hours);
+      const rs = loop ? routesLoop(A, loopKm) : routesAB(A, B);
+      routes = rs.map((r) => ({ c: r.c, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, loop, back: r.back }));
+      if (!loop) routes.sort((x, y) => x.s.km - y.s.km);
     } catch (e) {
-      failed = true; console.warn('Планирай маршрут:', lastErr || e); const c = [[A[0], A[1]], [B[0], B[1]]]; routes = [{ c, s: statsOf(c), via: [], line: true }];
+      failed = true; warnMsg = e.msg || 'Не успях да намеря маршрут по маркираните пътеки.'; if (!e.msg) console.warn('Планирай маршрут:', e);
+      routes = [];
     }
     busy = false; if (sel >= routes.length) sel = 0;
     draw(); render(); fit();
     if (opts.track) opts.track('plan_routes', { options: routes.length, failed });
+    // денивелация от релефа (като при пътеките)
+    if (window.EKO && EKO.elevationOf) routes.forEach((r) => EKO.elevationOf(r.c).then((e) => {
+      if (my !== runId || !e) return;
+      r.s.up = e.up; r.s.down = e.down; r.s.hasZ = true; r.s.hours = Math.max(0.25, Math.round((r.s.km / 4 + e.up / 600) * 4) / 4); render();
+    }).catch(() => {}));
   }
 
   /* ---------- карта ---------- */
@@ -97,17 +200,17 @@ window.PLAN = (() => {
     if (document.activeElement !== $('plan-a')) $('plan-a').value = A ? A.name || '' : '';
     if (document.activeElement !== $('plan-b')) $('plan-b').value = B ? B.name || '' : '';
     $('plan-a').classList.toggle('pick', pick === 'A'); $('plan-b').classList.toggle('pick', pick === 'B');
-    const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? (isLoop() ? 'Търся кръгови маршрути…' : 'Търся варианти по пътеките…') : '';
+    const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? (isLoop() ? 'Търся кръгови маршрути по маркираните пътеки…' : 'Търся варианти по маркираните пътеки…') : '';
     $('plan-hint').textContent = hint; $('plan-hint').hidden = !hint;
     const loop = isLoop();
     $('plan-loop').hidden = !loop;
     $('plan-loop').querySelectorAll('[data-km]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.km) === loopKm ? 'true' : 'false'));
     $('plan-mkloop').hidden = !A || loop;
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
-      '<b>' + (r.loop ? 'Кръгов' + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-бърз</i>' : '') + '</b>' +
+      '<b>' + (r.loop ? (r.back ? 'Отиване и връщане' : 'Кръгов') + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-кратък</i>' : '') + '</b>' +
       '<span class="m">' + fmtKm(r.s.km) + ' · ' + fmtH(r.s.hours) + (r.s.hasZ ? ' · ↑ ' + r.s.up + ' м ↓ ' + r.s.down + ' м' : '') + '</span>' +
-      (r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
-    $('plan-warn').hidden = !failed;
+      (r.trails && r.trails.length ? '<span class="v">по ' + r.trails.slice(0, 3).map(esc).join(' → ') + (r.trails.length > 3 ? ' и още ' + (r.trails.length - 3) : '') + '</span>' : r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
+    $('plan-warn').textContent = warnMsg; $('plan-warn').hidden = !failed;
     const ok = routes.length > 0 && !busy;
     $('plan-gpx').disabled = !ok; $('plan-share').disabled = !ok; $('plan-swap').disabled = !(A && B);
   }
