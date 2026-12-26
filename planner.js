@@ -2,7 +2,7 @@
 // получаваш до 3 варианта САМО по маркираните маршрути от картата (граф от трасетата им),
 // всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
-  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', warnMsg = '';
+  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', warnMsg = '', loopNote = '';
   const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
   const ACC = '#E0662B';
@@ -138,7 +138,11 @@ window.PLAN = (() => {
       const r = Object.assign(toRoute(g, s, o.ids, a, a), { back: o.again > 0.35 });
       if (out.every((q) => alike(q.c, r.c) < 0.7 || alike(r.c, q.c) < 0.7)) out.push(r);
     }
-    if (!out.length) throw Object.assign(new Error('none'), { msg: 'Не намерих кръгов маршрут по маркираните пътеки оттук.' });
+    const loops = out.filter((r) => !r.back);
+    if (loops.length) return loops.sort((p, q) => p.m - q.m);
+    // няма истински кръг: предлагаме отиване до съседна точка и връщане по същия път
+    loopNote = 'Оттук няма кръгов маршрут по маркираните пътеки. Можеш да се върнеш по същия път – връщането отнема горе-долу колкото отиването.';
+    if (!out.length) throw Object.assign(new Error('none'), { msg: loopNote });
     return out.sort((p, q) => p.m - q.m);
   }
 
@@ -167,7 +171,7 @@ window.PLAN = (() => {
   async function compute() {
     if (!A || !B) { routes = []; draw(); render(); return; }
     const my = ++runId;
-    busy = true; failed = false; warnMsg = ''; routes = []; draw(); render();
+    busy = true; failed = false; warnMsg = ''; loopNote = ''; routes = []; draw(); render();
     await new Promise((r) => setTimeout(r, 30));   // да се покаже „Търся…“ преди изчислението
     try {
       const loop = isLoop();
@@ -228,8 +232,8 @@ window.PLAN = (() => {
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
       '<b>' + (r.loop ? (r.back ? 'Отиване и връщане' : 'Кръгов') + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-кратък</i>' : '') + '</b>' +
       '<span class="m">' + fmtKm(r.s.km) + ' · ' + fmtH(r.s.hours) + (r.s.hasZ ? ' · ↑ ' + r.s.up + ' м ↓ ' + r.s.down + ' м' : '') + '</span>' +
-      (r.trails && r.trails.length ? '<span class="v">по ' + r.trails.slice(0, 3).map(esc).join(' → ') + (r.trails.length > 3 ? ' и още ' + (r.trails.length - 3) : '') + '</span>' : r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
-    $('plan-warn').textContent = warnMsg; $('plan-warn').hidden = !failed;
+      (r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
+    $('plan-warn').textContent = failed ? warnMsg : loopNote; $('plan-warn').hidden = !(failed || loopNote);
     const ok = routes.length > 0 && !busy;
     $('plan-gpx').disabled = !ok; $('plan-share').disabled = !ok; $('plan-swap').disabled = !(A && B);
   }
