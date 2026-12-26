@@ -637,7 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('p-share').addEventListener('click', async (e) => {
     e.stopPropagation();
     const t = selected !== null ? TRAILS.find((x) => x.n === selected) : null; if (!t || !EKO.share) return;
-    const how = await EKO.share({ title: t.name + ' · Pohod.bg', text: t.name + ' – ' + t.km + ', ' + t.hours + ', ' + t.level.toLowerCase() + '. Карта, снимки и прогноза:', url: 'https://pohod.bg/pateki/' + encodeURIComponent(t.slug) });
+    const how = await EKO.share({ title: t.name + ' · Pohod.bg', url: 'https://pohod.bg/pateki/' + encodeURIComponent(t.slug) });   // само линкът – без текст пред него
     track('share_trail', { trail_slug: t.slug, method: how });
   });
   $('p-min').addEventListener('click', (e) => { e.stopPropagation(); setMini(!$('panel').classList.contains('mini')); track('panel_minimize', {}); });

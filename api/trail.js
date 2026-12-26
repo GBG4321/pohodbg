@@ -170,7 +170,7 @@ ${sourcesBlock(t.sources)}
   }
   document.getElementById('share')?.addEventListener('click', async () => {
     if (!EKO.share) return;
-    const how = await EKO.share({ title: D.name + ' · Pohod.bg', text: D.name + ' – карта, снимки и прогноза:', url: location.origin + location.pathname });
+    const how = await EKO.share({ title: D.name + ' · Pohod.bg', url: location.origin + location.pathname });
     track('share_trail', { trail_slug: D.slug, method: how, page: 'trail' });
   });
   document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));
