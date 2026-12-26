@@ -144,6 +144,7 @@
 .eko-lm.up .eko-lm-name{top:auto;bottom:calc(100% + 3px)}
 .eko-lm.noname:not(.active) .eko-lm-name{visibility:hidden}
 .eko-lm-far .eko-lm:not(.active){display:none}
+.eko-lm-low .eko-lm.minor:not(.active){display:none}   /* второстепенните върхове – от мащаб 13 */
 .eko-lm-mid .eko-lm:not(.active) .eko-lm-name{display:none}
 .eko-lm-trails{display:flex;flex-direction:column;gap:6px}
 /* хижа: кратка информация + бележка за източника (БТС) */

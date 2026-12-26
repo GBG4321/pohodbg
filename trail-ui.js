@@ -190,13 +190,15 @@ window.EKO = (() => {
   // кратко име за надписа на картата: без „Скален манастир/комплекс“ в началото и без кавичките
   // („Скален манастир "Малък Рай"“ → „Малък Рай“); в панела остава пълното име
   function lmShortName(name) {
-    const n = String(name || '').trim(), s = n.replace(/^скал(ен|на)\s+(манастир|комплекс|църква|обител)\s+/i, '').replace(/^["„“”«»']+|["„“”«»']+$/g, '').trim();
+    const n = String(name || '').trim(), s = n.replace(/^скал(ен|на)\s+(манастир|комплекс|църква|обител)\s+/i, '').replace(/^връх\s+/i, '').replace(/^["„“”«»']+|["„“”«»']+$/g, '').trim();
     return s || n;
   }
+  // йерархия: върховете без снимки и без свързани пътеки са „второстепенни“ – виждат се чак при голямо приближаване
+  const isMinorLm = (lm) => lm.kind === 'peak' && !(lm.gallery && lm.gallery.length) && !(lm.trails && lm.trails.length);
   function landmarkEl(lm, withName) {
     const k = lmKind(lm.kind);
     const el = document.createElement('button');
-    el.type = 'button'; el.className = 'eko-lm';
+    el.type = 'button'; el.className = 'eko-lm' + (isMinorLm(lm) ? ' minor' : '');
     el.setAttribute('aria-label', k.name + ' ' + lm.name);
     el.innerHTML = '<span class="eko-lm-ic" style="background:' + k.color + '">' + k.svg + '</span>' +
       (withName === false ? '' : '<span class="eko-lm-name" title="' + esc(lm.name) + '">' + esc(lmShortName(lm.name)) + '</span>');
@@ -238,9 +240,9 @@ window.EKO = (() => {
     // отдалеч не се виждат: иконките се появяват от мащаб 10.7, имената — от 11.7
     const lmFire = () => { try { map.fire('eko-lm'); } catch (e) {} };
     const zoomCls = () => {
-      const z = map.getZoom(), c = map.getContainer().classList, far = z < 10.7, mid = z < 11.7;
-      const changed = c.contains('eko-lm-far') !== far || c.contains('eko-lm-mid') !== mid;
-      c.toggle('eko-lm-far', far); c.toggle('eko-lm-mid', mid);
+      const z = map.getZoom(), c = map.getContainer().classList, far = z < 10.7, mid = z < 11.7, low = z < 13;
+      const changed = c.contains('eko-lm-far') !== far || c.contains('eko-lm-mid') !== mid || c.contains('eko-lm-low') !== low;
+      c.toggle('eko-lm-far', far); c.toggle('eko-lm-mid', mid); c.toggle('eko-lm-low', low);
       if (changed) lmFire();
     };
     // имената на забележителностите: под иконката; ако там има хижа или друга забележителност – над нея; иначе се скриват
@@ -1245,7 +1247,7 @@ window.EKO = (() => {
     [[45, 48], '🌫️', 'Мъгла'], [[51, 53, 55, 56, 57], '🌦️', 'Ръмеж'], [[61, 63, 65, 66, 67], '🌧️', 'Дъжд'], [[71, 73, 75, 77], '🌨️', 'Сняг'],
     [[80, 81, 82], '🌦️', 'Превалявания'], [[85, 86], '🌨️', 'Снеговалеж'], [[95, 96, 99], '⛈️', 'Гръмотевици']];
   const wxOf = (c) => { const w = WX.find((x) => x[0].includes(c)); return w ? { ic: w[1], txt: w[2] } : { ic: '🌡️', txt: '' }; };
-  const WX_TEST = ['tabachka-p-orlova-chuka-pepelina'];   // пътеки с прогноза (проба)
+  const WX_TEST = [];   // вече не се ползва: прогнозата е за всички пътеки
   const forecastHtml = () => '<div class="eko-wx" data-wx><h3>Прогноза за времето</h3><p class="eko-wx-load">Зарежда…</p></div>';
   // кратък ред с 4 дни (на телефон – в свития панел, без да се отваря „Повече“)
   function forecastMini(el, d) {

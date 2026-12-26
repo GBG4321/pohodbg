@@ -44,12 +44,12 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=w7">
+<link rel="stylesheet" href="trail-ui.css?v=p1">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=w7"></script>
+<script defer src="trail-ui.js?v=p1"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -467,7 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('p-level').textContent = t.level;
     const s = t.coords[0];
     $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s[1] + ',' + s[0];
-    const wxOn = !!EKO.WX_TEST && EKO.WX_TEST.includes(t.slug);   // прогноза: засега само за пробните пътеки
+    const wxOn = !!EKO.loadForecast;   // прогноза за времето – за всички пътеки (и за бъдещите)
     $('p-wx-mini').hidden = true;
     $('p-body').innerHTML = EKO.passHtml(t) + (wxOn ? EKO.forecastHtml() : '') + EKO.galleryHtml(t, 'h3') + EKO.infoHtml(t) +
       '<a class="page-link" href="/pateki/' + encodeURIComponent(t.slug) + '" target="_blank" rel="noopener">Страница на пътеката със снимки →</a>' + EKO.sourcesHtml(t.sources);
@@ -919,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.__rerunSearch = runSearch;
     /* ---------- предложения при празна търсачка: за да е ясно какво може да се търси ---------- */
-    const SUG_PLACES = ['Седемте рилски езера', 'Връх Ботев', 'Райското пръскало', 'Ивановски скални църкви', 'връх Мальовица (2729)', 'Крепост Червен'];
+    const SUG_PLACES = ['Седемте рилски езера', 'Връх Мусала', 'Връх Ботев', 'Райското пръскало', 'Ивановски скални църкви', 'Връх Мальовица'];
     const SUG_TRAILS = ['Рай - в. Ботев', 'Кошов - Ивановски', 'Мальовица'];
     const NEAR_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
     function showSuggest() {
