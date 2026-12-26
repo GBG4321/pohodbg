@@ -143,7 +143,8 @@ window.PLAN = (() => {
       map.addLayer({ id: 'plan-line', type: 'line', source: 'plan-route', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ACC, 'line-width': 4.5, 'line-dasharray': ['case', ['==', ['get', 'm'], 'snap'], ['literal', [1, 0]], ['literal', [1.5, 1.5]]] } });
     };
-    if (map.isStyleLoaded()) add2(); else map.on('load', add2);
+    // init() се вика след като картата е заредена; ако стилът още дорисува, опитваме отново при първото „idle“
+    try { add2(); } catch (e) { map.once('idle', add2); }
     map.on('click', onMapClick);
     $('plan-close').addEventListener('click', stop);
     $('plan-undo').addEventListener('click', () => { if (pts.length) removeAt(pts.length - 1); });
@@ -154,7 +155,7 @@ window.PLAN = (() => {
     const m = location.search.match(/[?&]plan=([^&]+)/);
     if (m) {
       const p = decodeURIComponent(m[1]).split(';').map((s) => s.split(',').map(Number)).filter((x) => x.length === 2 && x.every(Number.isFinite)).slice(0, 30);
-      if (p.length) { const go = () => start(p); if (map.isStyleLoaded()) go(); else map.once('load', go); }
+      if (p.length) map.once('idle', () => setTimeout(() => start(p), 50));   // след началния изглед на картата
     }
   }
   return { init, start, stop, add, isActive: () => active };
