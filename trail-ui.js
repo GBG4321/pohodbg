@@ -1239,6 +1239,45 @@ window.EKO = (() => {
     return h;
   }
 
+  /* ---------- прогноза за времето (Open-Meteo, CC BY 4.0) ---------- */
+  // тегли се от браузъра на посетителя само при отворена пътека; пази се ~1 час в браузъра
+  const WX = [[[0], '☀️', 'Ясно'], [[1], '🌤️', 'Предимно ясно'], [[2], '⛅', 'Разкъсана облачност'], [[3], '☁️', 'Облачно'],
+    [[45, 48], '🌫️', 'Мъгла'], [[51, 53, 55, 56, 57], '🌦️', 'Ръмеж'], [[61, 63, 65, 66, 67], '🌧️', 'Дъжд'], [[71, 73, 75, 77], '🌨️', 'Сняг'],
+    [[80, 81, 82], '🌦️', 'Превалявания'], [[85, 86], '🌨️', 'Снеговалеж'], [[95, 96, 99], '⛈️', 'Гръмотевици']];
+  const wxOf = (c) => { const w = WX.find((x) => x[0].includes(c)); return w ? { ic: w[1], txt: w[2] } : { ic: '🌡️', txt: '' }; };
+  const forecastHtml = () => '<div class="eko-wx" data-wx><h3>Прогноза за времето</h3><p class="eko-wx-load">Зарежда…</p></div>';
+  async function loadForecast(root, t) {
+    const box = root.querySelector('[data-wx]'); if (!box || !t.coords || !t.coords[0]) return;
+    const [lng, lat] = t.coords[0];
+    const key = 'wx:' + lat.toFixed(3) + ',' + lng.toFixed(3);
+    let d = null;
+    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.t < 3600e3) d = c.d; } catch (e) {}
+    if (!d) {
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) + '&longitude=' + lng.toFixed(4) +
+          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&timezone=Europe%2FSofia&forecast_days=3';
+        const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+        d = (await r.json()).daily;
+        try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
+      } catch (e) { box.querySelector('.eko-wx-load').textContent = 'Прогнозата не можа да се зареди.'; return; }
+    }
+    if (!root.contains(box) || !d || !d.time) return;
+    const WD = ['нед', 'пон', 'вт', 'ср', 'чет', 'пет', 'съб'];
+    const days = d.time.map((iso, i) => {
+      const w = wxOf(d.weather_code[i]), dt = new Date(iso + 'T12:00:00');
+      const name = i === 0 ? 'Днес' : i === 1 ? 'Утре' : WD[dt.getDay()].charAt(0).toUpperCase() + WD[dt.getDay()].slice(1);
+      const gust = Math.round(d.wind_gusts_10m_max[i] || 0), rain = d.precipitation_probability_max[i];
+      const warn = gust >= 50 || [95, 96, 99].includes(d.weather_code[i]);
+      return '<div class="eko-wx-day' + (warn ? ' warn' : '') + '" title="' + esc(w.txt) + '"><b>' + name + '</b><span class="ic" aria-hidden="true">' + w.ic + '</span>' +
+        '<span class="t">' + Math.round(d.temperature_2m_max[i]) + '° <i>' + Math.round(d.temperature_2m_min[i]) + '°</i></span>' +
+        '<span class="m">' + esc(w.txt) + '</span>' +
+        '<span class="m">💧 ' + (rain == null ? '–' : rain + '%') + ' · 💨 ' + Math.round(d.wind_speed_10m_max[i] || 0) + ' км/ч</span>' +
+        (warn ? '<span class="w">' + (gust >= 50 ? 'Пориви до ' + gust + ' км/ч' : 'Гръмотевици') + '</span>' : '') + '</div>';
+    }).join('');
+    box.innerHTML = '<h3>Прогноза за времето</h3><div class="eko-wx-row">' + days + '</div>' +
+      '<p class="eko-wx-src">За началото на пътеката · обобщена прогноза от <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</p>';
+  }
+
   /* ---------- проходимост ---------- */
   const PASS = [
     { id: 'Проходима',        color: '#2F6B4F', bg: '#E2F0E7' },
@@ -1343,5 +1382,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, forecastHtml, loadForecast, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
