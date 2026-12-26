@@ -378,16 +378,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // картата се създава направо в началния изглед (цяла България), а не в Русенски Лом –
   // иначе за миг се виждаше Кошов, докато се заредят пътеките
+  // начален изглед на телефон (по одобрената снимка): по ширина ~5,2° дължина (от малко западно от София почти до Бургас),
+  // център 25,1° и. д.; Дунав (≈44° с.ш.) – на ~18% от височината под горната лента
+  const phoneHome = (W, H) => {
+    const z = Math.log2(W * 360 / (512 * 5.2)), world = 512 * Math.pow(2, z);
+    const yOf = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
+    const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 4;
+    const cy = yOf(44.0) + (H / 2 - (top + H * 0.18));
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
+    return { center: [25.1, lat], zoom: z };
+  };
   const startView = (() => {
     const el = document.getElementById('map'), W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight;
     if (isPhone()) {
-      // същото като началния изглед на телефон: ширина ~3,3° дължина, Дунав (44° с.ш.) точно под горната лента
-      const z = Math.log2(W * 360 / (512 * 3.3)), world = 512 * Math.pow(2, z);
-      const yOf = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * world; };
-      const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 4;
-      const cy = yOf(44.0) + (H / 2 - top);
-      const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
-      return { center: [24.7, lat], zoom: z };
+      return phoneHome(W, H);
     }
     // компютър: същото като началния изглед – България вписана (с 70 px отгоре) и после +0.18 мащаб
     const merc = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
@@ -666,16 +670,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: isPhone() ? { top: 120, bottom: 0, left: 0, right: 0 } : { top: 70, bottom: 0, left: 0, right: 0 } });
       if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : 900, essential: true });
       else if (cam) {
-        // телефон (както на одобрената снимка): по ширина от малко западно от София до Русе (~3,3° дължина),
-        // а Дунав (≈44° с.ш.) – точно под горната лента
-        const c = map.getContainer(), LON = 24.7;
-        const z = Math.log2(c.clientWidth * 360 / (512 * 3.3)), prev = { center: map.getCenter(), zoom: map.getZoom() };
-        map.jumpTo({ center: [LON, 42.72], zoom: z });
-        const top = (document.querySelector('header').getBoundingClientRect().bottom || 120) + 4;
-        const dy = map.project([LON, 44.0]).y - top;
-        const target = map.unproject([c.clientWidth / 2, c.clientHeight / 2 + dy]);
-        if (!initial) map.jumpTo(prev);
-        map.easeTo({ center: target, zoom: z, duration: initial ? 0 : 900, essential: true });
+        const c = map.getContainer(), v = phoneHome(c.clientWidth, c.clientHeight);
+        map.easeTo({ center: v.center, zoom: v.zoom, duration: initial ? 0 : 900, essential: true });
       }
     } else if (fly) {
       const pts = list.flatMap((t) => t.coords);
