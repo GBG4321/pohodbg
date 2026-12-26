@@ -1251,8 +1251,10 @@ window.EKO = (() => {
   function forecastMini(el, d) {
     if (!el || !d || !d.time) return;
     const WD = ['Нед', 'Пон', 'Вт', 'Ср', 'Чет', 'Пет', 'Съб'];
-    el.innerHTML = d.time.slice(0, 4).map((iso, i) => '<span><b>' + (i === 0 ? 'Днес' : WD[new Date(iso + 'T12:00:00').getDay()]) + '</b> ' + wxOf(d.weather_code[i]).ic + ' ' + Math.round(d.temperature_2m_max[i]) + '°</span>').join('');
-    el.hidden = false;
+    el.innerHTML = d.time.map((iso, i) => '<span><b>' + (i === 0 ? 'Днес' : WD[new Date(iso + 'T12:00:00').getDay()]) + '</b> ' + wxOf(d.weather_code[i]).ic + ' ' + Math.round(d.temperature_2m_max[i]) + '°</span>').join('');
+    el.hidden = false; el.scrollLeft = 0;
+    const upd = () => el.classList.toggle('end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+    el.onscroll = upd; upd();
   }
   async function loadForecast(root, t) {
     const box = root.querySelector('[data-wx]'); if (!box || !t.coords || !t.coords[0]) return;

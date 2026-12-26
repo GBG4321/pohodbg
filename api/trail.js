@@ -85,7 +85,7 @@ function trailPage(t, others) {
 <meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="/trail-ui.css?v=w6">`;
+<link rel="stylesheet" href="/trail-ui.css?v=w7">`;
 
   // кредит за снимка (линк → само домейна, rel=nofollow)
   const credit = (c) => {
@@ -150,7 +150,7 @@ ${sourcesBlock(t.sources)}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=w6"></script>
+<script src="/trail-ui.js?v=w7"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
