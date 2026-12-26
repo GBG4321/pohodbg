@@ -371,7 +371,13 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
   const map = new maplibregl.Map(Object.assign({
     container: 'map', style: CFG.MAP_STYLE,
-    attributionControl: { compact: true }
+    // бутонът (i) в долния десен ъгъл: освен картата – и откъде са релефът, хижите и снимките
+    attributionControl: { compact: true, customAttribution: [
+      '<b>Pohod.bg</b> – карта на пътеки и екопътеки в България',
+      'Релеф и хоризонтали: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles (AWS)</a>',
+      'Хижи: <a href="https://www.btsbg.org/hizhi" target="_blank" rel="noopener">Български туристически съюз</a> и OpenStreetMap',
+      'Снимки: Wikimedia Commons, БТС и автори – посочени под всяка снимка'
+    ] }
   }, startView));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   const geo = new maplibregl.GeolocateControl({ trackUserLocation: true });
