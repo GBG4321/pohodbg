@@ -1271,7 +1271,7 @@ window.EKO = (() => {
       return '<div class="eko-wx-day' + (warn ? ' warn' : '') + '" title="' + esc(w.txt) + '"><b>' + name + '</b><span class="ic" aria-hidden="true">' + w.ic + '</span>' +
         '<span class="t">' + Math.round(d.temperature_2m_max[i]) + '° <i>' + Math.round(d.temperature_2m_min[i]) + '°</i></span>' +
         '<span class="m">' + esc(w.txt) + '</span>' +
-        '<span class="m">💧 ' + (rain == null ? '–' : rain + '%') + ' · 💨 ' + Math.round(d.wind_speed_10m_max[i] || 0) + ' км/ч</span>' +
+        '<span class="m">💧 ' + (rain == null ? '–' : rain + '%') + '</span><span class="m">💨 ' + Math.round(d.wind_speed_10m_max[i] || 0) + ' км/ч</span>' +
         (warn ? '<span class="w">' + (gust >= 50 ? 'Пориви до ' + gust + ' км/ч' : 'Гръмотевици') + '</span>' : '') + '</div>';
     }).join('');
     box.innerHTML = '<h3>Прогноза за времето</h3><div class="eko-wx-row">' + days + '</div>' +
