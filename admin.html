@@ -383,6 +383,7 @@ h3{margin:0 0 6px;font-size:14px}
       <p class="sub">Избери вида, посочи мястото на картата и свържи пътеките, които водят до него.</p>
       <div class="field"><label>Вид</label><div class="mark-chips" id="lm-kind" role="radiogroup" aria-label="Вид"></div></div>
       <div class="field"><label for="lm-name">Име *</label><input id="lm-name" type="text" maxlength="80" placeholder="напр. Връх Ботев"></div>
+      <div class="field" id="lm-radius-wrap" hidden><label for="lm-radius">Обхват на района, м</label><input id="lm-radius" type="number" min="200" max="20000" step="100" placeholder="напр. 1800"><p class="hint" style="margin:4px 0 0;font-size:12.5px;color:#6B746E">При избор на сайта картата показва целия кръг с този радиус около точката, плюс хижите в него.</p></div>
       <div class="field" id="lm-ele-wrap"><label for="lm-ele">Надморска височина, м (по желание)</label><input id="lm-ele" type="number" min="0" max="3000" step="1" placeholder="напр. 2376"></div>
       <div class="field"><label>Място на картата *</label>
         <p class="help" id="lm-place-help" style="margin:0 0 8px"></p>
@@ -1127,6 +1128,7 @@ h3{margin:0 0 6px;font-size:14px}
     '<button type="button" data-lmk="' + k + '" role="radio"><span class="eko-lm-ic" style="width:26px;height:26px;border-width:0;background:' + EKO.LANDMARK[k].color + '">' + EKO.LANDMARK[k].svg + '</span>' + EKO.LANDMARK[k].name + '</button>').join('');
   function renderLmKind() {
     $('lm-kind').querySelectorAll('[data-lmk]').forEach((b) => { const on = b.dataset.lmk === lm.kind; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+    $('lm-radius-wrap').hidden = lm.kind !== 'area';
     if (lmMarker) placeLmMarker();
   }
   $('lm-kind').addEventListener('click', (e) => { const b = e.target.closest('[data-lmk]'); if (b && lm) { lm.kind = b.dataset.lmk; renderLmKind(); } });
@@ -1138,7 +1140,7 @@ h3{margin:0 0 6px;font-size:14px}
     lm = { id: x ? x.id : null, kind: x ? x.kind : 'sight', at: x ? x.at.slice() : null, status: x ? x.status : 'draft',
       trails: new Set(x ? x.trails : []), gallery: (x ? x.gallery : []).map((g) => ({ url: g.url, caption: g.caption || '', credit: g.credit || '' })) };
     $('lm-title').textContent = x ? 'Редактирай: ' + x.name : 'Нова забележителност';
-    $('lm-name').value = x ? x.name : ''; $('lm-ele').value = x && x.ele ? x.ele : ''; $('lm-about').value = x ? x.about : '';
+    $('lm-name').value = x ? x.name : ''; $('lm-ele').value = x && x.ele ? x.ele : ''; $('lm-radius').value = x && x.radius ? x.radius : ''; $('lm-about').value = x ? x.about : '';
     $('lm-delete').hidden = !x; lmDisarm();
     showView('lm');
     EKO.setTrails(map, views);
@@ -1247,6 +1249,7 @@ h3{margin:0 0 6px;font-size:14px}
       const ele = parseInt($('lm-ele').value, 10);
       const row = { name, status, kind: lm.kind, lng: lm.at[0], lat: lm.at[1],
         elevation: Number.isFinite(ele) ? ele : null,
+        radius_m: lm.kind === 'area' && parseInt($('lm-radius').value, 10) > 0 ? parseInt($('lm-radius').value, 10) : null,
         about: $('lm-about').value.trim(),
         gallery: lm.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim(), ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}) })),
         trail_ids: [...lm.trails].filter((id) => views.some((v) => v.uuid === id)) };

@@ -152,6 +152,7 @@ window.EKO = (() => {
   const W = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   // библиотека от иконки за забележителностите; нов вид = нов ред тук (ключът се пази в базата)
   const LANDMARK = {
+    area: { name: 'Район', color: '#2F6B4F', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="2.6 2.4"/><path d="M5.5 16.5 9.5 10l2.6 3.6 1.7-2.2 4.7 5.1"/></svg>' },
     sight: { name: 'Забележителност', color: '#A8791C', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9Z"/></svg>' },
     peak: { name: 'Връх', color: '#3D5266', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><path d="M2.5 19.5 10 6.5l4.2 6.8 2.3-3.3 5 9.5Z"/><path d="M7.4 11l1.6 1.4 1.8-1.5 1.7 1.3"/></svg>' },
     viewpoint: { name: 'Гледка', color: '#C2742B', svg: '<svg viewBox="0 0 24 24" ' + W + ' aria-hidden="true"><circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15.5h4"/><path d="M3.5 14 6 5.5h3l1 7"/><path d="M20.5 14 18 5.5h-3l-1 7"/></svg>' },
@@ -183,7 +184,7 @@ window.EKO = (() => {
     return { id: r.id, kind: LANDMARK[r.kind] ? r.kind : 'sight', name: r.name || '', at: [Number(r.lng), Number(r.lat)],
       ele: r.elevation == null ? null : Number(r.elevation), about: r.about || '', status: r.status || 'published',
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url && !g.thumb_only) : [],
-      trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], altPrefix: 'Снимка: ' };
+      trails: Array.isArray(r.trail_ids) ? r.trail_ids : [], radius: r.radius_m > 0 ? Number(r.radius_m) : null, altPrefix: 'Снимка: ' };
   }
   function lmKicker(lm) { return lmKind(lm.kind).name + (lm.ele ? ' · ' + lm.ele + ' м' : ''); }
   // кратко име за надписа на картата: без „Скален манастир/комплекс“ в началото и без кавичките

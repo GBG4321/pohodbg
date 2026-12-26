@@ -44,12 +44,12 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=s19">
+<link rel="stylesheet" href="trail-ui.css?v=a20">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=s19b"></script>
+<script defer src="trail-ui.js?v=a20"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -470,11 +470,32 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { console.warn('оценки:', e); }
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
     const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
+    if (lm.radius) areaHuts(lm);
     requestAnimationFrame(() => {
-      if (linked.length) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 14, duration: 900, essential: true });
+      // район (напр. Седемте рилски езера): показваме целия район, не точка или края на дълга пътека
+      if (lm.radius) {
+        const dLat = lm.radius / 110570, dLng = lm.radius / (111320 * Math.cos(lm.at[1] * Math.PI / 180));
+        map.fitBounds([[lm.at[0] - dLng, lm.at[1] - dLat], [lm.at[0] + dLng, lm.at[1] + dLat]], { padding: padding(), maxZoom: 15, duration: 900, essential: true });
+      } else if (linked.length) map.fitBounds(EKO.bounds(pts), { padding: padding(), maxZoom: 14, duration: 900, essential: true });
       else map.easeTo({ center: lm.at, zoom: Math.max(map.getZoom(), 13), padding: padding(), duration: 900, essential: true });
     });
   }
+  // хижите в обхвата на район – добавят се в панела (списъкът с хижи идва при нужда)
+  function areaHuts(lm) {
+    const draw = (huts) => {
+      if (curLm !== lm || !huts || !huts.length) return;
+      const k0 = Math.cos(lm.at[1] * Math.PI / 180) * 111320, k1 = 110570, R = lm.radius * 1.15;
+      const near = huts.filter((h) => Math.hypot((h.at[0] - lm.at[0]) * k0, (h.at[1] - lm.at[1]) * k1) <= R);
+      if (!near.length || $('p-body').querySelector('.eko-area-huts')) return;
+      const box = document.createElement('div'); box.className = 'eko-area-huts';
+      box.innerHTML = '<h3>Хижи в района</h3>' + near.map((h, i) => '<button type="button" class="eko-area-hut" data-i="' + i + '"><span class="ic">' + HUT_ICON + '</span><span><b>' + esc(EKO.hutDisplayName(h.name)) + '</b>' + (h.ele ? '<small>' + h.ele + ' м</small>' : '') + '</span></button>').join('');
+      box.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && typeof window.__openHut === 'function') window.__openHut(near[Number(b.dataset.i)]); });
+      const rev = $('p-body').querySelector('[class*="review"]');   // преди оценките, ако ги има
+      if (rev && rev.parentNode === $('p-body')) $('p-body').insertBefore(box, rev); else $('p-body').appendChild(box);
+    };
+    if (typeof window.__getHuts === 'function') window.__getHuts().then(draw);
+  }
+  const HUT_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/></svg>';
   // keep=true: само нулира състоянието (следва избор на пътека или нов регион)
   function closeLandmark(keep) {
     curLm = null;
@@ -719,6 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
       EKO.setHuts(map, HUTS);
       if ($('q').value.trim().length >= 2 && !$('search-res').hidden && typeof window.__rerunSearch === 'function') window.__rerunSearch();
     }));
+    window.__getHuts = () => Promise.resolve(loadHuts()).then(() => HUTS);
     const hutZoom = () => { if (map.getZoom() >= 12) loadHuts(); };
     map.on('moveend', hutZoom); hutZoom();
     const fullHut = async (h) => {
@@ -746,6 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
       openLandmark(EKO.hutAsLm(h, near.map((t) => t.uuid)));
       track('select_hut', { hut_name: h.name });
     };
+    window.__openHut = (h) => openHut(h);
     map.on('click', (e) => {
       // хижа от OpenStreetMap, преди списъкът от базата да е дошъл → първо го взимаме
       if (!HUTS.length && map.getLayer('eko-huts') && map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['eko-huts'] }).length) {
@@ -848,7 +871,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.__rerunSearch = runSearch;
     /* ---------- предложения при празна търсачка: за да е ясно какво може да се търси ---------- */
-    const SUG_PLACES = ['Връх Ботев', 'Райското пръскало', 'Ивановски скални църкви', 'връх Мальовица (2729)', 'Крепост Червен'];
+    const SUG_PLACES = ['Седемте рилски езера', 'Връх Ботев', 'Райското пръскало', 'Ивановски скални църкви', 'връх Мальовица (2729)', 'Крепост Червен'];
     const SUG_TRAILS = ['Рай - в. Ботев', 'Кошов - Ивановски', 'Мальовица'];
     const NEAR_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
     function showSuggest() {

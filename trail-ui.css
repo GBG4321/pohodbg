@@ -214,3 +214,12 @@
 .eko-fit-ic{display:inline-flex;gap:2px}
 .eko-dir{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#E6F0EA;color:#2F6B4F;font-size:13.5px;font-weight:600;text-decoration:none}
 .eko-dir:hover{background:#D7E8DD}
+
+/* район: хижи в района (панел) */
+.eko-area-huts{margin:0 0 14px}
+.eko-area-huts h3{margin:0 0 6px}
+.eko-area-hut{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;color:#1C211E;cursor:pointer}
+.eko-area-hut:hover{background:#F2F4EF}
+.eko-area-hut .ic{flex:none;width:28px;height:28px;border-radius:999px;background:#7A4A1E;display:flex;align-items:center;justify-content:center}
+.eko-area-hut b{display:block;font-size:14px;font-weight:600}
+.eko-area-hut small{display:block;font-size:12.5px;color:#6B746E}
