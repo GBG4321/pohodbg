@@ -78,6 +78,17 @@ window.PLAN = (() => {
     if (to) c.push([to[0], to[1]]);
     return { c, ids, m, trails: names.filter((x, i) => names.indexOf(x) === i) };
   }
+  // колко от линията b лежи до ~40 м от линията a (за да не показваме почти еднакви варианти по успоредни трасета)
+  function alike(a, b) {
+    const pts = (c) => { const o = []; for (let i = 1; i < c.length; i++) { const n = Math.max(1, Math.floor(dist(c[i - 1], c[i]) / 30)); for (let k = 0; k < n; k++) o.push([c[i - 1][0] + (c[i][0] - c[i - 1][0]) * k / n, c[i - 1][1] + (c[i][1] - c[i - 1][1]) * k / n]); } return o; };
+    const P = pts(b), Q = pts(a), C = 0.0005, grid = new Map();
+    Q.forEach((q) => { const k = Math.floor(q[0] / C) + ':' + Math.floor(q[1] / C); (grid.get(k) || grid.set(k, []).get(k)).push(q); });
+    let hit = 0;
+    P.forEach((p) => { const gx = Math.floor(p[0] / C), gy = Math.floor(p[1] / C); let ok = false;
+      for (let i = -1; i <= 1 && !ok; i++) for (let j = -1; j <= 1 && !ok; j++) for (const q of grid.get((gx + i) + ':' + (gy + j)) || []) if (dist(p, q) < 40) { ok = true; break; }
+      if (ok) hit++; });
+    return P.length ? hit / P.length : 1;
+  }
   const lenOf = (g, ids) => ids.reduce((s, id) => s + g.E[id].w, 0);
   const shared = (g, a, b) => { const B = new Set(b); return a.reduce((s, id) => s + (B.has(id) ? g.E[id].w : 0), 0); };
   function snap(g, p, label) {
@@ -94,7 +105,8 @@ window.PLAN = (() => {
       const ids = pathTo(g, dijkstra(g, s, t, pen).P, s, t);
       if (!ids) break;
       const m = lenOf(g, ids);
-      if (!out.length || (m <= out[0].m * 1.6 && out.every((o) => shared(g, ids, o.ids) / m < 0.6))) out.push(toRoute(g, s, ids, a, b));
+      if (!out.length) out.push(toRoute(g, s, ids, a, b));
+      else if (m <= out[0].m * 1.6 && out.every((o) => shared(g, ids, o.ids) / m < 0.6)) { const r = toRoute(g, s, ids, a, b); if (out.every((o) => alike(o.c, r.c) < 0.7)) out.push(r); }
       ids.forEach((id) => { pen[id] *= 2.5; });
     }
     if (!out.length) throw Object.assign(new Error('none'), { msg: 'Тези точки не са свързани с маркираните маршрути на сайта.' });
@@ -119,9 +131,15 @@ window.PLAN = (() => {
     });
     opts2.sort((p, q) => p.score - q.score);
     const out = [];
-    for (const o of opts2) { if (out.length >= 3) break; if (out.every((q) => shared(g, o.ids, q.ids) / o.m < 0.7)) out.push(o); }
+    for (const o of opts2) {
+      if (out.length >= 3) break;
+      if (out.length && o.m < L * 0.5) continue;   // много по-къс от желаното – само ако няма друго
+      if (!out.every((q) => shared(g, o.ids, q.ids) / o.m < 0.7)) continue;
+      const r = Object.assign(toRoute(g, s, o.ids, a, a), { back: o.again > 0.35 });
+      if (out.every((q) => alike(q.c, r.c) < 0.7 || alike(r.c, q.c) < 0.7)) out.push(r);
+    }
     if (!out.length) throw Object.assign(new Error('none'), { msg: 'Не намерих кръгов маршрут по маркираните пътеки оттук.' });
-    return out.map((o) => Object.assign(toRoute(g, s, o.ids, a, a), { back: o.again > 0.35 }));
+    return out;
   }
   function statsOf(c) {
     let m = 0, up = 0, down = 0;
