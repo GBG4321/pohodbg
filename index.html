@@ -44,12 +44,12 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=p1">
+<link rel="stylesheet" href="trail-ui.css?v=s1">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=p3"></script>
+<script defer src="trail-ui.js?v=s1"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -277,7 +277,8 @@ h3{margin:0 0 6px;font-size:14px}
   #panel.expanded .more{margin-bottom:0}
   .maplibregl-ctrl-top-right{top:76px}
 }
-@media(min-width:601px){.grab{display:none}.p-min{display:none !important}.p-btns{display:contents}}
+@media(min-width:601px){.grab{display:none}.p-min{display:none !important}}
+.p-btns{display:flex;gap:8px;flex:none}
 </style>
 </head>
 <body class="loading">
@@ -341,6 +342,7 @@ h3{margin:0 0 6px;font-size:14px}
       <h2 id="p-name"></h2>
     </div>
     <div class="p-btns">
+    <button class="x p-share" type="button" id="p-share" aria-label="Сподели пътеката"></button>
     <button class="x p-min" type="button" id="p-min" aria-label="Скрий панела" aria-expanded="true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
     </button>
@@ -507,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('#panel .stats').style.display = lm ? 'none' : '';
     $('more').style.display = lm ? 'none' : '';
     $('p-gpx').style.display = lm ? 'none' : '';
+    $('p-share').style.display = lm ? 'none' : '';   // засега само за пътеки (те имат собствена страница)
     document.querySelector('#panel .p-foot').style.display = lm ? 'none' : '';   // без бутони за забележителност
     $('close').setAttribute('aria-label', lm ? 'Затвори' : 'Затвори пътеката');
   }
@@ -630,6 +633,13 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (curLm) map.easeTo({ center: curLm.at, padding: padding(), duration: 600, essential: true });
     });
   };
+  $('p-share').innerHTML = EKO.SHARE_SVG || '';
+  $('p-share').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const t = selected !== null ? TRAILS.find((x) => x.n === selected) : null; if (!t || !EKO.share) return;
+    const how = await EKO.share({ title: t.name + ' · Pohod.bg', text: t.name + ' – ' + t.km + ', ' + t.hours + ', ' + t.level.toLowerCase() + '. Карта, снимки и прогноза:', url: 'https://pohod.bg/pateki/' + encodeURIComponent(t.slug) });
+    track('share_trail', { trail_slug: t.slug, method: how });
+  });
   $('p-min').addEventListener('click', (e) => { e.stopPropagation(); setMini(!$('panel').classList.contains('mini')); track('panel_minimize', {}); });
   $('panel').addEventListener('click', (e) => { if ($('panel').classList.contains('mini') && !e.target.closest('button')) setMini(false); });
   $('close').addEventListener('click', () => { if (curLm) closeLandmark(); else select(null); });

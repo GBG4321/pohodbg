@@ -85,7 +85,7 @@ function trailPage(t, others) {
 <meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="/trail-ui.css?v=p1">`;
+<link rel="stylesheet" href="/trail-ui.css?v=s1">`;
 
   // кредит за снимка (линк → само домейна, rel=nofollow)
   const credit = (c) => {
@@ -133,6 +133,7 @@ function trailPage(t, others) {
   ${start ? `<a class="btn primary" id="nav" href="https://www.google.com/maps/dir/?api=1&amp;destination=${start[1]},${start[0]}" target="_blank" rel="noopener">Навигация до старта</a>` : ''}
   <a class="btn second" href="/#${encodeURIComponent(t.slug)}">Отвори на голямата карта</a>
   <button class="btn second" type="button" id="gpx">Свали GPX</button>
+  <button class="btn second" type="button" id="share">Сподели</button>
 </div>
 <div id="pass">${passBlock}</div>
 <div id="wx"></div>
@@ -150,7 +151,7 @@ ${sourcesBlock(t.sources)}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=p3"></script>
+<script src="/trail-ui.js?v=s1"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -167,6 +168,11 @@ ${sourcesBlock(t.sources)}
     const wx = document.getElementById('wx'); wx.innerHTML = EKO.forecastHtml().replace('<h3>', '<h2>').replace('</h3>', '</h2>');
     EKO.loadForecast(wx, { coords: D.coords });
   }
+  document.getElementById('share')?.addEventListener('click', async () => {
+    if (!EKO.share) return;
+    const how = await EKO.share({ title: D.name + ' · Pohod.bg', text: D.name + ' – карта, снимки и прогноза:', url: location.origin + location.pathname });
+    track('share_trail', { trail_slug: D.slug, method: how, page: 'trail' });
+  });
   document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));
   document.getElementById('gpx').addEventListener('click', () => {
     const pts = D.coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('');
