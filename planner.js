@@ -2,7 +2,7 @@
 // получаваш до 3 варианта по пътеките (OpenRouteService, профил „туризъм пеша“, alternative_routes),
 // всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
-  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8;
+  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8, lastErr = '';
   const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
   const ACC = '#E0662B';
@@ -11,26 +11,18 @@ window.PLAN = (() => {
 
   /* ---------- маршрути ---------- */
   async function fetchRoutes(a, b) {
-    const key = (window.EKO_CONFIG || {}).ORS_KEY;
-    if (!key) throw new Error('no-key');
-    const body = { coordinates: [[a[0], a[1]], [b[0], b[1]]], elevation: true, instructions: false };
-    if (dist(a, b) < 95000) body.alternative_routes = { target_count: 3, share_factor: 0.6, weight_factor: 1.8 };
-    const r = await fetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
-      method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error('ors-' + r.status);
+    const body = { coordinates: [[a[0], a[1]], [b[0], b[1]]] };
+    if (dist(a, b) < 95000) body.alternative_routes = true;
+    const r = await fetch('/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) { lastErr = r.status + ' ' + (await r.text()).slice(0, 200); throw new Error('ors-' + r.status); }
     return (await r.json()).features.map((f) => f.geometry.coordinates);
   }
   // кръгов маршрут: OpenRouteService round_trip с желана дължина; 3 различни варианта (seed)
   async function fetchLoops(a, km) {
-    const key = (window.EKO_CONFIG || {}).ORS_KEY;
-    if (!key) throw new Error('no-key');
     const one = async (seed) => {
-      const r = await fetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
-        method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ coordinates: [[a[0], a[1]]], elevation: true, instructions: false, options: { round_trip: { length: Math.round(km * 1000), points: 4, seed } } })
-      });
-      if (!r.ok) throw new Error('ors-' + r.status);
+      const r = await fetch('/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coordinates: [[a[0], a[1]]], round_trip: { length: Math.round(km * 1000), seed } }) });
+      if (!r.ok) { lastErr = r.status + ' ' + (await r.text()).slice(0, 200); throw new Error('ors-' + r.status); }
       return (await r.json()).features[0].geometry.coordinates;
     };
     const res = await Promise.allSettled([1, 2, 3].map(one));
@@ -67,7 +59,7 @@ window.PLAN = (() => {
       const rs = loop ? await fetchLoops(A, loopKm) : await fetchRoutes(A, B);
       routes = rs.map((c) => ({ c, s: statsOf(c), via: viaOf(c), loop })).sort((x, y) => x.s.hours - y.s.hours);
     } catch (e) {
-      failed = true; const c = [[A[0], A[1]], [B[0], B[1]]]; routes = [{ c, s: statsOf(c), via: [], line: true }];
+      failed = true; console.warn('Планирай маршрут:', lastErr || e); const c = [[A[0], A[1]], [B[0], B[1]]]; routes = [{ c, s: statsOf(c), via: [], line: true }];
     }
     busy = false; if (sel >= routes.length) sel = 0;
     draw(); render(); fit();
