@@ -1212,7 +1212,7 @@ window.EKO = (() => {
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Как да стигна до началото</a>';
   }
   function infoHtml(t) {
-    let h = '<div class="eko-fit-row">' + seasonHtml(t) + directionsHtml(t) + '</div>' + markingHtml(t);
+    let h = '<div class="eko-fit-row">' + seasonHtml(t) + '</div>' + markingHtml(t);   // навигацията до старта е бутонът долу в панела
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
     if (t.see) h += '<div><h3>Какво ще видиш</h3><p>' + esc(t.see) + '</p></div>';
