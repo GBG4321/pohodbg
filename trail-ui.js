@@ -530,6 +530,18 @@ window.EKO = (() => {
     if (map.__hutSel) setHutSel(map, map.__hutSel);
     // слоят от OpenStreetMap остава видим – нито една хижа от картата не изчезва (иконките съвпадат по място)
   }
+  // очертава район (забележителност с radius) и избелява всичко около него; null – маха
+  function setArea(map, lm) {
+    const src = map.getSource('eko-area'); if (!src) return;
+    if (!lm || !lm.radius) { src.setData({ type: 'FeatureCollection', features: [] }); return; }
+    const [lng, lat] = lm.at, R = lm.radius, k0 = 111320 * Math.cos(lat * Math.PI / 180), ring = [];
+    for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; ring.push([lng + (R * Math.cos(a)) / k0, lat + (R * Math.sin(a)) / 110570]); }
+    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    src.setData({ type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: { p: 'mask' }, geometry: { type: 'Polygon', coordinates: [world, ring.slice().reverse()] } },
+      { type: 'Feature', properties: { p: 'ring' }, geometry: { type: 'LineString', coordinates: ring } }
+    ] });
+  }
   // показва избраната хижа (обект от списъка на setHuts) при всеки мащаб; null – скрива
   function setHutSel(map, h) {
     map.__hutSel = h || null;
@@ -560,6 +572,12 @@ window.EKO = (() => {
       coordinates: [[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]] } } });
     map.addLayer({ id: 'eko-dim', type: 'fill', source: 'eko-world',
       paint: { 'fill-color': '#7C817D', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 400 } } }, below);
+    // район (напр. Седемте рилски езера): всичко извън кръга се избелява, а кръгът се очертава
+    map.addSource('eko-area', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'eko-area-mask', type: 'fill', source: 'eko-area', filter: ['==', ['get', 'p'], 'mask'],
+      paint: { 'fill-color': '#F4F6F2', 'fill-opacity': 0.62 } }, below);
+    map.addLayer({ id: 'eko-area-line', type: 'line', source: 'eko-area', filter: ['==', ['get', 'p'], 'ring'],
+      layout: { 'line-join': 'round' }, paint: { 'line-color': '#2F6B4F', 'line-width': 2.5, 'line-dasharray': [2, 1.6], 'line-opacity': 0.9 } }, below);
     map.addSource('eko-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // вид "маркировка" като на туристическа карта: плътен цвят, насечен от тънки тъмни чертички, с лек тъмен кант
     const sel = (on, off) => ['case', ['boolean', ['feature-state', 'selected'], false], on, off];
@@ -1324,5 +1342,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

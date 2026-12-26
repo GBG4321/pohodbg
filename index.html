@@ -49,7 +49,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=a20"></script>
+<script defer src="trail-ui.js?v=a21"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -486,6 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selected !== null) select(null);
     curLm = lm;
     if (EKO.setHutSel) EKO.setHutSel(map, lm.hut || null);
+    if (EKO.setArea) EKO.setArea(map, lm.radius ? lm : null);
     const linked = TRAILS.filter((t) => lm.trails.includes(t.uuid));
     EKO.setTrails(map, TRAILS);                 // свързаните пътеки се виждат, дори да са извън избрания регион
     EKO.setFocus(map, linked.map((t) => t.n));
@@ -535,6 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function closeLandmark(keep) {
     curLm = null;
     if (EKO.setHutSel) EKO.setHutSel(map, null);
+    if (EKO.setArea) EKO.setArea(map, null);
     panelMode('trail');
     if (lmMarkers) lmMarkers.focus(null);
     if (keep) return;
