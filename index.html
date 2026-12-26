@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=9"></script>
+<script defer src="planner.js?v=10"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s2"></script>
 <script defer src="huts.js"></script>
@@ -515,7 +515,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const mapReady = new Promise((res) => map.on('load', res));
   mapReady.then(() => {
     if (!window.PLAN) return;
-    PLAN.init({ map, track, padding, trails: () => TRAILS, places: () => (window.__places ? window.__places() : []),
+    PLAN.init({ map, track, padding, trails: () => TRAILS, focus: (ns) => { try { EKO.setFocus(map, ns); } catch (e) {} }, places: () => (window.__places ? window.__places() : []),
       onStart: () => { if (window.__getHuts) window.__getHuts(); if (curLm) closeLandmark(); else if (selected !== null) select(null); $('search-res').hidden = true; toggleFilter(false); } });
   });
 

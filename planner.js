@@ -70,13 +70,13 @@ window.PLAN = (() => {
     return ids.reverse();
   }
   function toRoute(g, s, ids, from, to) {
-    const c = [[from[0], from[1]], [g.X[s], g.Y[s]]]; let n = s, m = 0; const names = [];
+    const c = [[from[0], from[1]], [g.X[s], g.Y[s]]]; let n = s, m = 0; const names = [], tn = new Set();
     ids.forEach((id) => {
       const e = g.E[id]; n = e.u === n ? e.v : e.u; c.push([g.X[n], g.Y[n]]); m += e.w;
-      if (e.t >= 0) { const nm = g.T[e.t].name; if (names[names.length - 1] !== nm) names.push(nm); }
+      if (e.t >= 0) { tn.add(g.T[e.t].n); const nm = g.T[e.t].name; if (names[names.length - 1] !== nm) names.push(nm); }
     });
     if (to) c.push([to[0], to[1]]);
-    return { c, ids, m, trails: names.filter((x, i) => names.indexOf(x) === i) };
+    return { c, ids, m, tn: [...tn], trails: names.filter((x, i) => names.indexOf(x) === i) };
   }
   // колко от линията b лежи до ~40 м от линията a (за да не показваме почти еднакви варианти по успоредни трасета)
   function alike(a, b) {
@@ -172,7 +172,7 @@ window.PLAN = (() => {
     try {
       const loop = isLoop();
       const rs = loop ? routesLoop(A) : routesAB(A, B);
-      routes = rs.map((r) => ({ c: r.c, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, loop, back: r.back }));
+      routes = rs.map((r) => ({ c: r.c, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, tn: r.tn, loop, back: r.back }));
       if (!loop) routes.sort((x, y) => x.s.km - y.s.km);
     } catch (e) {
       failed = true; warnMsg = e.msg || 'Не успях да намеря маршрут по маркираните пътеки.'; if (!e.msg) console.warn('Планирай маршрут:', e);
@@ -190,6 +190,8 @@ window.PLAN = (() => {
 
   /* ---------- карта ---------- */
   function draw() {
+    // избраният вариант: неговите пътеки изпъкват, другите и околността се затъмняват
+    if (opts.focus) { const r = active && routes[sel]; opts.focus(r && r.tn && r.tn.length ? r.tn : null); }
     const src = map && map.getSource('plan-route'); if (!src) return;
     src.setData({ type: 'FeatureCollection', features: routes.map((r, i) => ({ type: 'Feature', properties: { i, s: i === sel ? 1 : 0, line: r.line ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.c.map((p) => [p[0], p[1]]) } })) });
   }
@@ -248,7 +250,7 @@ window.PLAN = (() => {
     const kw = (q.match(/^(връх|вр\.|хижа|х\.|заслон|з\.)\s*/) || [])[1];
     const want = kw ? ({ 'вр.': 'връх', 'х.': 'хижа', 'з.': 'заслон' }[kw] || kw) : null;
     const nq = norm(q);
-    const score = (p) => (p.name.toLowerCase().startsWith(q) ? 0 : norm(p.name).startsWith(nq) ? 1 : 2) * 2 + (p.major ? 0 : 1);
+    const score = (p) => (p.name.toLowerCase() === q || norm(p.name) === nq ? -1 : p.name.toLowerCase().startsWith(q) ? 0 : norm(p.name).startsWith(nq) ? 1 : 2) * 2 + (p.major ? 0 : 1);
     const list = (opts.places ? opts.places() : [])
       .filter((p) => (!want || p.kind.toLowerCase() === want) && (norm(p.name).startsWith(nq) || norm(p.name).includes(' ' + nq) || p.name.toLowerCase().includes(q)))
       .sort((x, y) => score(x) - score(y)).slice(0, 7);
@@ -310,10 +312,10 @@ window.PLAN = (() => {
     const addLayers = () => {
       if (map.getSource('plan-route')) return;
       map.addSource('plan-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'plan-alt', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 0], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#8A6F5C', 'line-width': 4, 'line-opacity': 0.55 } });
-      map.addLayer({ id: 'plan-case', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 1], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9, 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'plan-alt', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 0], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#8A6F5C', 'line-width': 4, 'line-opacity': 0.35, 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'plan-case', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 1], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ACC, 'line-width': 14, 'line-opacity': 0.28, 'line-blur': 1 } });
       map.addLayer({ id: 'plan-line', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 1], layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': ACC, 'line-width': 5, 'line-dasharray': ['case', ['==', ['get', 'line'], 1], ['literal', [1.5, 1.5]], ['literal', [1, 0]]] } });
+        paint: { 'line-color': ACC, 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [2, 2] } });
       map.addLayer({ id: 'plan-hit', type: 'line', source: 'plan-route', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0 } });
     };
     try { addLayers(); } catch (e) { map.once('idle', addLayers); }
