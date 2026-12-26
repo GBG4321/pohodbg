@@ -710,11 +710,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     /* ---------- търсачка: първо мястото (връх, забележителност, хижа), после маршрутите до него, после всичко останало ---------- */
-    const STOP = new Set(['връх', 'вр', 'в', 'хижа', 'х', 'заслон', 'з', 'екопътека', 'екомаршрут', 'маршрут', 'маршрути', 'пътека', 'до', 'на', 'от', 'за', 'през', 'по', 'и', 'с', 'м', 'местност', 'кв', 'гр']);
-    const words = (x) => String(x || '').toLowerCase().replace(/ѝ/g, 'и').replace(/[„“"'«».,;:()!?–—\-\/]+/g, ' ').split(/\s+/).filter(Boolean);
-    const qTokens = (q) => { const all = words(q); const t = all.filter((w) => !STOP.has(w)); return t.length ? t : all; };
+    // кирилица и латиница (шльокавица) се свеждат до един общ запис: "raiskoto pruskalo", "rajskoto pr1skalo", "Райското" → едно и също
+    const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: '@', ь: '', ю: 'yu', я: 'ya', ѝ: 'i', э: 'e', ы: 'i' };
+    const canon = (w) => w.replace(/[а-яѝэы]/g, (c) => CYR[c] ?? c)
+      .replace(/x/g, 'h').replace(/w/g, 'v').replace(/q/g, 'ya').replace(/1/g, '@')
+      .replace(/sh/g, '6').replace(/ch/g, '4').replace(/zh/g, 'j').replace(/t[sz]/g, 'c')
+      .replace(/iy/g, 'y').replace(/[ji]a/g, 'ya').replace(/[ji]u/g, 'yu').replace(/[yj](?![aeiou@])/g, 'i');
+    // "ъ" се пише и като a, u, y, i; "ч" понякога и като c
+    const A = 'a@uyi', ceq = (n, q) => n === q || (n === '4' && q === 'c') || ((n === '@' || q === '@') && A.includes(n) && A.includes(q));
+    const wStarts = (x, t) => t.length <= x.length && [...t].every((c, i) => ceq(x[i], c));
+    const wEq = (x, t) => x.length === t.length && wStarts(x, t);
+    const stopKey = (w) => w.replace(/[@u]/g, 'a');
+    const STOP = new Set(['връх', 'вр', 'в', 'хижа', 'х', 'заслон', 'з', 'екопътека', 'екомаршрут', 'маршрут', 'маршрути', 'пътека', 'до', 'на', 'от', 'за', 'през', 'по', 'и', 'с', 'м', 'местност', 'кв', 'гр'].map((w) => stopKey(canon(w))));
+    const isStop = (w) => STOP.has(stopKey(w));
+    const words = (x) => String(x || '').toLowerCase().replace(/[„“"'«».,;:()!?–—\-\/]+/g, ' ').split(/\s+/).filter(Boolean).map(canon).filter(Boolean);
+    const qTokens = (q) => { const all = words(q); const t = all.filter((w) => !isStop(w)); return t.length ? t : all; };
     // всяка дума от търсенето да е начало на дума от името
-    const matches = (name, toks) => { const w = words(name); return toks.every((t) => w.some((x) => x.startsWith(t))); };
+    const matches = (name, toks) => { const w = words(name); return toks.every((t) => w.some((x) => wStarts(x, t))); };
     const placeList = () => {
       const huts = HUTS.length ? HUTS : (window.EKO_HUTS || []).map((h) => Object.assign({ kind: 'hut' }, h));
       return [...LMS.map((lm) => ({ type: 'lm', name: lm.name, lm })), ...huts.map((h) => ({ type: 'hut', name: EKO.hutDisplayName(h.name), h }))];
@@ -745,7 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // точните съвпадения на думата ("Ботев") преди частичните ("Ботево"); забележителностите преди хижите
       // + думите като "хижа"/"връх" от търсенето също дават предимство ("хижа Рай" → Хижа Рай преди „къща Рай“)
       const raw = words(q);
-      const exact = (name) => { const w = words(name); return toks.filter((t) => w.includes(t)).length * 2 + raw.filter((t) => STOP.has(t) && w.includes(t)).length; };
+      const exact = (name) => { const w = words(name); return toks.filter((t) => w.some((x) => wEq(x, t))).length * 2 + raw.filter((t) => isStop(t) && w.some((x) => wEq(x, t))).length; };
       srPlaces = placeList().filter((p) => matches(p.name, toks) && inArea(p.type === 'lm' ? p.lm.at : p.h.at))
         .sort((a, b) => exact(b.name) - exact(a.name) || (a.type === 'lm' ? 0 : 1) - (b.type === 'lm' ? 0 : 1) || a.name.length - b.name.length).slice(0, 4);
       const scope = [region !== 'all' ? regionInfo(region).name : null, ...levels].filter(Boolean);
