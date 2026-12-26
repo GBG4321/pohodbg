@@ -439,6 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function openLandmark(lm) {
     if (selected !== null) select(null);
     curLm = lm;
+    EKO.setHutSel(map, lm.hut || null);
     const linked = TRAILS.filter((t) => lm.trails.includes(t.uuid));
     EKO.setTrails(map, TRAILS);                 // свързаните пътеки се виждат, дори да са извън избрания регион
     EKO.setFocus(map, linked.map((t) => t.n));
@@ -466,6 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // keep=true: само нулира състоянието (следва избор на пътека или нов регион)
   function closeLandmark(keep) {
     curLm = null;
+    EKO.setHutSel(map, null);
     panelMode('trail');
     if (lmMarkers) lmMarkers.focus(null);
     if (keep) return;

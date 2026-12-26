@@ -518,8 +518,22 @@ window.EKO = (() => {
         'text-font': font, 'text-size': 11, 'text-offset': [0, 1.75], 'text-anchor': 'top', 'text-optional': true });
       map.addLayer({ id: 'eko-huts-db', type: 'symbol', source: 'eko-hut-data', minzoom: 14, layout,   // както преди: хижите от картата се появяват от мащаб 14
         paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
+      // отворената хижа се вижда при всеки мащаб (напр. след избор от търсачката, когато картата е по-далеч от 14)
+      const selLayout = Object.assign({}, layout, { 'icon-size': 1.7 });
+      if (font) Object.assign(selLayout, { 'text-field': ['get', 'name'], 'text-allow-overlap': false });
+      map.addLayer({ id: 'eko-huts-sel', type: 'symbol', source: 'eko-hut-data', maxzoom: 14, filter: ['==', ['get', 'i'], -1], layout: selLayout,
+        paint: { 'text-color': '#5A3A18', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.4 } });
     }
+    map.__hutList = list;
+    if (map.__hutSel) setHutSel(map, map.__hutSel);
     // слоят от OpenStreetMap остава видим – нито една хижа от картата не изчезва (иконките съвпадат по място)
+  }
+  // показва избраната хижа (обект от списъка на setHuts) при всеки мащаб; null – скрива
+  function setHutSel(map, h) {
+    map.__hutSel = h || null;
+    if (!map.getLayer('eko-huts-sel')) return;
+    const i = h && map.__hutList ? map.__hutList.indexOf(h) : -1;
+    map.setFilter('eko-huts-sel', ['==', ['get', 'i'], i]);
   }
   function addHuts(map) {
     const style = map.getStyle() || {}, layers = style.layers || [];
@@ -1295,5 +1309,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
