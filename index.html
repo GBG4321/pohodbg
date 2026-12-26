@@ -671,12 +671,23 @@ document.addEventListener('DOMContentLoaded', () => {
     EKO.addLayers(map);
     // хижа от картата, за която има информация (huts.js) → панел; иначе кликът е за пътеката отдолу
     // хижите от базата (таблица huts); докато ги няма – слоят от OpenStreetMap + huts.js
-    let HUTS = [];
-    sb.from('huts').select('*').eq('status', 'published').then(({ data, error }) => {
-      if (error || !data || !data.length) return;
+    // хижите не се теглят при отваряне на сайта: списъкът (само име, тип, място, височина) идва чак при приближаване,
+    // търсене или клик на хижа, а пълното описание и снимките – чак когато се отвори конкретната хижа
+    let HUTS = [], hutsReq = null;
+    const loadHuts = () => hutsReq || (hutsReq = sb.from('huts').select('id,slug,osm_id,name,kind,lng,lat,elevation').eq('status', 'published').then(({ data, error }) => {
+      if (error || !data || !data.length) { hutsReq = null; return; }
       HUTS = data.map(EKO.hutFromRow);
       EKO.setHuts(map, HUTS);
-    });
+      if ($('q').value.trim().length >= 2 && !$('search-res').hidden && typeof window.__rerunSearch === 'function') window.__rerunSearch();
+    }));
+    const hutZoom = () => { if (map.getZoom() >= 12) loadHuts(); };
+    map.on('moveend', hutZoom); hutZoom();
+    const fullHut = async (h) => {
+      if (h._full || !h.id) return h;
+      const { data } = await sb.from('huts').select('*').eq('id', h.id).maybeSingle();
+      if (data) Object.assign(h, EKO.hutFromRow(data), { _full: true });
+      return h;
+    };
     const hutFromEvent = (e) => {
       const box = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
       if (HUTS.length && map.getLayer('eko-huts-db')) {
@@ -689,13 +700,22 @@ document.addEventListener('DOMContentLoaded', () => {
       // хижа от OpenStreetMap – най-близката от базата (до 300 м), иначе от huts.js
       return (HUTS.length && EKO.hutAt(f.geometry.coordinates, 300, HUTS)) || EKO.hutAt(f.geometry.coordinates, 500);
     };
-    const openHut = (h) => {
+    const openHut = async (h) => {
+      try { await fullHut(h); } catch (err) { console.error(err); }
       const k0 = Math.cos(h.at[1] * Math.PI / 180) * 111320, k1 = 110570;
       const near = TRAILS.filter((t) => t.coords.some((c) => ((c[0] - h.at[0]) * k0) ** 2 + ((c[1] - h.at[1]) * k1) ** 2 < 400 * 400));
       openLandmark(EKO.hutAsLm(h, near.map((t) => t.uuid)));
       track('select_hut', { hut_name: h.name });
     };
-    map.on('click', (e) => { const h = hutFromEvent(e); if (h) { e.preventDefault(); openHut(h); } });
+    map.on('click', (e) => {
+      // хижа от OpenStreetMap, преди списъкът от базата да е дошъл → първо го взимаме
+      if (!HUTS.length && map.getLayer('eko-huts') && map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['eko-huts'] }).length) {
+        e.preventDefault();
+        Promise.resolve(loadHuts()).then(() => { const h = hutFromEvent(e); if (h) openHut(h); });
+        return;
+      }
+      const h = hutFromEvent(e); if (h) { e.preventDefault(); openHut(h); }
+    });
     let hutCur = false;
     if (!window.matchMedia || window.matchMedia('(hover: hover)').matches) map.on('mousemove', (e) => { const on = !!hutFromEvent(e); if (on) map.getCanvas().style.cursor = 'pointer'; else if (hutCur) map.getCanvas().style.cursor = ''; hutCur = on; });
     map.on('click', 'eko-hit', (e) => { if (e.defaultPrevented || hutFromEvent(e)) return; select(EKO.trailN(e.features[0])); });
@@ -802,8 +822,8 @@ document.addEventListener('DOMContentLoaded', () => {
       track('logo_home', {});
     });
     let srTimer = null;
-    $('q').addEventListener('input', () => { clearTimeout(srTimer); srTimer = setTimeout(runSearch, 120); });
-    $('q').addEventListener('focus', () => { toggleMenu(false); toggleFilter(false); if ($('q').value.trim().length >= 2) runSearch(); });
+    $('q').addEventListener('input', () => { loadHuts(); clearTimeout(srTimer); srTimer = setTimeout(runSearch, 120); });
+    $('q').addEventListener('focus', () => { loadHuts(); toggleMenu(false); toggleFilter(false); if ($('q').value.trim().length >= 2) runSearch(); });
     function closeSearch() { $('search-res').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }
     function pickResult(el) {
       if (!el) return;
