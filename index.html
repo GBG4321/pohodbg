@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=2"></script>
+<script defer src="planner.js?v=3"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s2"></script>
 <script defer src="huts.js"></script>
@@ -169,20 +169,37 @@ h3{margin:0 0 6px;font-size:14px}
 .search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
 .search-res[hidden]{display:none}
 /* Планирай маршрут */
-.plan{position:absolute;left:16px;top:84px;z-index:5;width:340px;max-width:calc(100vw - 32px);padding:14px 16px 16px;border-radius:18px}
+.plan{position:absolute;left:16px;top:84px;z-index:5;width:360px;max-width:calc(100vw - 32px);max-height:calc(100% - 110px);overflow-y:auto;padding:14px 16px 16px;border-radius:18px}
 .plan[hidden]{display:none}
-.plan-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plan-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .plan-head b{font-size:17px}
-.plan-hint{margin:6px 0 10px;font-size:13.5px;color:var(--muted)}
-.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
-.plan-stats[hidden]{display:none}
-.plan-stats div{padding:8px 10px;border-radius:12px;background:var(--soft)}
-.plan-stats span{display:block;font-size:11.5px;color:var(--muted)}
-.plan-stats b{font-size:14.5px}
-.plan-warn{margin:0 0 10px;font-size:12.5px;color:#8A5A00}
+.plan-ins{position:relative;display:flex;flex-direction:column;gap:6px;padding-right:40px}
+.plan-in{display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;border-radius:12px;background:var(--soft)}
+.plan-in input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);outline:none}
+.plan-in:has(input.pick){box-shadow:inset 0 0 0 1.5px #E0662B;background:#fff}
+.plan-in .dot{flex:none;width:22px;height:22px;border-radius:999px;color:#fff;font:700 11px/22px system-ui,sans-serif;text-align:center;background:#2F6B4F}
+.plan-in .dot.end{background:#1C211E}
+.plan-swap{position:absolute;right:0;top:27px;width:34px;height:34px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+.plan-swap:disabled{opacity:.4}
+.plan-sug{position:absolute;left:0;right:40px;z-index:3;padding:6px;border-radius:14px;max-height:260px;overflow-y:auto}
+.plan-sug[hidden]{display:none}
+.plan-sug button{display:block;width:100%;padding:8px 10px;border:0;border-radius:10px;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.plan-sug button:hover{background:var(--soft)}
+.plan-sug b{display:block;font-size:14px;font-weight:600}
+.plan-sug small{font-size:12px;color:var(--muted)}
+.plan-hint{margin:10px 0 0;font-size:13.5px;color:var(--muted)}
+.plan-hint[hidden]{display:none}
+.plan-opts{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}
+.plan-opt{display:flex;flex-direction:column;gap:2px;width:100%;padding:9px 12px;border:1.5px solid transparent;border-radius:12px;background:var(--soft);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.plan-opt.on{border-color:#E0662B;background:#fff}
+.plan-opt b{font-size:14.5px}
+.plan-opt b i{font-style:normal;font-size:11.5px;font-weight:700;color:#2F6B4F;margin-left:4px}
+.plan-opt .m{font-size:13.5px}
+.plan-opt .v{font-size:12.5px;color:var(--muted)}
+.plan-warn{margin:8px 0 0;font-size:12.5px;color:#8A5A00}
 .plan-warn[hidden]{display:none}
-.plan-btns{display:grid;grid-template-columns:repeat(4,auto);gap:6px}
-.plan-btns .btn{min-height:40px;padding:0 10px;font-size:13.5px}
+.plan-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.plan-btns .btn{min-height:42px;font-size:14px}
 .plan-btns .btn:disabled{opacity:.45}
 .plan-pt{width:26px;height:26px;border-radius:999px;background:#E0662B;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3);color:#fff;font:700 12px/21px system-ui,sans-serif;text-align:center;cursor:grab}
 .plan-pt.start{background:#2F6B4F}
@@ -192,7 +209,7 @@ body.planning #panel{display:none !important}
 body.planning .plan-ctrl{color:#E0662B}
 @media(max-width:600px){
   .plan{left:0;right:0;top:auto;bottom:0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
-  .plan-btns .btn{padding:0 6px;font-size:13px}
+  .plan{max-height:62%}
 }
 /* бутон (i) и прозорец „За сайта“ */
 .info-btn{width:30px;height:30px;border-radius:999px;border:0;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#1C211E}
@@ -399,17 +416,17 @@ body.planning .plan-ctrl{color:#E0662B}
 <!-- Планирай маршрут -->
 <section class="plan card" id="plan" hidden aria-label="Планиране на маршрут">
   <div class="plan-head"><b>Планирай маршрут</b><button class="x" type="button" id="plan-close" aria-label="Затвори планирането"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
-  <p class="plan-hint"></p>
-  <div class="plan-stats" hidden>
-    <div><span>Дължина</span><b data-k="km"></b></div>
-    <div><span>Време</span><b data-k="t"></b></div>
-    <div><span>Денивелация</span><b data-k="el"></b></div>
+  <div class="plan-ins">
+    <label class="plan-in"><span class="dot start">С</span><input id="plan-a" type="text" placeholder="Откъде? напр. хижа Мальовица" autocomplete="off"></label>
+    <label class="plan-in"><span class="dot end">Ф</span><input id="plan-b" type="text" placeholder="Докъде? напр. връх Мальовица" autocomplete="off"></label>
+    <button type="button" class="plan-swap" id="plan-swap" aria-label="Размени началото и края" title="Размени"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/></svg></button>
+    <div class="plan-sug card" id="plan-sug" hidden></div>
   </div>
-  <p class="plan-warn" hidden>Част от маршрута е права линия – там не намерих пътека.</p>
+  <p class="plan-hint" id="plan-hint"></p>
+  <div class="plan-opts" id="plan-opts"></div>
+  <p class="plan-warn" id="plan-warn" hidden>Не успях да намеря пътека – показвам права линия. Опитай с точки по-близо до пътеките.</p>
   <div class="plan-btns">
-    <button type="button" class="btn second" id="plan-undo">Отмени</button>
-    <button type="button" class="btn second" id="plan-clear">Изчисти</button>
-    <button type="button" class="btn second" id="plan-gpx">GPX</button>
+    <button type="button" class="btn second" id="plan-gpx">Свали GPX</button>
     <button type="button" class="btn primary" id="plan-share">Сподели</button>
   </div>
 </section>
@@ -495,8 +512,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const mapReady = new Promise((res) => map.on('load', res));
   mapReady.then(() => {
     if (!window.PLAN) return;
-    PLAN.init({ map, track, padding,
-      onStart: () => { if (curLm) closeLandmark(); else if (selected !== null) select(null); $('search-res').hidden = true; toggleFilter(false); } });
+    PLAN.init({ map, track, padding, places: () => (window.__places ? window.__places() : []),
+      onStart: () => { if (window.__getHuts) window.__getHuts(); if (curLm) closeLandmark(); else if (selected !== null) select(null); $('search-res').hidden = true; toggleFilter(false); } });
   });
 
   function padding() {
@@ -957,6 +974,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const huts = HUTS.length ? HUTS : (window.EKO_HUTS || []).map((h) => Object.assign({ kind: 'hut' }, h));
       return [...LMS.map((lm) => ({ type: 'lm', name: lm.name, kw: (EKO.LANDMARK[lm.kind] || {}).name || '', lm })), ...huts.map((h) => ({ type: 'hut', name: EKO.hutDisplayName(h.name), kw: h.kind === 'shelter' ? 'заслон' : 'хижа', h }))];
     };
+    // места за „Планирай маршрут“: забележителности (известните с предимство) и хижи
+    window.__places = () => placeList().map((p) => ({ name: p.name, at: p.type === 'lm' ? p.lm.at : p.h.at,
+      kind: p.type === 'lm' ? (EKO.LANDMARK[p.lm.kind] || {}).name || '' : (p.h.kind === 'shelter' ? 'Заслон' : 'Хижа'),
+      major: p.type === 'lm' ? !(p.lm.kind === 'peak' && !(p.lm.gallery && p.lm.gallery.length)) : true }));
     const PEAK_SVG = EKO.LANDMARK.peak.svg;
     const HUT_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/></svg>';
     const nearTrails = (at, m) => {
