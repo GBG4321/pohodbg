@@ -851,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
         box.innerHTML = (scope.length ? '<p class="sr-scope">Само в: <b>' + esc(scope.join(', ')) + '</b></p>' : '') +
           '<p class="sr-h">Най-близо до теб</p>' +
           (rows[0].d > 100 ? '<p class="sr-note">Най-близките пътеки са на над 100 км от теб.</p>' : '') +
-          rows.map((r) => trailRow(r.t).replace('<small>', '<small><b class="sr-dist">' + fmtD(r.d) + ' оттук</b> · ')).join('');
+          rows.map((r) => trailRow(r.t).replace('<small>', '<small><span class="sr-dist">' + fmtD(r.d) + ' оттук</span> · ')).join('');
         box.hidden = false; box.scrollTop = 0; $('q').setAttribute('aria-expanded', 'true');
         // ти + най-близките няколко начала на екрана (след камерата на бутона)
         const pts = [at, ...rows.slice(0, 4).map((r) => r.t.coords[0])];
