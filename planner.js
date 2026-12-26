@@ -2,7 +2,7 @@
 // получаваш до 3 варианта САМО по маркираните маршрути от картата (граф от трасетата им),
 // всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
-  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8, warnMsg = '';
+  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', warnMsg = '';
   const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
   const ACC = '#E0662B';
@@ -113,34 +113,35 @@ window.PLAN = (() => {
     return out;
   }
   // кръгов: тръгваш по най-краткия път до далечна точка и се връщаш по друг път (ребрата на отиването са „скъпи“)
-  function routesLoop(a, km) {
-    const g = graph(), s = snap(g, a, 'началото'), L = km * 1000;
+  function routesLoop(a) {
+    const g = graph(), s = snap(g, a, 'началото');
     const { D, P } = dijkstra(g, s, -1);
     const cand = [];
-    for (let n = 0; n < g.X.length; n++) if (D[n] > L * 0.2 && D[n] < L * 0.6 && g.adj[n].length !== 2) cand.push(n);
-    cand.sort((x, y) => Math.abs(D[x] - L * 0.42) - Math.abs(D[y] - L * 0.42));
+    for (let n = 0; n < g.X.length; n++) if (D[n] > 700 && D[n] < 15000 && g.adj[n].length !== 2) cand.push(n);
+    cand.sort((x, y) => D[x] - D[y]);
     const picked = [];
-    for (const n of cand) { if (picked.length >= 40) break; if (picked.every((m) => dist([g.X[n], g.Y[n]], [g.X[m], g.Y[m]]) > 300)) picked.push(n); }
-    const opts2 = [];
+    for (const n of cand) { if (picked.length >= 60) break; if (picked.every((m) => dist([g.X[n], g.Y[n]], [g.X[m], g.Y[m]]) > 300)) picked.push(n); }
+    const all = [];
     picked.forEach((x) => {
       const go = pathTo(g, P, s, x); if (!go) return;
       const pen = new Float64Array(g.E.length).fill(1); go.forEach((id) => { pen[id] = 20; });
       const back = pathTo(g, dijkstra(g, x, s, pen).P, x, s); if (!back) return;
-      const ids = go.concat(back), m = lenOf(g, ids), again = shared(g, back, go) / m;
-      opts2.push({ ids, m, again, score: Math.abs(m - L) / L + again * 1.2 });
+      const ids = go.concat(back), m = lenOf(g, ids);
+      all.push({ ids, m, again: shared(g, back, go) / m });
     });
-    opts2.sort((p, q) => p.score - q.score);
+    // истинските кръгове (без много връщане по същия път) с предимство, после по-кратките
+    all.sort((p, q) => (p.again > 0.35) - (q.again > 0.35) || p.m - q.m);
     const out = [];
-    for (const o of opts2) {
+    for (const o of all) {
       if (out.length >= 3) break;
-      if (out.length && o.m < L * 0.5) continue;   // много по-къс от желаното – само ако няма друго
       if (!out.every((q) => shared(g, o.ids, q.ids) / o.m < 0.7)) continue;
       const r = Object.assign(toRoute(g, s, o.ids, a, a), { back: o.again > 0.35 });
       if (out.every((q) => alike(q.c, r.c) < 0.7 || alike(r.c, q.c) < 0.7)) out.push(r);
     }
     if (!out.length) throw Object.assign(new Error('none'), { msg: 'Не намерих кръгов маршрут по маркираните пътеки оттук.' });
-    return out;
+    return out.sort((p, q) => p.m - q.m);
   }
+
   function statsOf(c) {
     let m = 0, up = 0, down = 0;
     for (let i = 1; i < c.length; i++) m += dist(c[i - 1], c[i]);
@@ -170,7 +171,7 @@ window.PLAN = (() => {
     await new Promise((r) => setTimeout(r, 30));   // да се покаже „Търся…“ преди изчислението
     try {
       const loop = isLoop();
-      const rs = loop ? routesLoop(A, loopKm) : routesAB(A, B);
+      const rs = loop ? routesLoop(A) : routesAB(A, B);
       routes = rs.map((r) => ({ c: r.c, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, loop, back: r.back }));
       if (!loop) routes.sort((x, y) => x.s.km - y.s.km);
     } catch (e) {
@@ -221,8 +222,6 @@ window.PLAN = (() => {
     const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? (isLoop() ? 'Търся кръгови маршрути по маркираните пътеки…' : 'Търся варианти по маркираните пътеки…') : '';
     $('plan-hint').textContent = hint; $('plan-hint').hidden = !hint;
     const loop = isLoop();
-    $('plan-loop').hidden = !loop;
-    $('plan-loop').querySelectorAll('[data-km]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.km) === loopKm ? 'true' : 'false'));
     $('plan-mkloop').hidden = !A || loop;
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
       '<b>' + (r.loop ? (r.back ? 'Отиване и връщане' : 'Кръгов') + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-кратък</i>' : '') + '</b>' +
@@ -270,7 +269,7 @@ window.PLAN = (() => {
   }
   async function share() {
     const f = (p) => p[0].toFixed(5) + ',' + p[1].toFixed(5);
-    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (isLoop() ? '&km=' + loopKm : '') + (sel ? '&alt=' + sel : '');
+    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (sel ? '&alt=' + sel : '');
     const how = window.EKO && EKO.share ? await EKO.share({ title: 'Маршрут · Pohod.bg', url }) : 'none';
     if (opts.track) opts.track('plan_share', { method: how, option: sel + 1 });
   }
@@ -321,7 +320,6 @@ window.PLAN = (() => {
     map.on('click', onMapClick);
     $('plan-close').addEventListener('click', stop);
     $('plan-swap').addEventListener('click', () => { const t = A; A = B; B = t; placeMarkers(); render(); compute(); });
-    $('plan-loop').addEventListener('click', (e) => { const b = e.target.closest('[data-km]'); if (!b) return; loopKm = Number(b.dataset.km); render(); compute(); if (opts.track) opts.track('plan_loop_km', { km: loopKm }); });
     $('plan-mkloop').addEventListener('click', () => { if (!A) return; setPoint('B', A, A.name); });
     $('plan-gpx').addEventListener('click', gpx);
     $('plan-share').addEventListener('click', share);
@@ -339,7 +337,6 @@ window.PLAN = (() => {
     if (m) {
       const p = decodeURIComponent(m[1]).split(';').map((s) => s.split(',').map(Number)).filter((x) => x.length === 2 && x.every(Number.isFinite));
       const alt = Number((location.search.match(/[?&]alt=(\d)/) || [])[1] || 0);
-      const km = Number((location.search.match(/[?&]km=(\d+)/) || [])[1] || 0); if (km) loopKm = km;
       if (p.length >= 2) map.once('idle', () => setTimeout(() => start(p[0], p[p.length - 1], alt), 50));
     }
   }
