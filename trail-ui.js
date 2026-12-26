@@ -1304,7 +1304,7 @@ window.EKO = (() => {
 
   /* ---------- споделяне ---------- */
   // телефон: системното меню (Viber, Messenger, WhatsApp…); иначе – линкът се копира
-  const SHARE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  const SHARE_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M13.5 4.5 21 11l-7.5 6.5v-3.6C8.6 13.9 5.4 16 3.5 20c0-6.2 3.6-10.6 10-11.4Z"/></svg>';   // извита стрелка напред
   function toast(msg) {
     let el = document.getElementById('eko-toast');
     if (!el) { el = document.createElement('div'); el.id = 'eko-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
