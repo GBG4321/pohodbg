@@ -207,7 +207,9 @@ h3{margin:0 0 6px;font-size:14px}
 .plan-pt.start{background:#2F6B4F}
 .plan-pt.end{background:#1C211E}
 body.planning #panel{display:none !important}
-.plan-ctrl{width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#1C211E}
+.plan-ctrl{width:36px!important;height:36px!important;display:flex;align-items:center;justify-content:center;color:#1C211E}
+.maplibregl-ctrl-group .maplibregl-ctrl-geolocate{width:36px;height:36px}
+.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon{background-size:26px 26px}
 body.planning .plan-ctrl{color:#E0662B}
 @media(max-width:600px){
   .plan{left:0;right:0;top:auto;bottom:0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
@@ -504,7 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
   map.addControl({
     onAdd() {
       const c = document.createElement('div'); c.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-      c.innerHTML = '<button type="button" class="plan-ctrl" id="plan-btn" title="Планирай маршрут" aria-label="Планирай маршрут"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 17.5c4 0 2-5 6-5.5s4-3.5 3-4.8" stroke-dasharray="2.4 2.2"/></svg></button>';
+      c.innerHTML = '<button type="button" class="plan-ctrl" id="plan-btn" title="Планирай маршрут" aria-label="Планирай маршрут"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 17.5c4 0 2-5 6-5.5s4-3.5 3-4.8" stroke-dasharray="2.4 2.2"/></svg></button>';
       c.querySelector('button').addEventListener('click', () => { if (!window.PLAN) return; if (PLAN.isActive()) PLAN.stop(); else PLAN.start(); });
       return c;
     }, onRemove() {}
