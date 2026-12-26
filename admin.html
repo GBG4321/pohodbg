@@ -1462,11 +1462,9 @@ h3{margin:0 0 6px;font-size:14px}
 
   /* маршрут */
   async function routeSnap(a, b) {
-    if (!CFG.ORS_KEY) throw new Error('no-key');
-    const r = await fetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
-      method: 'POST',
-      headers: { 'Authorization': CFG.ORS_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ coordinates: [a, b], elevation: true, instructions: false })
+    const r = await fetch('/api/route', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ coordinates: [a, b] })
     });
     if (!r.ok) throw new Error('ors-' + r.status);
     const j = await r.json();
