@@ -48,6 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
+<script defer src="planner.js?v=1"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s1"></script>
 <script defer src="huts.js"></script>
@@ -167,6 +168,32 @@ h3{margin:0 0 6px;font-size:14px}
 .search:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
 .search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
 .search-res[hidden]{display:none}
+/* Планирай маршрут */
+.plan{position:absolute;left:16px;top:84px;z-index:5;width:340px;max-width:calc(100vw - 32px);padding:14px 16px 16px;border-radius:18px}
+.plan[hidden]{display:none}
+.plan-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plan-head b{font-size:17px}
+.plan-hint{margin:6px 0 10px;font-size:13.5px;color:var(--muted)}
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
+.plan-stats[hidden]{display:none}
+.plan-stats div{padding:8px 10px;border-radius:12px;background:var(--soft)}
+.plan-stats span{display:block;font-size:11.5px;color:var(--muted)}
+.plan-stats b{font-size:14.5px}
+.plan-warn{margin:0 0 10px;font-size:12.5px;color:#8A5A00}
+.plan-warn[hidden]{display:none}
+.plan-btns{display:grid;grid-template-columns:repeat(4,auto);gap:6px}
+.plan-btns .btn{min-height:40px;padding:0 10px;font-size:13.5px}
+.plan-btns .btn:disabled{opacity:.45}
+.plan-pt{width:26px;height:26px;border-radius:999px;background:#E0662B;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3);color:#fff;font:700 12px/21px system-ui,sans-serif;text-align:center;cursor:grab}
+.plan-pt.start{background:#2F6B4F}
+.plan-pt.end{background:#1C211E}
+body.planning #panel{display:none !important}
+.plan-ctrl{width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#1C211E}
+body.planning .plan-ctrl{color:#E0662B}
+@media(max-width:600px){
+  .plan{left:0;right:0;top:auto;bottom:0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+  .plan-btns .btn{padding:0 6px;font-size:13px}
+}
 /* бутон (i) и прозорец „За сайта“ */
 .info-btn{width:30px;height:30px;border-radius:999px;border:0;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#1C211E}
 .info-pop{position:absolute;right:12px;bottom:52px;z-index:6;width:min(320px,calc(100vw - 24px));padding:16px 16px 14px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:13.5px;line-height:1.5;color:#3F4842}
@@ -369,6 +396,24 @@ h3{margin:0 0 6px;font-size:14px}
   </div>
 </aside>
 
+<!-- Планирай маршрут -->
+<section class="plan card" id="plan" hidden aria-label="Планиране на маршрут">
+  <div class="plan-head"><b>Планирай маршрут</b><button class="x" type="button" id="plan-close" aria-label="Затвори планирането"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
+  <p class="plan-hint"></p>
+  <div class="plan-stats" hidden>
+    <div><span>Дължина</span><b data-k="km"></b></div>
+    <div><span>Време</span><b data-k="t"></b></div>
+    <div><span>Денивелация</span><b data-k="el"></b></div>
+  </div>
+  <p class="plan-warn" hidden>Част от маршрута е права линия – там не намерих пътека.</p>
+  <div class="plan-btns">
+    <button type="button" class="btn second" id="plan-undo">Отмени</button>
+    <button type="button" class="btn second" id="plan-clear">Изчисти</button>
+    <button type="button" class="btn second" id="plan-gpx">GPX</button>
+    <button type="button" class="btn primary" id="plan-share">Сподели</button>
+  </div>
+</section>
+
 <script>
 // библиотеките горе се зареждат с defer (не спират показването на страницата) – този код тръгва след тях
 document.addEventListener('DOMContentLoaded', () => {
@@ -435,10 +480,24 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('info-pop').hidden) infoToggle(false); });
   // еднократно местоположение (без непрекъснато следене) – иначе картата постоянно се връщаше към теб и не отиваше до избраната пътека
+  // бутон „Планирай маршрут“ (под местоположението)
+  map.addControl({
+    onAdd() {
+      const c = document.createElement('div'); c.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+      c.innerHTML = '<button type="button" class="plan-ctrl" id="plan-btn" title="Планирай маршрут" aria-label="Планирай маршрут"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 17.5c4 0 2-5 6-5.5s4-3.5 3-4.8" stroke-dasharray="2.4 2.2"/></svg></button>';
+      c.querySelector('button').addEventListener('click', () => { if (!window.PLAN) return; if (PLAN.isActive()) PLAN.stop(); else PLAN.start(); });
+      return c;
+    }, onRemove() {}
+  }, 'top-right');
   const geo = new maplibregl.GeolocateControl({ trackUserLocation: false, showUserLocation: true });
   map.addControl(geo, 'top-right');
   window.__geo = geo;
   const mapReady = new Promise((res) => map.on('load', res));
+  mapReady.then(() => {
+    if (!window.PLAN) return;
+    PLAN.init({ map, track, padding,
+      onStart: () => { if (curLm) closeLandmark(); else if (selected !== null) select(null); $('search-res').hidden = true; toggleFilter(false); } });
+  });
 
   function padding() {
     if (isPhone()) return { top: 80, bottom: ($('panel').offsetHeight || 200) + 40, left: 40, right: 40 };
@@ -854,6 +913,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     window.__openHut = (h) => openHut(h);
     map.on('click', (e) => {
+      if (window.__planning) return;   // при планиране кликът добавя точка (planner.js)
       // хижа от OpenStreetMap, преди списъкът от базата да е дошъл → първо го взимаме
       if (!HUTS.length && map.getLayer('eko-huts') && map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['eko-huts'] }).length) {
         e.preventDefault();
@@ -864,7 +924,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     let hutCur = false;
     if (!window.matchMedia || window.matchMedia('(hover: hover)').matches) map.on('mousemove', (e) => { const on = !!hutFromEvent(e); if (on) map.getCanvas().style.cursor = 'pointer'; else if (hutCur) map.getCanvas().style.cursor = ''; hutCur = on; });
-    map.on('click', 'eko-hit', (e) => { if (e.defaultPrevented || hutFromEvent(e)) return; select(EKO.trailN(e.features[0])); });
+    map.on('click', 'eko-hit', (e) => { if (window.__planning || e.defaultPrevented || hutFromEvent(e)) return; select(EKO.trailN(e.features[0])); });
     map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'eko-hit', () => { map.getCanvas().style.cursor = ''; });
 
@@ -872,7 +932,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sb.from('landmarks').select('*').eq('status', 'published').then(({ data, error }) => {
       if (error || !data) return;
       LMS = data.map(EKO.lmFromRow);
-      lmMarkers = EKO.landmarkMarkers(map, LMS, openLandmark);
+      lmMarkers = EKO.landmarkMarkers(map, LMS, (lm) => { if (window.__planning && window.PLAN) PLAN.add(lm.at); else openLandmark(lm); });
     });
 
     /* ---------- търсачка: първо мястото (връх, забележителност, хижа), после маршрутите до него, после всичко останало ---------- */
@@ -964,6 +1024,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const trails = SUG_TRAILS.map((k) => TRAILS.find((t) => t.name.includes(k))).filter(Boolean).filter((t, i, a) => a.indexOf(t) === i);
       srPlaces = places; srCur = -1;
       let html = window.__geo ? '<button type="button" class="sr-item sr-near" id="sr-near"><span class="sr-ic" style="background:#2F6B4F">' + NEAR_SVG + '</span><span><b>Близо до мен</b><small>Най-близките пътеки до теб</small></span></button>' : '';
+      html += '<button type="button" class="sr-item" id="sr-plan"><span class="sr-ic" style="background:#E0662B"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 17.5c4 0 2-5 6-5.5s4-3.5 3-4.8" stroke-dasharray="2.4 2.2"/></svg></span><span><b>Планирай маршрут</b><small>Цъкни точки по картата – чертае се по пътеките</small></span></button>';
       if (places.length) html += '<p class="sr-h">Популярни места</p>' + places.map((p, i) => {
         const k = EKO.LANDMARK[p.lm.kind] || EKO.LANDMARK.peak;
         return '<button type="button" class="sr-item" role="option" data-sp="' + i + '"><span class="sr-ic" style="background:' + k.color + '">' + k.svg + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(EKO.lmKicker(p.lm)) + '</small></span></button>';
@@ -1038,6 +1099,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('search-res').addEventListener('click', (e) => {
       const w = e.target.closest('[data-q]');
       if (w) { e.stopPropagation(); $('q').value = w.dataset.q; runSearch(); $('q').focus(); track('search_suggest_word', { word: w.dataset.q }); return; }
+      if (e.target.closest('#sr-plan')) { e.stopPropagation(); closeSearch(); $('q').blur(); if (window.PLAN) PLAN.start(); return; }
       if (e.target.closest('#sr-near')) { e.stopPropagation(); closeSearch(); $('q').blur(); if (window.__geo) { if (window.__nearPending) window.__nearPending(); window.__geo.trigger(); } return; }
       if (e.target.closest('#sr-all')) { e.stopPropagation(); levels.clear(); seasonsF.clear(); setRegion('all', true); renderFilter(); runSearch(); $('q').focus(); return; }
       pickResult(e.target.closest('.sr-item'));
