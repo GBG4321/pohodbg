@@ -2,7 +2,8 @@
 // получаваш до 3 варианта по пътеките (OpenRouteService, профил „туризъм пеша“, alternative_routes),
 // всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
-  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A';
+  let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', loopKm = 8;
+  const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
   const ACC = '#E0662B';
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,6 +21,23 @@ window.PLAN = (() => {
     if (!r.ok) throw new Error('ors-' + r.status);
     return (await r.json()).features.map((f) => f.geometry.coordinates);
   }
+  // кръгов маршрут: OpenRouteService round_trip с желана дължина; 3 различни варианта (seed)
+  async function fetchLoops(a, km) {
+    const key = (window.EKO_CONFIG || {}).ORS_KEY;
+    if (!key) throw new Error('no-key');
+    const one = async (seed) => {
+      const r = await fetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
+        method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coordinates: [[a[0], a[1]]], elevation: true, instructions: false, options: { round_trip: { length: Math.round(km * 1000), points: 4, seed } } })
+      });
+      if (!r.ok) throw new Error('ors-' + r.status);
+      return (await r.json()).features[0].geometry.coordinates;
+    };
+    const res = await Promise.allSettled([1, 2, 3].map(one));
+    const ok = res.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+    if (!ok.length) throw new Error('loop-failed');
+    return ok;
+  }
   function statsOf(c) {
     let m = 0, up = 0, down = 0;
     for (let i = 1; i < c.length; i++) m += dist(c[i - 1], c[i]);
@@ -30,7 +48,7 @@ window.PLAN = (() => {
   }
   // през кои места минава: забележителности и хижи до ~150 м от линията, по реда по пътя (известните с предимство)
   function viaOf(c) {
-    const places = (opts.places ? opts.places() : []).filter((p) => dist(p.at, A) > 250 && dist(p.at, B) > 250);
+    const places = (opts.places ? opts.places() : []).filter((p) => dist(p.at, A) > 250 && (isLoop() || dist(p.at, B) > 250));
     const step = Math.max(1, Math.floor(c.length / 400)), found = [];
     places.forEach((p) => {
       let best = 1e9, bi = 0;
@@ -45,8 +63,9 @@ window.PLAN = (() => {
     if (!A || !B) { routes = []; draw(); render(); return; }
     busy = true; failed = false; routes = []; draw(); render();
     try {
-      const rs = await fetchRoutes(A, B);
-      routes = rs.map((c) => ({ c, s: statsOf(c), via: viaOf(c) })).sort((x, y) => x.s.hours - y.s.hours);
+      const loop = isLoop();
+      const rs = loop ? await fetchLoops(A, loopKm) : await fetchRoutes(A, B);
+      routes = rs.map((c) => ({ c, s: statsOf(c), via: viaOf(c), loop })).sort((x, y) => x.s.hours - y.s.hours);
     } catch (e) {
       failed = true; const c = [[A[0], A[1]], [B[0], B[1]]]; routes = [{ c, s: statsOf(c), via: [], line: true }];
     }
@@ -86,10 +105,14 @@ window.PLAN = (() => {
     if (document.activeElement !== $('plan-a')) $('plan-a').value = A ? A.name || '' : '';
     if (document.activeElement !== $('plan-b')) $('plan-b').value = B ? B.name || '' : '';
     $('plan-a').classList.toggle('pick', pick === 'A'); $('plan-b').classList.toggle('pick', pick === 'B');
-    const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? 'Търся варианти по пътеките…' : '';
+    const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? (isLoop() ? 'Търся кръгови маршрути…' : 'Търся варианти по пътеките…') : '';
     $('plan-hint').textContent = hint; $('plan-hint').hidden = !hint;
+    const loop = isLoop();
+    $('plan-loop').hidden = !loop;
+    $('plan-loop').querySelectorAll('[data-km]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.km) === loopKm ? 'true' : 'false'));
+    $('plan-mkloop').hidden = !A || loop;
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
-      '<b>' + (routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 ? ' <i>най-бърз</i>' : '') + '</b>' +
+      '<b>' + (r.loop ? 'Кръгов' + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-бърз</i>' : '') + '</b>' +
       '<span class="m">' + fmtKm(r.s.km) + ' · ' + fmtH(r.s.hours) + (r.s.hasZ ? ' · ↑ ' + r.s.up + ' м ↓ ' + r.s.down + ' м' : '') + '</span>' +
       (r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
     $('plan-warn').hidden = !failed;
@@ -134,7 +157,7 @@ window.PLAN = (() => {
   }
   async function share() {
     const f = (p) => p[0].toFixed(5) + ',' + p[1].toFixed(5);
-    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (sel ? '&alt=' + sel : '');
+    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (isLoop() ? '&km=' + loopKm : '') + (sel ? '&alt=' + sel : '');
     const how = window.EKO && EKO.share ? await EKO.share({ title: 'Маршрут · Pohod.bg', url }) : 'none';
     if (opts.track) opts.track('plan_share', { method: how, option: sel + 1 });
   }
@@ -185,6 +208,8 @@ window.PLAN = (() => {
     map.on('click', onMapClick);
     $('plan-close').addEventListener('click', stop);
     $('plan-swap').addEventListener('click', () => { const t = A; A = B; B = t; placeMarkers(); render(); compute(); });
+    $('plan-loop').addEventListener('click', (e) => { const b = e.target.closest('[data-km]'); if (!b) return; loopKm = Number(b.dataset.km); render(); compute(); if (opts.track) opts.track('plan_loop_km', { km: loopKm }); });
+    $('plan-mkloop').addEventListener('click', () => { if (!A) return; setPoint('B', A, A.name); });
     $('plan-gpx').addEventListener('click', gpx);
     $('plan-share').addEventListener('click', share);
     $('plan-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; sel = Number(b.dataset.i); draw(); render(); if (opts.track) opts.track('plan_pick_option', { option: sel + 1 }); });
@@ -201,6 +226,7 @@ window.PLAN = (() => {
     if (m) {
       const p = decodeURIComponent(m[1]).split(';').map((s) => s.split(',').map(Number)).filter((x) => x.length === 2 && x.every(Number.isFinite));
       const alt = Number((location.search.match(/[?&]alt=(\d)/) || [])[1] || 0);
+      const km = Number((location.search.match(/[?&]km=(\d+)/) || [])[1] || 0); if (km) loopKm = km;
       if (p.length >= 2) map.once('idle', () => setTimeout(() => start(p[0], p[p.length - 1], alt), 50));
     }
   }

@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=4"></script>
+<script defer src="planner.js?v=5"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s2"></script>
 <script defer src="huts.js"></script>
@@ -188,6 +188,13 @@ h3{margin:0 0 6px;font-size:14px}
 .plan-sug b{display:block;font-size:14px;font-weight:600}
 .plan-sug small{font-size:12px;color:var(--muted)}
 .plan-hint{margin:10px 0 0;font-size:13.5px;color:var(--muted)}
+.plan-mkloop{margin:8px 0 0;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#2F6B4F;cursor:pointer}
+.plan-mkloop[hidden]{display:none}
+.plan-loop{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.plan-loop[hidden]{display:none}
+.plan-loop span{width:100%}
+.plan-loop button{height:32px;padding:0 12px;border:1px solid var(--line,#E3E6E0);border-radius:999px;background:#fff;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.plan-loop button[aria-pressed="true"]{background:#E0662B;border-color:#E0662B;color:#fff}
 .plan-hint[hidden]{display:none}
 .plan-opts{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}
 .plan-opt{display:flex;flex-direction:column;gap:2px;width:100%;padding:9px 12px;border:1.5px solid transparent;border-radius:12px;background:var(--soft);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
@@ -422,6 +429,8 @@ body.planning .plan-ctrl{color:#E0662B}
     <button type="button" class="plan-swap" id="plan-swap" aria-label="Размени началото и края" title="Размени"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/></svg></button>
     <div class="plan-sug card" id="plan-sug" hidden></div>
   </div>
+  <button type="button" class="plan-mkloop" id="plan-mkloop" hidden>↺ Кръгов маршрут от началото</button>
+  <div class="plan-loop" id="plan-loop" hidden><span>Кръгов маршрут, около:</span><button type="button" data-km="5">5 км</button><button type="button" data-km="8">8 км</button><button type="button" data-km="12">12 км</button><button type="button" data-km="18">18 км</button></div>
   <p class="plan-hint" id="plan-hint"></p>
   <div class="plan-opts" id="plan-opts"></div>
   <p class="plan-warn" id="plan-warn" hidden>Не успях да намеря пътека – показвам права линия. Опитай с точки по-близо до пътеките.</p>
