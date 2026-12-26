@@ -783,7 +783,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // 3) всички други маршрути, които съвпадат по име
       const rest = TRAILS.filter((t) => !shown.has(t.n) && trailOk(t) && matches(t.name, toks)).sort((a, b) => exact(b.name) - exact(a.name));
       if (rest.length) html += '<p class="sr-h">' + (shown.size ? 'Още маршрути' : 'Маршрути') + '</p>' + rest.slice(0, 20).map(trailRow).join('');
-      if (!srPlaces.length && !shown.size && !rest.length) html += '<p class="sr-empty">Нищо не намерих за „' + esc(q) + '“' + (scope.length ? ' в избрания филтър.' : '. Пробвай с име на връх, хижа или село.') + '</p>';
+      if (!srPlaces.length && !shown.size && !rest.length) html += '<p class="sr-empty">Нищо не намерих за „' + esc(q) + '“' + (scope.length ? ' в избрания филтър.' : '. Пробвай с име на природен обект.') + '</p>';
       box.innerHTML = html; box.hidden = false; box.scrollTop = 0; srCur = -1;
       $('q').setAttribute('aria-expanded', 'true');
     }
