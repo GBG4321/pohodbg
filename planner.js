@@ -108,9 +108,15 @@ window.PLAN = (() => {
   function suggest(input, kind) {
     const q = input.value.trim().toLowerCase(), box = $('plan-sug');
     if (q.length < 2) { box.hidden = true; return; }
-    const norm = (s) => s.toLowerCase().replace(/^(връх|хижа|заслон)\s+/, '');
-    const list = (opts.places ? opts.places() : []).filter((p) => norm(p.name).startsWith(norm(q)) || p.name.toLowerCase().includes(q))
-      .sort((x, y) => (y.major ? 1 : 0) - (x.major ? 1 : 0)).slice(0, 7);
+    const norm = (s) => s.toLowerCase().replace(/^(връх|вр\.|хижа|х\.|заслон|з\.)\s*/, '');
+    // ако е написан вид („хижа …“, „връх …“) – само места от този вид
+    const kw = (q.match(/^(връх|вр\.|хижа|х\.|заслон|з\.)\s*/) || [])[1];
+    const want = kw ? ({ 'вр.': 'връх', 'х.': 'хижа', 'з.': 'заслон' }[kw] || kw) : null;
+    const nq = norm(q);
+    const score = (p) => (p.name.toLowerCase().startsWith(q) ? 0 : norm(p.name).startsWith(nq) ? 1 : 2) * 2 + (p.major ? 0 : 1);
+    const list = (opts.places ? opts.places() : [])
+      .filter((p) => (!want || p.kind.toLowerCase() === want) && (norm(p.name).startsWith(nq) || norm(p.name).includes(' ' + nq) || p.name.toLowerCase().includes(q)))
+      .sort((x, y) => score(x) - score(y)).slice(0, 7);
     if (!list.length) { box.hidden = true; return; }
     box.innerHTML = list.map((p, i) => '<button type="button" data-i="' + i + '"><b>' + esc(p.name) + '</b><small>' + esc(p.kind || '') + '</small></button>').join('');
     box.hidden = false; box.style.top = (input.offsetTop + input.offsetHeight + 4) + 'px';
