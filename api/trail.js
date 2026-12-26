@@ -85,7 +85,7 @@ function trailPage(t, others) {
 <meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="/trail-ui.css">`;
+<link rel="stylesheet" href="/trail-ui.css?v=w6">`;
 
   // кредит за снимка (линк → само домейна, rel=nofollow)
   const credit = (c) => {
@@ -135,6 +135,7 @@ function trailPage(t, others) {
   <button class="btn second" type="button" id="gpx">Свали GPX</button>
 </div>
 <div id="pass">${passBlock}</div>
+<div id="wx"></div>
 ${markingBlock}
 ${sec('За маршрута', t.about)}
 ${sec('Терен', t.terrain)}
@@ -149,7 +150,7 @@ ${sourcesBlock(t.sources)}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js"></script>
+<script src="/trail-ui.js?v=w6"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -161,6 +162,10 @@ ${sourcesBlock(t.sources)}
     box.innerHTML = EKO.passHtml(tv).replace('<h3>Проходимост</h3>', '<h2>Проходимост</h2>');
     EKO.bindPass(box, tv, supabase.createClient(${JSON.stringify(L.SUPABASE_URL)}, ${JSON.stringify(L.SUPABASE_KEY)}),
       (status) => track('report_passability', { trail_slug: D.slug, status: status }));
+  }
+  if (EKO.WX_TEST && EKO.WX_TEST.includes(D.slug) && EKO.loadForecast) {   // прогноза за времето (проба)
+    const wx = document.getElementById('wx'); wx.innerHTML = EKO.forecastHtml().replace('<h3>', '<h2>').replace('</h3>', '</h2>');
+    EKO.loadForecast(wx, { coords: D.coords });
   }
   document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));
   document.getElementById('gpx').addEventListener('click', () => {

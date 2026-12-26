@@ -44,12 +44,12 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=w5">
+<link rel="stylesheet" href="trail-ui.css?v=w6">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=w4"></script>
+<script defer src="trail-ui.js?v=w6"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -343,6 +343,7 @@ h3{margin:0 0 6px;font-size:14px}
     <div class="stat level"><span>Трудност</span><b id="p-level"></b></div>
     <div class="stat" id="p-elev-box"><span>Денивелация</span><b id="p-elev"></b></div>
   </div>
+  <div class="p-wx-mini" id="p-wx-mini" hidden></div>
   <!-- на телефон: води към отделната страница на пътеката (вместо да разгъва панела) -->
   <button class="more" type="button" id="more">Повече за маршрута
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6 L15 12 L9 18"/></svg>
@@ -360,7 +361,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const CFG = window.EKO_CONFIG;
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
-  const WX_TEST = new Set(['tabachka-p-orlova-chuka-pepelina']);   // пътеки с прогноза за времето (проба)
   const esc = EKO.esc;
   const isPhone = () => window.innerWidth <= 600;
 
@@ -460,11 +460,12 @@ document.addEventListener('DOMContentLoaded', () => {
     $('p-level').textContent = t.level;
     const s = t.coords[0];
     $('p-nav').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s[1] + ',' + s[0];
-    const wxOn = WX_TEST.has(t.slug) && !!EKO.forecastHtml;   // прогноза: засега само за пробните пътеки
+    const wxOn = !!EKO.WX_TEST && EKO.WX_TEST.includes(t.slug);   // прогноза: засега само за пробните пътеки
+    $('p-wx-mini').hidden = true;
     $('p-body').innerHTML = EKO.passHtml(t) + (wxOn ? EKO.forecastHtml() : '') + EKO.galleryHtml(t, 'h3') + EKO.infoHtml(t) +
       '<a class="page-link" href="/pateki/' + encodeURIComponent(t.slug) + '" target="_blank" rel="noopener">Страница на пътеката със снимки →</a>' + EKO.sourcesHtml(t.sources);
     EKO.bindGallery($('p-body'), t, (i) => track('view_gallery', { trail_slug: t.slug, photo: i + 1 }));
-    if (wxOn) EKO.loadForecast($('p-body'), t);
+    if (wxOn) EKO.loadForecast($('p-body'), t).then((d) => { if (selected === t.n) EKO.forecastMini($('p-wx-mini'), d); });
     EKO.bindPass($('p-body'), t, sb,
       (status) => track('report_passability', { trail_slug: t.slug, status: status }));
     removeMarkers = EKO.showMarkers(map, t, (p) => {

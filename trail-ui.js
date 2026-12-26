@@ -1245,7 +1245,15 @@ window.EKO = (() => {
     [[45, 48], '🌫️', 'Мъгла'], [[51, 53, 55, 56, 57], '🌦️', 'Ръмеж'], [[61, 63, 65, 66, 67], '🌧️', 'Дъжд'], [[71, 73, 75, 77], '🌨️', 'Сняг'],
     [[80, 81, 82], '🌦️', 'Превалявания'], [[85, 86], '🌨️', 'Снеговалеж'], [[95, 96, 99], '⛈️', 'Гръмотевици']];
   const wxOf = (c) => { const w = WX.find((x) => x[0].includes(c)); return w ? { ic: w[1], txt: w[2] } : { ic: '🌡️', txt: '' }; };
+  const WX_TEST = ['tabachka-p-orlova-chuka-pepelina'];   // пътеки с прогноза (проба)
   const forecastHtml = () => '<div class="eko-wx" data-wx><h3>Прогноза за времето</h3><p class="eko-wx-load">Зарежда…</p></div>';
+  // кратък ред с 4 дни (на телефон – в свития панел, без да се отваря „Повече“)
+  function forecastMini(el, d) {
+    if (!el || !d || !d.time) return;
+    const WD = ['Нед', 'Пон', 'Вт', 'Ср', 'Чет', 'Пет', 'Съб'];
+    el.innerHTML = d.time.slice(0, 4).map((iso, i) => '<span><b>' + (i === 0 ? 'Днес' : WD[new Date(iso + 'T12:00:00').getDay()]) + '</b> ' + wxOf(d.weather_code[i]).ic + ' ' + Math.round(d.temperature_2m_max[i]) + '°</span>').join('');
+    el.hidden = false;
+  }
   async function loadForecast(root, t) {
     const box = root.querySelector('[data-wx]'); if (!box || !t.coords || !t.coords[0]) return;
     const [lng, lat] = t.coords[0];
@@ -1286,6 +1294,7 @@ window.EKO = (() => {
     prev.addEventListener('click', () => row.scrollBy({ left: -step(), behavior: 'smooth' }));
     next.addEventListener('click', () => row.scrollBy({ left: step(), behavior: 'smooth' }));
     row.addEventListener('scroll', upd, { passive: true }); upd();
+    return d;
   }
 
   /* ---------- проходимост ---------- */
@@ -1392,5 +1401,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, forecastHtml, loadForecast, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
