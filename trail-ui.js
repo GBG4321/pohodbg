@@ -193,8 +193,8 @@ window.EKO = (() => {
     const n = String(name || '').trim(), s = n.replace(/^скал(ен|на)\s+(манастир|комплекс|църква|обител)\s+/i, '').replace(/^връх\s+/i, '').replace(/^["„“”«»']+|["„“”«»']+$/g, '').trim();
     return s || n;
   }
-  // йерархия: върховете без снимки и без свързани пътеки са „второстепенни“ – виждат се чак при голямо приближаване
-  const isMinorLm = (lm) => lm.kind === 'peak' && !(lm.gallery && lm.gallery.length) && !(lm.trails && lm.trails.length);
+  // йерархия: известните върхове (тези със снимки) се виждат отдалеч, останалите – чак при голямо приближаване (от мащаб 13)
+  const isMinorLm = (lm) => lm.kind === 'peak' && !(lm.gallery && lm.gallery.length);
   function landmarkEl(lm, withName) {
     const k = lmKind(lm.kind);
     const el = document.createElement('button');
