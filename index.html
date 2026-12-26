@@ -545,8 +545,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // регионите са във филтъра (бутони „Всички“, „Рила“…)
   function renderRegionChips() {
+    // регионите без пътеки не се показват – появяват се сами, щом се добави първата пътека там
     $('filter-regions').innerHTML = [{ id: 'all', name: 'Всички' }, ...EKO.REGIONS].map((r) => {
       const k = r.id === 'all' ? TRAILS.length : TRAILS.filter((t) => t.region === r.id).length;
+      if (!k && r.id !== 'all' && r.id !== region) return '';
       return '<button type="button" role="radio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '"' + (!k && r.id !== 'all' ? ' disabled title="Очаквайте скоро"' : '') + '>' +
         esc(r.name) + '<span class="n">' + k + '</span></button>';
     }).join('');
