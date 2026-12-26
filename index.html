@@ -361,6 +361,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const CFG = window.EKO_CONFIG;
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
+  // камерата към избраното: ако нещо я прекъсне (затварящата се клавиатура на телефон, местоположението…),
+  // проверяваме след малко и, ако целта не е на екрана, пускаме движението отново
+  const camTo = (target, fn) => {
+    requestAnimationFrame(fn);
+    setTimeout(() => { try { if (target && !map.getBounds().contains(target)) fn(); } catch (e) {} }, 1300);
+  };
   const esc = EKO.esc;
   const isPhone = () => window.innerWidth <= 600;
 
@@ -410,7 +416,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.closest('#info-close') || (!$('info-pop').hidden && !e.target.closest('#info-pop'))) infoToggle(false);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('info-pop').hidden) infoToggle(false); });
-  const geo = new maplibregl.GeolocateControl({ trackUserLocation: true });
+  // еднократно местоположение (без непрекъснато следене) – иначе картата постоянно се връщаше към теб и не отиваше до избраната пътека
+  const geo = new maplibregl.GeolocateControl({ trackUserLocation: false, showUserLocation: true });
   map.addControl(geo, 'top-right');
   window.__geo = geo;
   const mapReady = new Promise((res) => map.on('load', res));
@@ -473,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isPhone()) setExpanded(false);
       map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600, essential: true });
     });
-    requestAnimationFrame(() => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900, essential: true }));
+    camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900, essential: true }));
   }
 
   /* ---------- забележителности ---------- */
@@ -511,7 +518,7 @@ document.addEventListener('DOMContentLoaded', () => {
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
     const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
     if (lm.radius) areaHuts(lm);
-    requestAnimationFrame(() => {
+    camTo(lm.at, () => {
       // район (напр. Седемте рилски езера): показваме целия район, не точка или края на дълга пътека
       if (lm.radius) {
         const dLat = lm.radius / 110570, dLng = lm.radius / (111320 * Math.cos(lm.at[1] * Math.PI / 180));
@@ -955,6 +962,8 @@ document.addEventListener('DOMContentLoaded', () => {
         track('near_me', { nearest_km: Math.round(rows[0].d), shown: rows.length });
       };
       geo.on('trackuserlocationstart', () => { nearPending = true; });
+      document.addEventListener('click', (e) => { if (e.target.closest('.maplibregl-ctrl-geolocate')) nearPending = true; }, true);
+      window.__nearPending = () => { nearPending = true; };
       geo.on('geolocate', (e) => { if (!nearPending) return; nearPending = false; showNear([e.coords.longitude, e.coords.latitude]); });
       geo.on('error', (e) => { nearPending = false; nearMsg(e && e.code === 1 ? 'Разреши достъпа до местоположението в браузъра, за да видиш най-близките пътеки.' : 'Не успях да намеря местоположението ти. Опитай пак.'); });
     }
@@ -993,7 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('search-res').addEventListener('click', (e) => {
       const w = e.target.closest('[data-q]');
       if (w) { e.stopPropagation(); $('q').value = w.dataset.q; runSearch(); $('q').focus(); track('search_suggest_word', { word: w.dataset.q }); return; }
-      if (e.target.closest('#sr-near')) { e.stopPropagation(); closeSearch(); $('q').blur(); if (window.__geo) window.__geo.trigger(); return; }
+      if (e.target.closest('#sr-near')) { e.stopPropagation(); closeSearch(); $('q').blur(); if (window.__geo) { if (window.__nearPending) window.__nearPending(); window.__geo.trigger(); } return; }
       if (e.target.closest('#sr-all')) { e.stopPropagation(); levels.clear(); seasonsF.clear(); setRegion('all', true); renderFilter(); runSearch(); $('q').focus(); return; }
       pickResult(e.target.closest('.sr-item'));
     });
