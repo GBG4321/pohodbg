@@ -200,6 +200,19 @@ ${sourcesBlock(t.sources)}
   return L.page({ title, description, canonical: url, head, body });
 }
 
+function soonPage(t, slug) {
+  const name = t.name || 'Пътеката';
+  return L.page({
+    title: name + ' – скоро в Pohod.bg',
+    description: 'Маршрутът „' + name + '“ е в разработка и скоро ще бъде наличен в Pohod.bg. Разгледай наличните пътеки на картата.',
+    canonical: null,
+    body: `<main class="soon"><p class="eyebrow">В разработка</p><h1>${L.esc(name)}</h1>
+<p>Тази пътека в момента е в разработка и скоро ще бъде налична в Pohod.bg.</p>
+<p>Междувременно разгледай пътеките, които вече са на картата.</p>
+<p><a class="btn primary" href="/">Към картата на пътеките</a></p></main>`
+  });
+}
+
 module.exports = async (req, res) => {
   const slug = String((req.query && req.query.slug) || '').toLowerCase();
   let out;
@@ -212,8 +225,11 @@ module.exports = async (req, res) => {
         L.sbLandmarks()
       ]);
       if (rows.length) L.withSights(rows[0], lms);
-      if (!rows.length) out = L.errorPage(404);
-      else {
+      if (!rows.length) {
+        // Чернова: показваме „в разработка“ вместо 404 (името идва от публичната функция trail_stub).
+        const stub = await L.trailStub(slug);
+        out = stub ? soonPage(stub, slug) : L.errorPage(404);
+      } else {
         const t = rows[0], reg = L.regionId(t);
         // "още пътеки": до 5 от същия регион, най-близките до тази пътека
         const here = sample(t.geometry?.coordinates);
