@@ -167,6 +167,9 @@ h3{margin:0 0 6px;font-size:14px}
 .search:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
 .search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
 .search-res[hidden]{display:none}
+/* бутонът (i): информацията за източниците се пренася на редове, вместо да излиза извън екрана */
+.maplibregl-ctrl-attrib.maplibregl-compact-show{max-width:min(440px,calc(100vw - 24px))}
+.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner{white-space:normal;line-height:1.55;font-size:12px}
 .sr-dist{color:var(--accent);font-weight:600}
 .sr-words{display:flex;flex-wrap:wrap;gap:6px;margin:0 8px 8px}
 .sr-words button{border:1px solid var(--line,#E3E6E0);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
