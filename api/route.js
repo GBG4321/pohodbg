@@ -2,7 +2,7 @@
 // (браузърът понякога не стига до api.openrouteservice.org; тук и грешките се виждат ясно).
 // Ключът е същият публичен ключ от config.js; може да се смени с ORS_KEY в настройките на Vercel.
 const KEY = process.env.ORS_KEY || 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjVjMDcxMzQ1MDQ0OTQxNjVhZmE2ODlmNjI4MzMxYzc0IiwiaCI6Im11cm11cjY0In0=';
-const URL = 'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson';
+const URL = 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson';
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -17,8 +17,9 @@ module.exports = async (req, res) => {
     const q = { coordinates: c, elevation: true, instructions: false };
     if (body.alternative_routes) q.alternative_routes = { target_count: 3, share_factor: 0.6, weight_factor: 1.8 };
     if (body.round_trip) q.options = { round_trip: { length: Math.min(30000, Math.max(1000, Number(body.round_trip.length) || 8000)), points: 4, seed: Number(body.round_trip.seed) || 1 } };
-    const r = await fetch(URL, { method: 'POST', headers: { Authorization: KEY, 'Content-Type': 'application/json', Accept: 'application/json, application/geo+json' }, body: JSON.stringify(q) });
-    const txt = await r.text();
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 9000);
+    const r = await fetch(URL, { signal: ctl.signal, method: 'POST', headers: { Authorization: KEY, 'Content-Type': 'application/json', Accept: 'application/json, application/geo+json' }, body: JSON.stringify(q) });
+    const txt = await r.text(); clearTimeout(tm);
     res.statusCode = r.status; res.setHeader('Content-Type', 'application/json; charset=utf-8');
     if (!r.ok) console.error('ORS', r.status, txt.slice(0, 300));
     res.end(txt);
