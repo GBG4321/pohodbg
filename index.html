@@ -850,7 +850,6 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ---------- предложения при празна търсачка: за да е ясно какво може да се търси ---------- */
     const SUG_PLACES = ['Връх Ботев', 'Райското пръскало', 'Ивановски скални църкви', 'връх Мальовица (2729)', 'Крепост Червен'];
     const SUG_TRAILS = ['Рай - в. Ботев', 'Кошов - Ивановски', 'Мальовица'];
-    const SUG_WORDS = ['връх', 'хижа', 'водопад', 'пещера', 'скален манастир', 'езеро'];
     const NEAR_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
     function showSuggest() {
       const box = $('search-res');
@@ -863,7 +862,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return '<button type="button" class="sr-item" role="option" data-sp="' + i + '"><span class="sr-ic" style="background:' + k.color + '">' + k.svg + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(EKO.lmKicker(p.lm)) + '</small></span></button>';
       }).join('');
       if (trails.length) html += '<p class="sr-h">Популярни маршрути</p>' + trails.map(trailRow).join('');
-      html += '<p class="sr-h">Опитай да търсиш</p><div class="sr-words">' + SUG_WORDS.map((w) => '<button type="button" data-q="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>';
       box.innerHTML = html; box.hidden = false; box.scrollTop = 0;
       $('q').setAttribute('aria-expanded', 'true');
     }
