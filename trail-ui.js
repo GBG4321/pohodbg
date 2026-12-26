@@ -537,6 +537,7 @@ window.EKO = (() => {
     const [lng, lat] = lm.at, R = lm.radius, k0 = 111320 * Math.cos(lat * Math.PI / 180), ring = [];
     for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; ring.push([lng + (R * Math.cos(a)) / k0, lat + (R * Math.sin(a)) / 110570]); }
     const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    if (map.getLayer('eko-dim')) map.setPaintProperty('eko-dim', 'fill-opacity', 0);   // вътре в района – без общото сиво покривало
     src.setData({ type: 'FeatureCollection', features: [
       { type: 'Feature', properties: { p: 'mask' }, geometry: { type: 'Polygon', coordinates: [world, ring.slice().reverse()] } },
       { type: 'Feature', properties: { p: 'ring' }, geometry: { type: 'LineString', coordinates: ring } }
