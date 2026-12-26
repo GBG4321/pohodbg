@@ -1249,13 +1249,13 @@ window.EKO = (() => {
   async function loadForecast(root, t) {
     const box = root.querySelector('[data-wx]'); if (!box || !t.coords || !t.coords[0]) return;
     const [lng, lat] = t.coords[0];
-    const key = 'wx:' + lat.toFixed(3) + ',' + lng.toFixed(3);
+    const key = 'wx6:' + lat.toFixed(3) + ',' + lng.toFixed(3);
     let d = null;
     try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.t < 3600e3) d = c.d; } catch (e) {}
     if (!d) {
       try {
         const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) + '&longitude=' + lng.toFixed(4) +
-          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&timezone=Europe%2FSofia&forecast_days=3';
+          '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&timezone=Europe%2FSofia&forecast_days=6';
         const r = await fetch(url); if (!r.ok) throw new Error(r.status);
         d = (await r.json()).daily;
         try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
@@ -1265,17 +1265,19 @@ window.EKO = (() => {
     const WD = ['нед', 'пон', 'вт', 'ср', 'чет', 'пет', 'съб'];
     const days = d.time.map((iso, i) => {
       const w = wxOf(d.weather_code[i]), dt = new Date(iso + 'T12:00:00');
-      const name = i === 0 ? 'Днес' : i === 1 ? 'Утре' : WD[dt.getDay()].charAt(0).toUpperCase() + WD[dt.getDay()].slice(1);
-      const gust = Math.round(d.wind_gusts_10m_max[i] || 0), rain = d.precipitation_probability_max[i];
+            const gust = Math.round(d.wind_gusts_10m_max[i] || 0), rain = d.precipitation_probability_max[i];
       const warn = gust >= 50 || [95, 96, 99].includes(d.weather_code[i]);
-      return '<div class="eko-wx-day' + (warn ? ' warn' : '') + '" title="' + esc(w.txt) + '"><b>' + name + '</b><span class="ic" aria-hidden="true">' + w.ic + '</span>' +
-        '<span class="t">' + Math.round(d.temperature_2m_max[i]) + '° <i>' + Math.round(d.temperature_2m_min[i]) + '°</i></span>' +
-        '<span class="m">' + esc(w.txt) + '</span>' +
-        '<span class="m">💧 ' + (rain == null ? '–' : rain + '%') + '</span><span class="m">💨 ' + Math.round(d.wind_speed_10m_max[i] || 0) + ' км/ч</span>' +
-        (warn ? '<span class="w">' + (gust >= 50 ? 'Пориви до ' + gust + ' км/ч' : 'Гръмотевици') + '</span>' : '') + '</div>';
+      // компактно: ден, иконка, макс/мин; валеж само ако е вероятен; подробностите – при посочване (title)
+      const tip = w.txt + ' · валеж ' + (rain == null ? '–' : rain + '%') + ' · вятър ' + Math.round(d.wind_speed_10m_max[i] || 0) + ' км/ч' + (gust >= 50 ? ' · пориви до ' + gust + ' км/ч' : '');
+      return '<div class="eko-wx-day' + (warn ? ' warn' : '') + '" title="' + esc(tip) + '"><b>' + (i === 0 ? 'Днес' : WD[dt.getDay()].charAt(0).toUpperCase() + WD[dt.getDay()].slice(1)) + '</b>' +
+        '<span class="ic" aria-hidden="true">' + w.ic + '</span><span class="t">' + Math.round(d.temperature_2m_max[i]) + '°<i>' + Math.round(d.temperature_2m_min[i]) + '°</i></span>' +
+        (rain >= 40 ? '<span class="r">' + rain + '%</span>' : '') + '</div>';
     }).join('');
-    box.innerHTML = '<h3>Прогноза за времето</h3><div class="eko-wx-row">' + days + '</div>' +
-      '<p class="eko-wx-src">За началото на пътеката · обобщена прогноза от <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</p>';
+    const warnI = d.time.findIndex((x, i) => (d.wind_gusts_10m_max[i] || 0) >= 50 || [95, 96, 99].includes(d.weather_code[i]));
+    const warnTxt = warnI < 0 ? '' : '<p class="eko-wx-warn">⚠ ' + (warnI === 0 ? 'Днес' : 'В ' + ['неделя', 'понеделник', 'вторник', 'сряда', 'четвъртък', 'петък', 'събота'][new Date(d.time[warnI] + 'T12:00:00').getDay()]) + ': ' +
+      ((d.wind_gusts_10m_max[warnI] || 0) >= 50 ? 'пориви до ' + Math.round(d.wind_gusts_10m_max[warnI]) + ' км/ч' : 'гръмотевици') + '</p>';
+    box.innerHTML = '<h3>Прогноза за времето</h3><div class="eko-wx-row">' + days + '</div>' + warnTxt +
+      '<p class="eko-wx-src">За началото на пътеката · обобщено от <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</p>';
   }
 
   /* ---------- проходимост ---------- */
