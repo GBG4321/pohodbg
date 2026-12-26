@@ -206,3 +206,11 @@
 
 /* етикет без място (би се застъпил с друг) – скрит, освен ако не е посочен */
 .eko-tag.eko-tag-off:not(.peek){visibility:hidden}
+/* сезон + навигация до началото (панел на пътеката) */
+.eko-fit-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 4px}
+.eko-fit-row:empty{display:none}
+.eko-fit{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#3F4842}
+.eko-fit b{color:#1C211E;font-weight:600}
+.eko-fit-ic{display:inline-flex;gap:2px}
+.eko-dir{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#E6F0EA;color:#2F6B4F;font-size:13.5px;font-weight:600;text-decoration:none}
+.eko-dir:hover{background:#D7E8DD}

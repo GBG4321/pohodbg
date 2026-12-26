@@ -76,6 +76,7 @@ window.EKO = (() => {
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
       marking: Array.isArray(r.marking) ? r.marking.filter((m) => MARKING.some((x) => x.id === m)) : [], markingNote: r.marking_note || '', sources: r.sources || '',
+      seasons: Array.isArray(r.seasons) && r.seasons.length ? r.seasons.filter((m) => SEASONS.some((x) => x.id === m)) : ['Лятна'],
       markingSeason: Array.isArray(r.marking_season) ? r.marking_season.filter((m) => SEASONS.some((x) => x.id === m)) : [],
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url && !g.thumb_only) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
@@ -1197,8 +1198,21 @@ window.EKO = (() => {
       (t.markingNote ? '<p class="eko-mark-note">' + esc(t.markingNote) + '</p>' : '') + '</div>';
   }
 
+  // „Подходяща: лято и зима“ + линк за навигация до началото на пътеката
+  function seasonHtml(t) {
+    const ss = (t.seasons || []).map((id) => SEASONS.find((x) => x.id === id)).filter(Boolean);
+    if (!ss.length) return '';
+    const words = ss.map((x) => (x.id === 'Лятна' ? 'лято' : 'зима'));
+    return '<div class="eko-fit"><span class="eko-fit-ic">' + ss.map((x) => x.icon).join('') + '</span>Подходяща: <b>' + words.join(' и ') + '</b></div>';
+  }
+  function directionsHtml(t) {
+    const c = t.coords && t.coords[0]; if (!c) return '';
+    const url = 'https://www.google.com/maps/dir/?api=1&destination=' + c[1].toFixed(6) + ',' + c[0].toFixed(6);
+    return '<a class="eko-dir" href="' + url + '" target="_blank" rel="noopener">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Как да стигна до началото</a>';
+  }
   function infoHtml(t) {
-    let h = markingHtml(t);
+    let h = '<div class="eko-fit-row">' + seasonHtml(t) + directionsHtml(t) + '</div>' + markingHtml(t);
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
     if (t.see) h += '<div><h3>Какво ще видиш</h3><p>' + esc(t.see) + '</p></div>';
@@ -1309,5 +1323,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, seasonHtml, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

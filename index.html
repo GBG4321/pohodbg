@@ -44,12 +44,12 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=57166c9">
+<link rel="stylesheet" href="trail-ui.css?v=s19">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=57166c9"></script>
+<script defer src="trail-ui.js?v=s19"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -167,6 +167,8 @@ h3{margin:0 0 6px;font-size:14px}
 .search:focus-within{background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
 .search-res{position:absolute;top:calc(100% + 8px);left:0;width:min(440px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:8px;border-radius:18px}
 .search-res[hidden]{display:none}
+.sr-dist{color:var(--accent);font-weight:600}
+.sr-note{margin:0 6px 8px;font-size:13px;color:var(--muted)}
 .sr-h{margin:10px 8px 6px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--muted);text-transform:uppercase}
 .sr-h:first-child{margin-top:4px}
 .sr-item{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 10px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
@@ -198,6 +200,8 @@ h3{margin:0 0 6px;font-size:14px}
 .f-chips button .n{margin-left:5px;font-size:12px;opacity:.65}
 .f-chips button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .f-chips button:disabled{opacity:.45}
+.f-chips button.f-season{display:inline-flex;align-items:center;gap:6px}
+.f-chips button.f-season[aria-pressed="true"] svg{stroke:#fff}
 .filter-btn .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;display:none;align-items:center;justify-content:center}
 .filter-btn.on .cnt{display:inline-flex}
 .sr-scope{margin:2px 8px 6px;font-size:12.5px;color:var(--muted)}
@@ -282,6 +286,8 @@ h3{margin:0 0 6px;font-size:14px}
     <div class="f-chips" id="filter-regions" role="radiogroup" aria-label="Регион"></div>
     <p class="f-sub">Трудност</p>
     <div class="f-chips" id="filter-chips" role="group" aria-label="Трудност"></div>
+    <p class="f-sub">Сезон</p>
+    <div class="f-chips" id="filter-seasons" role="group" aria-label="Сезон"></div>
   </div>
 </header>
 
@@ -365,7 +371,9 @@ document.addEventListener('DOMContentLoaded', () => {
     attributionControl: { compact: true }
   }, startView));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'top-right');
+  const geo = new maplibregl.GeolocateControl({ trackUserLocation: true });
+  map.addControl(geo, 'top-right');
+  window.__geo = geo;
   const mapReady = new Promise((res) => map.on('load', res));
 
   function padding() {
@@ -386,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function select(n) {
     if (curLm) {   // от забележителност към пътека
       closeLandmark(true);
-      if (n !== null && !currentList.some((t) => t.n === n)) { levels.clear(); renderFilter(); setRegion('all', false, true); }
+      if (n !== null && !currentList.some((t) => t.n === n)) { levels.clear(); seasonsF.clear(); renderFilter(); setRegion('all', false, true); }
       else setRegion(region, false, true);
     }
     selected = n;
@@ -560,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const R = regionInfo(region);
     $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки в ' + R.name;
     const inRegion = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
-    const list = inRegion.filter((t) => !levels.size || levels.has(t.level));
+    const list = inRegion.filter(fOk);
     currentList = list;
     if (selected !== null && !list.some((t) => t.n === selected)) select(null);
     $('count').textContent = list.length === 1 ? '1 маршрут' : list.length + ' маршрута';
@@ -603,15 +611,21 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---------- филтър: трудност ---------- */
   const LEVELS = ['Лесна', 'Средна', 'Трудна'];
   const levels = new Set();
+  const seasonsF = new Set();   // сезон: Лятна / Зимна (пътеката е подходяща поне за един от избраните)
+  const seasonWord = (id) => (id === 'Зимна' ? 'зима' : 'лято');
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const fOk = (t) => (!levels.size || levels.has(t.level)) && (!seasonsF.size || (t.seasons || []).some((x) => seasonsF.has(x)));
   function renderFilter() {
     renderRegionChips();
     $('filter-chips').innerHTML = LEVELS.map((l) =>
       '<button type="button" data-level="' + l + '" aria-pressed="' + levels.has(l) + '">' + l + '</button>').join('');
-    const active = (region !== 'all' ? 1 : 0) + levels.size;
+    $('filter-seasons').innerHTML = EKO.SEASONS.map((x) =>
+      '<button type="button" class="f-season" data-season="' + x.id + '" aria-pressed="' + seasonsF.has(x.id) + '">' + x.icon + cap(seasonWord(x.id)) + '</button>').join('');
+    const active = (region !== 'all' ? 1 : 0) + levels.size + seasonsF.size;
     $('filter-clear').disabled = !active;
     $('filter-btn').classList.toggle('on', active > 0);
     $('filter-cnt').textContent = active || '';
-    const what = [region !== 'all' ? regionInfo(region).name : null, ...levels].filter(Boolean);
+    const what = [region !== 'all' ? regionInfo(region).name : null, ...levels, ...[...seasonsF].map(seasonWord)].filter(Boolean);
     $('filter-btn').setAttribute('aria-label', what.length ? 'Филтър (' + what.join(', ') + ')' : 'Филтър');
   }
   function toggleFilter(open) {
@@ -622,16 +636,23 @@ document.addEventListener('DOMContentLoaded', () => {
   function applyFilter() {
     renderFilter();
     setRegion(region, false, true);
-    track('filter_difficulty', { levels: [...levels].join(',') || 'all', region: region });
+    track('filter_difficulty', { levels: [...levels].join(',') || 'all', seasons: [...seasonsF].join(',') || 'all', region: region });
   }
   $('filter-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(false); toggleFilter($('filter-menu').hidden); });
+  $('filter-seasons').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-season]'); if (!b) return;
+    const id = b.dataset.season;
+    if (seasonsF.has(id)) seasonsF.delete(id); else seasonsF.add(id);
+    applyFilter();
+    if ($('q').value.trim().length >= 2 && typeof window.__rerunSearch === 'function') window.__rerunSearch();
+  });
   $('filter-chips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-level]'); if (!b) return;
     const l = b.dataset.level;
     if (levels.has(l)) levels.delete(l); else levels.add(l);
     applyFilter();
   });
-  $('filter-clear').addEventListener('click', () => { levels.clear(); setRegion('all', true); applyFilter(); });
+  $('filter-clear').addEventListener('click', () => { levels.clear(); seasonsF.clear(); setRegion('all', true); applyFilter(); });
   $('filter-regions').addEventListener('click', (e) => {
     const b = e.target.closest('[data-region]'); if (!b || b.disabled) return;
     setRegion(b.dataset.region, true); renderFilter();
@@ -769,7 +790,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (q.length < 2) { box.hidden = true; $('q').setAttribute('aria-expanded', 'false'); return; }
       const toks = qTokens(q);
       // филтърът важи и за търсенето: регион (и за местата – в района на маршрутите му) + трудност
-      const trailOk = (t) => (region === 'all' || t.region === region) && (!levels.size || levels.has(t.level));
+      const trailOk = (t) => (region === 'all' || t.region === region) && fOk(t);
       let inArea = () => true;
       if (region !== 'all') {
         const pts = TRAILS.filter((t) => t.region === region).flatMap((t) => t.coords);
@@ -784,7 +805,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const exact = (name) => { const w = words(name); return toks.filter((t) => w.some((x) => wEq(x, t))).length * 2 + raw.filter((t) => isStop(t) && w.some((x) => wEq(x, t))).length; };
       srPlaces = placeList().filter((p) => matches(p.name, toks) && inArea(p.type === 'lm' ? p.lm.at : p.h.at))
         .sort((a, b) => exact(b.name) - exact(a.name) || (a.type === 'lm' ? 0 : 1) - (b.type === 'lm' ? 0 : 1) || a.name.length - b.name.length).slice(0, 4);
-      const scope = [region !== 'all' ? regionInfo(region).name : null, ...levels].filter(Boolean);
+      const scope = [region !== 'all' ? regionInfo(region).name : null, ...levels, ...[...seasonsF].map(seasonWord)].filter(Boolean);
       let html = scope.length ? '<p class="sr-scope">Търсене само в: <b>' + esc(scope.join(', ')) + '</b> · <button type="button" id="sr-all">търси навсякъде</button></p>' : '', shown = new Set();
       if (srPlaces.length) {
         html += '<p class="sr-h">Места</p>' + srPlaces.map((p, i) => {
@@ -812,6 +833,35 @@ document.addEventListener('DOMContentLoaded', () => {
       $('q').setAttribute('aria-expanded', 'true');
     }
     window.__rerunSearch = runSearch;
+    /* ---------- „Близо до мен“: бутонът за местоположение показва най-близките пътеки (по права линия до началото им) ---------- */
+    // местоположението остава в браузъра – не се праща никъде и не се записва
+    const geo = window.__geo;
+    if (geo) {
+      let nearPending = false;
+      const km = (a, b) => { const k0 = Math.cos(a[1] * Math.PI / 180) * 111.32; return Math.hypot((a[0] - b[0]) * k0, (a[1] - b[1]) * 110.57); };
+      const fmtD = (d) => (d < 10 ? d.toFixed(1).replace('.', ',') : String(Math.round(d))) + ' км';
+      const nearMsg = (txt) => { const box = $('search-res'); box.innerHTML = '<p class="sr-h">Най-близо до теб</p><p class="sr-empty">' + txt + '</p>'; box.hidden = false; $('q').setAttribute('aria-expanded', 'true'); };
+      const showNear = (at) => {
+        const box = $('search-res');
+        const pool = TRAILS.filter((t) => (region === 'all' || t.region === region) && fOk(t) && t.coords.length);
+        const rows = pool.map((t) => ({ t, d: km(at, t.coords[0]) })).sort((a, b) => a.d - b.d).slice(0, 8);
+        if (!rows.length) { nearMsg('Няма пътеки с избрания филтър.'); return; }
+        const scope = [region !== 'all' ? regionInfo(region).name : null, ...levels, ...[...seasonsF].map(seasonWord)].filter(Boolean);
+        srPlaces = []; srCur = -1;
+        box.innerHTML = (scope.length ? '<p class="sr-scope">Само в: <b>' + esc(scope.join(', ')) + '</b></p>' : '') +
+          '<p class="sr-h">Най-близо до теб</p>' +
+          (rows[0].d > 100 ? '<p class="sr-note">Най-близките пътеки са на над 100 км от теб.</p>' : '') +
+          rows.map((r) => trailRow(r.t).replace('<small>', '<small><b class="sr-dist">' + fmtD(r.d) + ' оттук</b> · ')).join('');
+        box.hidden = false; box.scrollTop = 0; $('q').setAttribute('aria-expanded', 'true');
+        // ти + най-близките няколко начала на екрана (след камерата на бутона)
+        const pts = [at, ...rows.slice(0, 4).map((r) => r.t.coords[0])];
+        setTimeout(() => map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 12, duration: 900, essential: true }), 60);
+        track('near_me', { nearest_km: Math.round(rows[0].d), shown: rows.length });
+      };
+      geo.on('trackuserlocationstart', () => { nearPending = true; });
+      geo.on('geolocate', (e) => { if (!nearPending) return; nearPending = false; showNear([e.coords.longitude, e.coords.latitude]); });
+      geo.on('error', (e) => { nearPending = false; nearMsg(e && e.code === 1 ? 'Разреши достъпа до местоположението в браузъра, за да видиш най-близките пътеки.' : 'Не успях да намеря местоположението ти. Опитай пак.'); });
+    }
     // логото: обратно към началния изглед (цяла България, без избрана пътека, търсене и филтър)
     $('home').addEventListener('click', (e) => {
       e.preventDefault();
@@ -820,7 +870,7 @@ document.addEventListener('DOMContentLoaded', () => {
       $('panel').classList.remove('open'); setExpanded(false);
       if (selected !== null) select(null);
       EKO.setFocus(map, null);
-      levels.clear();
+      levels.clear(); seasonsF.clear();
       setRegion('all', true); renderFilter();
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       track('logo_home', {});
@@ -835,7 +885,7 @@ document.addEventListener('DOMContentLoaded', () => {
       closeSearch(); $('q').blur();
       if (el.dataset.st) {
         const n = Number(el.dataset.st);
-        if (!currentList.some((t) => t.n === n)) { levels.clear(); renderFilter(); setRegion('all', false, true); }
+        if (!currentList.some((t) => t.n === n)) { levels.clear(); seasonsF.clear(); renderFilter(); setRegion('all', false, true); }
         select(n);
         track('search_select', { query: q, type: 'trail', trail_slug: (TRAILS.find((t) => t.n === n) || {}).slug });
       } else if (el.dataset.sp) {
@@ -845,7 +895,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     $('search-res').addEventListener('click', (e) => {
-      if (e.target.closest('#sr-all')) { e.stopPropagation(); levels.clear(); setRegion('all', true); renderFilter(); runSearch(); $('q').focus(); return; }
+      if (e.target.closest('#sr-all')) { e.stopPropagation(); levels.clear(); seasonsF.clear(); setRegion('all', true); renderFilter(); runSearch(); $('q').focus(); return; }
       pickResult(e.target.closest('.sr-item'));
     });
     $('q').addEventListener('keydown', (e) => {

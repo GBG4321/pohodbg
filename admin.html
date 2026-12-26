@@ -358,6 +358,7 @@ h3{margin:0 0 6px;font-size:14px}
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
             <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
         </div>
+        <div class="field"><label>Подходяща за сезон</label><div class="mark-chips" id="f-seasons" role="group" aria-label="Подходяща за сезон"></div></div>
         <div class="field"><label>Маркировка</label><div class="mark-chips" id="f-marking" role="group" aria-label="Маркировка"></div></div>
         <div class="field"><label>Сезон на маркировката (по желание)</label><div class="mark-chips" id="f-season" role="group" aria-label="Сезон на маркировката"></div></div>
         <div class="field"><label for="f-marking-note">Бележка за маркировката (по желание)</label><input id="f-marking-note" type="text" maxlength="120" placeholder="напр. На места избеляла след моста"></div>
@@ -696,6 +697,16 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-season').innerHTML = EKO.SEASONS.map((m) =>
       '<button type="button" data-season="' + m.id + '" aria-pressed="' + ed.season.includes(m.id) + '">' + m.icon + m.id + '</button>').join('');
   }
+  function renderSeasons() {
+    $('f-seasons').innerHTML = EKO.SEASONS.map((m) =>
+      '<button type="button" data-fit="' + m.id + '" aria-pressed="' + ed.seasons.includes(m.id) + '">' + m.icon + (m.id === 'Лятна' ? 'Лято' : 'Зима') + '</button>').join('');
+  }
+  $('f-seasons').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fit]'); if (!b || !ed) return;
+    const id = b.dataset.fit;
+    ed.seasons = ed.seasons.includes(id) ? ed.seasons.filter((x) => x !== id) : [...ed.seasons, id];
+    renderSeasons();
+  });
   $('f-season').addEventListener('click', (e) => {
     const b = e.target.closest('[data-season]'); if (!b || !ed) return;
     const id = b.dataset.season;
@@ -1312,6 +1323,8 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-type').value = row ? EKO.fromRow(row, 0).trailType : 'marshrut';
     ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
     renderMarking();
+    ed.seasons = Array.isArray(row?.seasons) && row.seasons.length ? row.seasons.slice() : ['Лятна'];   // новите пътеки – по подразбиране лятна
+    renderSeasons();
     ed.season = Array.isArray(row?.marking_season) ? row.marking_season.slice() : [];
     ed.hadSeason = Array.isArray(row?.marking_season);
     renderSeason();
@@ -1950,6 +1963,7 @@ h3{margin:0 0 6px;font-size:14px}
         level: $('f-level').value,
         marking: ed.marking, marking_note: $('f-marking-note').value.trim() || null,
         ...(ed.season.length || ed.hadSeason ? { marking_season: ed.season } : {}),
+        seasons: ed.seasons.length ? ed.seasons : ['Лятна'],
         ...(($('f-pass').value || '') !== ed.passOrig
           ? { passability: $('f-pass').value || null, passability_by: null, passability_comment: null, passability_photo: null,
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
