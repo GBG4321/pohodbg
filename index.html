@@ -554,10 +554,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // регионите са във филтъра (бутони „Всички“, „Рила“…)
   function renderRegionChips() {
     // регионите без пътеки не се показват – появяват се сами, щом се добави първата пътека там
+    // броят до всеки регион зачита избраните трудност и сезон; регион без нито една пътека изобщо не се показва,
+    // а регион без пътеки за избрания филтър е сив
     $('filter-regions').innerHTML = [{ id: 'all', name: 'Всички' }, ...EKO.REGIONS].map((r) => {
-      const k = r.id === 'all' ? TRAILS.length : TRAILS.filter((t) => t.region === r.id).length;
-      if (!k && r.id !== 'all' && r.id !== region) return '';
-      return '<button type="button" role="radio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '"' + (!k && r.id !== 'all' ? ' disabled title="Очаквайте скоро"' : '') + '>' +
+      const inR = r.id === 'all' ? TRAILS : TRAILS.filter((t) => t.region === r.id);
+      if (!inR.length && r.id !== 'all' && r.id !== region) return '';
+      const k = inR.filter(fOk).length;
+      return '<button type="button" role="radio" aria-checked="' + (r.id === region) + '" data-region="' + r.id + '"' + (!k && r.id !== 'all' && r.id !== region ? ' disabled title="Няма пътеки за избрания филтър"' : '') + '>' +
         esc(r.name) + '<span class="n">' + k + '</span></button>';
     }).join('');
   }
@@ -576,7 +579,7 @@ document.addEventListener('DOMContentLoaded', () => {
       '<a class="trail-btn" href="/pateki/' + encodeURIComponent(t.slug) + '" data-n="' + t.n + '"><span class="num" style="background:' + t.color + '">' + (i + 1) + '</span>' +
       '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
       esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></a>').join('')
-      : inRegion.length ? '<p class="empty">Няма пътеки с избраната трудност.</p>'
+      : inRegion.length ? '<p class="empty">Няма пътеки за избрания филтър.</p>'
       : '<p class="empty">' + (region === 'all' ? 'Още няма публикувани пътеки.' : 'Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.') + '</p>';
     EKO.setTrails(map, list);
     requestAnimationFrame(updateListFade);
@@ -617,10 +620,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const fOk = (t) => (!levels.size || levels.has(t.level)) && (!seasonsF.size || (t.seasons || []).some((x) => seasonsF.has(x)));
   function renderFilter() {
     renderRegionChips();
-    $('filter-chips').innerHTML = LEVELS.map((l) =>
-      '<button type="button" data-level="' + l + '" aria-pressed="' + levels.has(l) + '">' + l + '</button>').join('');
-    $('filter-seasons').innerHTML = EKO.SEASONS.map((x) =>
-      '<button type="button" class="f-season" data-season="' + x.id + '" aria-pressed="' + seasonsF.has(x.id) + '">' + x.icon + cap(seasonWord(x.id)) + '</button>').join('');
+    // броят до всяка трудност/сезон – в избрания регион и с другия филтър
+    const inReg = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
+    const sOk = (t) => !seasonsF.size || (t.seasons || []).some((x) => seasonsF.has(x));
+    const lOk = (t) => !levels.size || levels.has(t.level);
+    $('filter-chips').innerHTML = LEVELS.map((l) => {
+      const k = inReg.filter((t) => t.level === l && sOk(t)).length;
+      return '<button type="button" data-level="' + l + '" aria-pressed="' + levels.has(l) + '"' + (!k && !levels.has(l) ? ' disabled' : '') + '>' + l + '<span class="n">' + k + '</span></button>';
+    }).join('');
+    $('filter-seasons').innerHTML = EKO.SEASONS.map((x) => {
+      const k = inReg.filter((t) => (t.seasons || []).includes(x.id) && lOk(t)).length;
+      return '<button type="button" class="f-season" data-season="' + x.id + '" aria-pressed="' + seasonsF.has(x.id) + '"' + (!k && !seasonsF.has(x.id) ? ' disabled' : '') + '>' + x.icon + cap(seasonWord(x.id)) + '<span class="n">' + k + '</span></button>';
+    }).join('');
     const active = (region !== 'all' ? 1 : 0) + levels.size + seasonsF.size;
     $('filter-clear').disabled = !active;
     $('filter-btn').classList.toggle('on', active > 0);
