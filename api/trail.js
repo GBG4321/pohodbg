@@ -146,6 +146,7 @@ ${gallery.length ? `<div id="gallery" class="eko-gallery"><h2>Снимки</h2><
 ${spotsHtml}
 ${othersHtml}
 ${sourcesBlock(t.sources)}
+${L.destLinks({ slug: t.slug })}
 <p class="hub-more"><a href="${esc(hubUrl)}">${L.regionId(t) === 'rusenski-lom' ? 'Всички екопътеки край Русе (Русенски Лом) →' : 'Всички маршрути в ' + esc(region) + ' →'}</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>

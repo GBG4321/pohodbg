@@ -96,6 +96,7 @@ function hubPage(city, regionId, trails) {
 <p class="lead">${seo ? esc(seo.lead(n)) : `${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата в ${esc(city)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.`}</p>
 <div id="map" role="region" aria-label="Карта на пътеките в ${esc(city)}"></div>
 <div class="cards">${cards}</div>
+${L.destLinks({ region: regionId })}
 ${seo ? seo.about(trails) : ''}
 ${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 </main>

@@ -71,6 +71,21 @@ const trailTitle = (t) => (seoName(t) ? seoName(t) + ' – ' + trailKind(t).toLo
   : trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t)) + ' | Pohod.bg';
 const trailH1 = (t) => seoName(t) || trailKind(t) + ' ' + baseName(t.name);
 
+// цели със собствена страница /marshruti/<цел> (api/dest.js): кои маршрути водят до тях
+const DESTS = {
+  'vrah-botev': { name: 'Връх Ботев', to: 'връх Ботев', type: 'Mountain', region: 'tsentralen-balkan', at: [24.9176, 42.71716], routes: [
+    { slug: 'h-ray-vrah-botev-leten', from: 'от хижа Рай', point: 'Хижа Рай', start: 'Хижа Рай (само пеша)', color: '#2563A8',
+      text: 'По Тарзановата пътека, най-краткият подход към върха. Стръмна е, на серпентини през скали, с метални въжета на най-трудните места.' },
+    { slug: 'hizha-vasil-levski-vrah-botev', from: 'от хижа Васил Левски', point: 'Хижа Васил Левски', start: 'Хижа Васил Левски (само пеша)', color: '#C2571A',
+      text: 'Първите 40–50 минути са стръмни, през гора. След това пътеката минава по широки пасища през местността Дюза и заслон Ботев.' },
+    { slug: 'hizha-pleven-vrah-botev', from: 'от Априлци през хижа Плевен', point: 'Априлци, паркинг', start: 'Паркинг над кв. Видима, Априлци', color: '#2F6B4F',
+      text: 'Тръгва се от паркинга над квартал Видима. До хижа Плевен е около час през гора, след това пътеката е на открито. По-трудна е само финалната права.' }
+  ] }
+};
+// връзки към страниците на целите: за един маршрут (slug) или за цял регион (region)
+const destLinks = ({ slug, region }) => Object.keys(DESTS).filter((k) => (slug ? DESTS[k].routes.some((r) => r.slug === slug) : DESTS[k].region === region))
+  .map((k) => `<p class="hub-more"><a href="/marshruti/${k}">Всички маршрути до ${DESTS[k].to} →</a></p>`).join('');
+
 async function sbGet(query) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/trails?' + query, { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
   if (!r.ok) throw new Error('supabase ' + r.status);
@@ -251,4 +266,4 @@ function withSights(t, lms) {
   return t;
 }
 
-module.exports = { sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };
+module.exports = { DESTS, destLinks, sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };

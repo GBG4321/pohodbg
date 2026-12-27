@@ -14,6 +14,10 @@ module.exports = async (req, res) => {
       if (!regions[r] || t.updated_at > regions[r]) regions[r] = t.updated_at;
     });
     Object.keys(regions).forEach((r) => urls.push({ loc: `${L.SITE}/ekopateki/${r}`, lastmod: day(regions[r]) }));
+    Object.keys(L.DESTS).forEach((k) => {
+      const mine = all.filter((t) => L.DESTS[k].routes.some((r) => r.slug === t.slug));
+      if (mine.length) urls.push({ loc: `${L.SITE}/marshruti/${k}`, lastmod: day(mine.reduce((m, t) => (t.updated_at > m ? t.updated_at : m), '')) });
+    });
     const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
       urls.map((u) => `  <url><loc>${L.esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod></url>`).join('\n') + '\n</urlset>\n';
     L.send(res, { status: 200, html: xml, type: 'application/xml; charset=utf-8' }, 'public, s-maxage=3600, stale-while-revalidate=86400');
