@@ -72,6 +72,8 @@ h3{margin:0 0 6px;font-size:14px}
 .chip.pub{background:#E2F0E7;color:var(--accent-2)}
 .chip.draft{background:#FBEFD9;color:var(--draft)}
 .mark-chips{display:flex;flex-wrap:wrap;gap:6px}
+#f-marking-more:not([hidden]){margin-top:8px;align-items:center;font-size:13px;color:var(--muted)}
+#f-marking-more[hidden]{display:none}
 #lm-kind{max-height:300px;overflow:auto;padding:2px}
 .mark-chips button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:500}
 .mark-chips button[aria-pressed="true"]{border-color:var(--accent);background:#EAF3EE;font-weight:600}
@@ -130,11 +132,7 @@ h3{margin:0 0 6px;font-size:14px}
 .stat{padding:10px;border-radius:12px;background:#F5F6F2}
 .stat span{display:block;font-size:11px;color:var(--muted)}
 .stat b{font-size:16px;white-space:nowrap}
-.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.swatch{width:44px;height:44px;border-radius:12px;border:3px solid transparent;padding:0;display:flex;align-items:center;justify-content:center}
-.swatch.on{border-color:var(--ink)}
 .wp.from{background:#F2B705 !important;width:22px !important;height:22px !important}
-.swatch span{width:30px;height:30px;border-radius:8px;display:block}
 .section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .spot-edit,.poi-edit{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .spot-edit .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -324,16 +322,16 @@ h3{margin:0 0 6px;font-size:14px}
           <button class="btn ghost small" type="button" id="split-cancel" hidden>Отказ</button>
         </div>
         <div id="split-list" style="margin-bottom:18px"></div>
-        <h3>Цвят на пътеката</h3>
-        <div class="swatches" id="swatches" role="radiogroup" aria-label="Цвят на пътеката"></div>
-        <h3>Участък в друг цвят</h3>
-        <div class="swatches" id="part-swatches" role="radiogroup" aria-label="Цвят на участък"></div>
-        <button class="btn ghost small" type="button" id="part-reset" hidden>Целият маршрут в основния цвят</button>
+        <h3>Маркировка</h3>
+        <div class="mark-chips" id="f-marking" role="radiogroup" aria-label="Маркировка"></div>
+        <div class="mark-chips" id="f-marking-more" role="group" aria-label="Още маркировки по маршрута" hidden></div>
+        <h3 style="margin-top:18px">Участък с друга маркировка</h3>
+        <div class="mark-chips" id="part-swatches" role="radiogroup" aria-label="Маркировка на участък" style="margin-bottom:10px"></div>
+        <button class="btn ghost small" type="button" id="part-reset" hidden>Целият маршрут с основната</button>
       </div>
 
       <div data-panel="points" hidden>
         <h3>Забележителности по пътеката</h3>
-        <p class="help">Добавят се от раздел „Забележителности“ – там избираш иконката, снимките и към кои пътеки е.</p>
         <div id="spot-list" style="margin-top:10px"></div>
 
         <div class="section">
@@ -345,7 +343,6 @@ h3{margin:0 0 6px;font-size:14px}
 
         <div class="section">
           <h3>Надписи</h3>
-          <p class="help">Старт и Финиш стоят в двата края на маршрута. Можеш да смениш текста или да ги скриеш. Свободните надписи се слагат където кликнеш и се местят с мишката.</p>
           <div id="flag-list"></div>
           <button class="btn ghost small" type="button" id="add-label" style="margin-top:4px">+ Добави надпис</button>
           <div id="label-list" style="margin-top:12px"></div>
@@ -355,9 +352,7 @@ h3{margin:0 0 6px;font-size:14px}
       <div data-panel="info" hidden>
         <div class="field"><label for="f-name">Име на пътеката *</label><input id="f-name" type="text" placeholder="напр. Кошов – Червен"></div>
         <div class="field"><label for="f-region">Регион</label><select id="f-region"></select></div>
-        <div class="field"><label for="f-type">Вид</label><select id="f-type"><option value="marshrut">Маршрут</option><option value="ekopateka">Екопътека</option></select>
-          <p class="help" style="margin:6px 0 0">„Екопътека“ – само обозначените образователни пътеки с информационни табели (изградени от парк или община). Хижа–хижа, изкачване на връх и другите преходи са „Маршрут“.</p></div>
-        <p class="help" id="seo-preview" style="margin-top:-6px"></p>
+        <div class="field"><label for="f-type">Вид</label><select id="f-type"><option value="marshrut">Маршрут</option><option value="ekopateka">Екопътека</option></select></div>
         <div class="row" style="align-items:flex-start">
           <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч"></div>
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
@@ -366,7 +361,6 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="field"><label>Начална точка</label><div class="mark-chips"><button type="button" id="f-reversible" aria-pressed="false" aria-describedby="f-reversible-help">⇄ Обърнат старт</button></div>
           <p class="help" id="f-reversible-help" style="margin:6px 0 0"></p></div>
         <div class="field"><label>Подходяща за сезон</label><div class="mark-chips" id="f-seasons" role="group" aria-label="Подходяща за сезон"></div></div>
-        <div class="field"><label>Маркировка</label><div class="mark-chips" id="f-marking" role="group" aria-label="Маркировка"></div></div>
         <div class="field"><label>Сезон на маркировката (по желание)</label><div class="mark-chips" id="f-season" role="group" aria-label="Сезон на маркировката"></div></div>
         <div class="field"><label for="f-marking-note">Бележка за маркировката (по желание)</label><input id="f-marking-note" type="text" maxlength="120" placeholder="напр. На места избеляла след моста"></div>
         <div class="field"><label for="f-pass">Проходимост</label><select id="f-pass"><option value="">— няма информация —</option></select></div>
@@ -697,9 +691,30 @@ h3{margin:0 0 6px;font-size:14px}
   });
 
   /* ---------- маркировка ---------- */
+  // едно и също нещо: изборът тук е и цветът на линията, и маркировката на сайта
+  const NO_MARK = 'Без маркировка';
+  const MARK_HEX = { 'Червена': '#B83A2E', 'Синя': '#2563A8', 'Зелена': '#2F6B4F', 'Жълта': '#C99A06', [NO_MARK]: '#1C211E' };   // цветовете от EKO.PALETTE
+  const markOf = (hex) => Object.keys(MARK_HEX).find((k) => MARK_HEX[k] === hex) || null;
+  const paintedMarks = () => [...new Set(ed.lines.flatMap((L) => L.segs.map((_, i) => L.cols[i])).filter(Boolean).map(markOf).filter(Boolean))];
+  // записани маркировки, за които още няма оцветен участък
+  const moreMarks = () => { const p = paintedMarks(); return ed.markMore.filter((x) => x !== ed.mark && !p.includes(x)); };
+  function loadMarking(list) {
+    ed.markSaved = list.slice();
+    const m = markOf(ed.color); ed.mark = list.includes(m) ? m : null;
+    const p = paintedMarks(); ed.markMore = list.filter((x) => x !== ed.mark && !p.includes(x));
+  }
+  // за запис: основната + тези от участъците + още неоцветените; „Без маркировка“ само ако няма друга
+  function markingOut() {
+    const all = [...new Set([ed.mark, ...paintedMarks(), ...moreMarks()].filter(Boolean))], real = all.filter((x) => x !== NO_MARK);
+    const out = real.length ? real : all;
+    return [...ed.markSaved.filter((x) => out.includes(x)), ...out.filter((x) => !ed.markSaved.includes(x))];
+  }
   function renderMarking() {
     $('f-marking').innerHTML = EKO.MARKING.map((m) =>
-      '<button type="button" data-mark="' + m.id + '" aria-pressed="' + ed.marking.includes(m.id) + '">' + EKO.markSwatch(m) + m.id + '</button>').join('');
+      '<button type="button" role="radio" data-mark="' + m.id + '" aria-checked="' + (m.id === ed.mark) + '" aria-pressed="' + (m.id === ed.mark) + '">' + EKO.markSwatch(m) + m.id + '</button>').join('');
+    const more = moreMarks(); $('f-marking-more').hidden = !more.length;
+    $('f-marking-more').innerHTML = more.length ? '<span>Още по маршрута:</span>' + EKO.MARKING.filter((m) => more.includes(m.id)).map((m) =>
+      '<button type="button" data-unmark="' + m.id + '" aria-label="Премахни: ' + m.id + '">' + EKO.markSwatch(m) + m.id + ' ×</button>').join('') : '';
   }
   function renderSeason() {
     $('f-season').innerHTML = EKO.SEASONS.map((m) =>
@@ -714,7 +729,8 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-reversible').setAttribute('aria-pressed', String(!!ed.reversible));
     const c = ed.lines[0].waypoints.length > 1 ? fullCoords() : [];
     const p = c.length > 1 ? EKO.endPoints({ name: $('f-name').value, coords: c, start: ed.start, finish: ed.finish }) : null;
-    $('f-reversible-help').textContent = !ed.reversible ? 'Включи го, ако маршрутът може да се започне и от двата края.'
+    $('f-reversible-help').hidden = !ed.reversible;
+    $('f-reversible-help').textContent = !ed.reversible ? ''
       : !p ? 'При „Навигация до старта“ посетителят ще избира от коя точка да започне.'
       : p.loop ? 'Маршрутът започва и свършва на едно и също място, затова посетителят няма да бъде питан.'
       : 'При „Навигация до старта“ посетителят ще избира: „' + p.a.name + '“ или „' + p.b.name + '“.';
@@ -735,13 +751,13 @@ h3{margin:0 0 6px;font-size:14px}
   });
   $('f-marking').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mark]'); if (!b || !ed) return;
-    const id = b.dataset.mark;
-    if (id === 'Без маркировка') ed.marking = ed.marking.includes(id) ? [] : [id];
-    else {
-      ed.marking = ed.marking.filter((x) => x !== 'Без маркировка');
-      ed.marking = ed.marking.includes(id) ? ed.marking.filter((x) => x !== id) : [...ed.marking, id];
-    }
-    renderMarking();
+    ed.mark = b.dataset.mark; ed.color = MARK_HEX[ed.mark];
+    ed.markMore = ed.markMore.filter((x) => x !== ed.mark);
+    renderMarking(); renderRoute();
+  });
+  $('f-marking-more').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unmark]'); if (!b || !ed) return;
+    ed.markMore = ed.markMore.filter((x) => x !== b.dataset.unmark); renderMarking();
   });
 
   /* ---------- хижи и заслони (таблица huts) ---------- */
@@ -1366,7 +1382,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('ed-status').textContent = row ? (row.status === 'published' ? 'Публикувана — промените излизат след „Публикувай“.' : 'Чернова — не се вижда публично.') : 'Начертай маршрута, добави точки и попълни информацията.';
     $('f-region').value = EKO.regionOf(row?.region).id;
     $('f-type').value = row ? EKO.fromRow(row, 0).trailType : 'marshrut';
-    ed.marking = Array.isArray(row?.marking) ? row.marking.slice() : [];
+    loadMarking(Array.isArray(row?.marking) ? row.marking : []);
     renderMarking();
     ed.seasons = Array.isArray(row?.seasons) && row.seasons.length ? row.seasons.slice() : ['Лятна'];   // новите пътеки – по подразбиране лятна
     renderSeasons();
@@ -1384,13 +1400,13 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-sources').value = row?.sources || ''; ed.hadSources = row ? 'sources' in row : false;
     $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
     $('delete').hidden = !row; disarmDelete();
-    seoPreview(); renderReversible();
+    renderReversible();
     showView('edit');
     EKO.setTrails(map, views.filter((v) => v.uuid !== ed.id));
     EKO.setFocus(map, null);
     setTab('route');
     paintColor = null; paintFrom = null;
-    renderSwatches(); renderRoute(); renderPartSwatches(); renderSpots(); renderPois(); renderFlagForm(); renderLabels();
+    renderRoute(); renderPartSwatches(); renderSpots(); renderPois(); renderFlagForm(); renderLabels();
     if (ed.waypoints.length > 1) fitRoute();
   }
   function closeEditor() {
@@ -1446,22 +1462,14 @@ h3{margin:0 0 6px;font-size:14px}
     }
   }
 
-  /* цвят */
-  function renderSwatches() {
-    $('swatches').innerHTML = EKO.PALETTE.map((c) =>
-      '<button type="button" class="swatch' + (c.hex === ed.color ? ' on' : '') + '" data-color="' + c.hex + '" role="radio" aria-checked="' + (c.hex === ed.color) + '" aria-label="' + c.name + '" title="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('');
-    if (ed.segs) renderRoute();
-  }
-  $('swatches').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ed.color = b.dataset.color; renderSwatches(); } });
-
   /* участъци в друг цвят: два клика по линията = начало и край */
   let paintColor = null, paintFrom = null;   // paintColor: '#hex' | '' (основен) | null (изкл.)
   function renderPartSwatches() {
     const on = tool === 'paint';
-    $('part-swatches').innerHTML = EKO.PALETTE.map((c) =>
-      '<button type="button" class="swatch' + (on && paintColor === c.hex ? ' on' : '') + '" data-pcolor="' + c.hex + '" title="' + c.name + '" aria-label="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('') +
-      '<button type="button" class="swatch' + (on && paintColor === '' ? ' on' : '') + '" data-pcolor="" title="Основен цвят" aria-label="Основен цвят"><span style="background:repeating-linear-gradient(135deg,#fff 0 4px,#D5DAD1 4px 8px);border:1px solid #C9CEC5"></span></button>';
+    const chip = (hex, label, sw) => '<button type="button" role="radio" data-pcolor="' + hex + '" aria-checked="' + (on && paintColor === hex) + '" aria-pressed="' + (on && paintColor === hex) + '">' + sw + label + '</button>';
+    $('part-swatches').innerHTML = EKO.MARKING.map((m) => chip(MARK_HEX[m.id], m.id, EKO.markSwatch(m))).join('') + chip('', 'Основната', '');
     $('part-reset').hidden = !(ed && ed.lines.some((L) => L.cols.some((c) => c)));
+    if (ed) renderMarking();
   }
   $('part-swatches').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pcolor]'); if (!b || !ed || splitBusy()) return;
@@ -2125,17 +2133,8 @@ h3{margin:0 0 6px;font-size:14px}
     if (d) { ed.labels.splice(Number(d.dataset.ldel), 1); renderLabels(); }
   });
 
-  /* как ще изглежда в Google */
-  function seoPreview() {
-    const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека|еко\s*маршрут|екомаршрут)\s*[:\-–]?\s*/i, '');
-    const region = EKO.inRegion($('f-region').value);
-    const kind = $('f-type').value === 'ekopateka' ? 'Екопътека' : 'Маршрут';
-    $('seo-preview').textContent = base ? 'В Google: ' + kind + ' ' + base + ' ' + region + ' | Pohod.bg' : '';
-  }
-  $('f-name').addEventListener('input', seoPreview);
+  /* регион */
   $('f-region').innerHTML = EKO.REGIONS.map((r) => '<option value="' + r.id + '">' + r.name + '</option>').join('');
-  $('f-region').addEventListener('change', seoPreview);
-  $('f-type').addEventListener('change', seoPreview);
 
   /* информация */
   $('calc-time').addEventListener('click', () => {
@@ -2185,7 +2184,7 @@ h3{margin:0 0 6px;font-size:14px}
         km: Math.round(st.km * 100) / 100,
         hours: $('f-hours').value.trim() || estHours(st.km, st.up),
         level: $('f-level').value,
-        marking: ed.marking, marking_note: $('f-marking-note').value.trim() || null,
+        marking: markingOut(), marking_note: $('f-marking-note').value.trim() || null,
         ...(ed.season.length || ed.hadSeason ? { marking_season: ed.season } : {}),
         seasons: ed.seasons.length ? ed.seasons : ['Лятна'],
         ...(($('f-pass').value || '') !== ed.passOrig
