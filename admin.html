@@ -18,7 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="trail-ui.js?v=s5"></script>
+<script src="trail-ui.js?v=s6"></script>
 <script src="huts.js"></script>
 <style>
 .logo-img{display:block;flex:none;object-fit:contain}
@@ -176,6 +176,8 @@ h3{margin:0 0 6px;font-size:14px}
 .wp{width:16px;height:16px;border-radius:999px;background:#fff;border:3px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:grab}
 .wp.first{background:var(--accent);border-color:#fff;width:20px;height:20px}
 .wp.last{background:#1C211E;border-color:#fff;width:20px;height:20px}
+.wp.joint{background:#F2B705;border-color:#fff;width:20px;height:20px}
+.wp.target{outline:3px solid #F2B705;outline-offset:3px;width:24px;height:24px}
 .drag{cursor:grab}
 .mode-badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;background:#1C211E;color:#fff;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;pointer-events:none;white-space:nowrap}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1C211E;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.2)}
@@ -318,14 +320,15 @@ h3{margin:0 0 6px;font-size:14px}
           <button class="btn ghost small" type="button" id="split-gpx" hidden>Раздели на точки</button>
         </div>
         <p class="help" style="margin:-10px 0 16px">Клик върху линията на маршрута добавя точка там. Влачи точка, за да коригираш участъка.</p>
-        <h3>Разклонения</h3>
-        <p class="help" id="line-help"></p>
-        <div class="mark-chips" id="line-list" role="group" aria-label="Коя линия се чертае" style="margin-bottom:8px"></div>
-        <div class="row" style="margin-bottom:18px">
-          <button class="btn ghost small" type="button" id="branch-add">+ Разклонение</button>
-          <button class="btn ghost small" type="button" id="branch-done" hidden>Готово</button>
-          <button class="btn ghost small" type="button" id="branch-del" hidden>Изтрий разклонението</button>
+        <h3>Сплитване</h3>
+        <p class="help" id="split-help"></p>
+        <div class="mark-chips" id="split-n" role="radiogroup" aria-label="На колко клона се разделя" style="margin-bottom:8px"></div>
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn ghost small" type="button" id="split-add">+ Точка за сплитване</button>
+          <button class="btn small" type="button" id="split-join" hidden>Тук се събират</button>
+          <button class="btn ghost small" type="button" id="split-cancel" hidden>Отказ</button>
         </div>
+        <div id="split-list" style="margin-bottom:18px"></div>
         <h3>Цвят на пътеката</h3>
         <div class="swatches" id="swatches" role="radiogroup" aria-label="Цвят на пътеката"></div>
         <h3>Участък в друг цвят</h3>
@@ -564,8 +567,8 @@ h3{margin:0 0 6px;font-size:14px}
     mapReady = new Promise((res) => map.on('load', () => {
       EKO.addLayers(map);
       map.addSource('edit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10, 'line-opacity': ['case', ['get', 'on'], 1, 0.6] } }, EKO.labelLayer(map));
-      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-opacity': ['case', ['get', 'on'], 1, 0.55] } }, EKO.labelLayer(map));
+      map.addLayer({ id: 'edit-halo', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } }, EKO.labelLayer(map));
+      map.addLayer({ id: 'edit-line', type: 'line', source: 'edit', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } }, EKO.labelLayer(map));
       map.on('click', onMapClick);
       map.on('click', onLmMapClick);
       map.on('click', onHutMapClick);
@@ -1324,9 +1327,9 @@ h3{margin:0 0 6px;font-size:14px}
   let tool = 'route';          // 'route' | 'poi:bridge' | 'poi:shelter' | 'poi:fountain' | 'none'
   let pending = 0, deleteArmed = false;
 
-  /* Линиите на маршрута: lines[0] е основната (дължина, старт, финиш), останалите са разклонения.
-     ed.waypoints / modes / segs / cols сочат към избраната линия, затова всички инструменти за чертане работят върху нея.
-     Разклонението започва (и може да свършва) в точка, обща с друга линия. */
+  /* Линиите на маршрута: lines[0] минава от старта до финиша през първия клон на всяко сплитване (по нея са дължината и времето),
+     останалите са другите клонове – всеки от точката на сплитване до точката на събиране.
+     ed.waypoints / modes / segs / cols сочат към линията, която се чертае в момента (ed.cur). */
   const newLine = () => ({ waypoints: [], modes: [], segs: [], cols: [] });
   function withLines(o) {
     o.lines = [newLine()]; o.cur = 0;
@@ -1335,11 +1338,11 @@ h3{margin:0 0 6px;font-size:14px}
   }
   const samePt = (a, b) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
   const endsOf = (L) => (L.waypoints.length ? [0, L.waypoints.length - 1] : []);
-  // разклоненията, които се държат за точката w от линия i
+  // клоновете, които се държат за точката w от линия i
   function depsAt(i, w) {
     const L = ed.lines[i], at = L.waypoints.findIndex((x) => samePt(x, w));
     const isEnd = at === 0 || at === L.waypoints.length - 1;
-    // краят на разклонение, който сам се държи за друга линия, не държи никого
+    // краят на клон, който сам се държи за друга линия, не държи никого
     if (i > 0 && isEnd && ed.lines.some((M, m) => m !== i && M.waypoints.some((x, k) => samePt(x, w) && (m === 0 || (k > 0 && k < M.waypoints.length - 1))))) return [];
     return ed.lines.map((M, m) => m).filter((m) => m > 0 && m !== i && endsOf(ed.lines[m]).some((k) => samePt(ed.lines[m].waypoints[k], w)));
   }
@@ -1416,12 +1419,12 @@ h3{margin:0 0 6px;font-size:14px}
     paintColor = null; paintFrom = null;
     updateBadge(); if (ed) renderPartSwatches();
   }
-  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && !splitBusy()) setTab(b.dataset.tab); });
   function updateBadge() {
     const badge = $('mode-badge');
     let text = '';
-    if (ed && tool === 'route') text = ed.cur ? 'Кликай по разклонението. Клик върху друга линия го събира с нея.' : 'Кликни, за да добавиш точка от маршрута';
-    else if (ed && tool === 'branch') text = 'Кликни върху линията там, където маршрутът се раздвоява';
+    if (ed && ed.split) text = splitText();
+    else if (ed && tool === 'route') text = 'Кликни, за да добавиш точка от маршрута';
     else if (ed && tool === 'paint') text = paintFrom ? 'Сега кликни върху линията, където свършва участъкът' : 'Кликни върху линията, където започва участъкът';
     else if (ed && tool === 'label-add') text = 'Кликни на картата, където да е надписът';
     else if (ed && tool.startsWith('poi:')) text = 'Кликни на картата, където е обектът: ' + EKO.POI[tool.slice(4)].name.toLowerCase();
@@ -1433,14 +1436,10 @@ h3{margin:0 0 6px;font-size:14px}
     if (!ed) return;
     const p = [e.lngLat.lng, e.lngLat.lat];
     if (tool === 'paint') { paintClick(p, e.point); return; }
-    if (tool === 'branch') { startBranch(p, e.point); return; }
+    if (tool === 'split') { splitClick(p, e.point); return; }
     if (tool === 'route') {
       const hit = linesAt(e.point);
-      if (ed.cur > 0) {   // разклонение: клик върху друга линия го събира с нея
-        const other = hit.find((l) => l !== ed.cur);
-        if (other != null && !hit.includes(ed.cur)) { joinBranch(other, p, e.point); return; }
-      }
-      if (!(hit.includes(ed.cur) && insertOnLine(p))) addWaypoint(p);
+      if (!(hit.length && onLine(hit[0], () => insertOnLine(p)))) addWaypoint(p);
     }
     else if (tool === 'label-add') {
       ed.labels.push({ type: 'label', text: 'Надпис', at: p });
@@ -1468,16 +1467,16 @@ h3{margin:0 0 6px;font-size:14px}
     $('part-swatches').innerHTML = EKO.PALETTE.map((c) =>
       '<button type="button" class="swatch' + (on && paintColor === c.hex ? ' on' : '') + '" data-pcolor="' + c.hex + '" title="' + c.name + '" aria-label="' + c.name + '"><span style="background:' + c.hex + '"></span></button>').join('') +
       '<button type="button" class="swatch' + (on && paintColor === '' ? ' on' : '') + '" data-pcolor="" title="Основен цвят" aria-label="Основен цвят"><span style="background:repeating-linear-gradient(135deg,#fff 0 4px,#D5DAD1 4px 8px);border:1px solid #C9CEC5"></span></button>';
-    $('part-reset').hidden = !(ed && ed.cols && ed.cols.some((c) => c));
+    $('part-reset').hidden = !(ed && ed.lines.some((L) => L.cols.some((c) => c)));
   }
   $('part-swatches').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pcolor]'); if (!b || !ed) return;
+    const b = e.target.closest('[data-pcolor]'); if (!b || !ed || splitBusy()) return;
     const c = b.dataset.pcolor;
     if (tool === 'paint' && paintColor === c) { tool = 'route'; paintColor = null; }   // повторен клик = изключи
     else { tool = 'paint'; paintColor = c; }
     paintFrom = null; updateBadge(); renderPartSwatches(); renderRoute();
   });
-  $('part-reset').addEventListener('click', () => { if (!ed) return; ed.cols = ed.cols.map(() => null); renderRoute(); renderPartSwatches(); });
+  $('part-reset').addEventListener('click', () => { if (!ed) return; ed.lines.forEach((L) => { L.cols = L.cols.map(() => null); }); renderRoute(); renderPartSwatches(); });
   // линиите (индекси в ed.lines) под клика: ±12 px около линията се брои за клик върху нея
   function linesAt(pt) {
     const r = 12;
@@ -1492,83 +1491,162 @@ h3{margin:0 0 6px;font-size:14px}
     const k = insertOnLine(p);
     return k === false ? -1 : k;
   }
-  function paintClick(p, pt, forced) {
-    if (ed.waypoints.length < 2) { toast('Първо начертай маршрута.'); return; }
-    const k = forced != null ? forced : routePointAt(p, pt);
-    if (k < 0) { toast('Кликни върху линията на маршрута.'); return; }
-    if (!paintFrom) { paintFrom = ed.waypoints[k]; updateBadge(); renderRoute(); return; }
-    const a0 = ed.waypoints.indexOf(paintFrom);
-    paintFrom = null;
-    if (a0 < 0 || a0 === k) { updateBadge(); renderRoute(); toast('Кликни на друго място за края на участъка.'); return; }
-    const a = Math.min(a0, k), b = Math.max(a0, k);
-    for (let j = a; j < b; j++) ed.cols[j] = paintColor || null;
-    updateBadge(); renderRoute(); renderPartSwatches();
+  function paintClick(p, pt) {
+    if (!ed.lines[0].segs.length) { toast('Първо начертай маршрута.'); return; }
+    const w = netPoint(p, pt, paintFrom);
+    if (!w) { toast('Кликни върху линията на маршрута.'); return; }
+    if (!paintFrom) { paintFrom = w; updateBadge(); renderRoute(); return; }
+    const from = paintFrom, at = (L, x) => L.waypoints.findIndex((q) => samePt(q, x));
+    paintFrom = null; updateBadge();
+    if (samePt(from, w)) { renderRoute(); toast('Кликни на друго място за края на участъка.'); return; }
+    const L = ed.lines.find((x) => at(x, from) >= 0 && at(x, w) >= 0);
+    if (!L) { renderRoute(); toast('Началото и краят трябва да са на един и същ клон. Оцвети участъка на две стъпки, през точката на сплитване.', 5000); return; }
+    const a = Math.min(at(L, from), at(L, w)), b = Math.max(at(L, from), at(L, w));
+    for (let j = a; j < b; j++) L.cols[j] = paintColor || null;
+    renderRoute(); renderPartSwatches();
     toast('Участъкът е оцветен. Избери пак начало за следващ или натисни цвета, за да спреш.', 3500);
   }
 
-  /* разклонения */
-  // точката от линия l под клика (готова или нова върху нея); null = кликът не е върху линията
-  function pointOnLine(l, p, pt) {
-    const was = ed.cur; ed.cur = l;
-    const k = routePointAt(p, pt), w = k < 0 ? null : ed.waypoints[k].slice(0, 2);
-    ed.cur = was; return w;
+  /* сплитване: от точка a маршрутът тръгва по n клона, които се събират в точка b.
+     Клон 1 е част от lines[0]; клонове 2…n са отделни линии от a до b. Чертаят се един по един:
+     'from' – избор на a · 'arm1' – клон 1 се чертае сега (a е краят на маршрута) · 'to' – клон 1 вече го има, избор на b · 'arms' – останалите клонове */
+  let splitN = 2;
+  const onLine = (l, fn) => { const was = ed.cur; ed.cur = l; try { return fn(); } finally { ed.cur = was; } };
+  // точка от мрежата под клика: готова точка от някоя линия или нова върху линията; prefer = точка, чиято линия е с предимство
+  function netPoint(p, pt, prefer) {
+    let best = null, bd = 14 * 14;
+    ed.lines.forEach((L) => L.waypoints.forEach((w) => { const q = map.project(w), d = (q.x - pt.x) ** 2 + (q.y - pt.y) ** 2; if (d < bd) { bd = d; best = w; } }));
+    if (best) return best.slice(0, 2);
+    const hit = linesAt(pt); if (!hit.length) return null;
+    const l = hit.find((x) => prefer && ed.lines[x].waypoints.some((w) => samePt(w, prefer))) ?? hit[0];
+    const k = onLine(l, () => routePointAt(p, pt));
+    return k < 0 ? null : ed.lines[l].waypoints[k].slice(0, 2);
   }
-  function startBranch(p, pt) {
+  // точката на сплитване ляга точно върху начертаната линия (автоматичното чертане понякога минава на няколко метра от клика)
+  function settle(w) {
+    ed.lines.some((L, l) => {
+      const k = L.waypoints.findIndex((x) => samePt(x, w));
+      if (k < 0 || !L.segs.length || depsAt(l, w).length || (l > 0 && (k === 0 || k === L.waypoints.length - 1))) return false;
+      const sg = k ? L.segs[k - 1] : null, c = sg ? sg[sg.length - 1] : L.segs[0][0];
+      w = L.waypoints[k] = [c[0], c[1]]; return true;
+    });
+    return w.slice(0, 2);
+  }
+  function splitBusy() {
+    if (!ed || !ed.split) return false;
+    toast('Първо довърши сплитването или натисни „Отказ“.'); return true;
+  }
+  function splitText() {
+    const S = ed.split, arm = 'Клон ' + (S.arms.length + 1) + ' от ' + S.n;
+    return S.phase === 'from' ? 'Кликни върху маршрута там, където се разделя'
+      : S.phase === 'arm1' ? 'Клон 1 от ' + S.n + ': кликай до мястото, където клоновете се събират, и натисни „Тук се събират“'
+      : S.phase === 'to' ? 'Клон 1 вече е начертан. Кликни върху маршрута там, където клоновете се събират'
+      : arm + ': кликай по него и завърши с клик върху жълтата точка на събиране';
+  }
+  function splitStep() { updateBadge(); renderRoute(); renderPartSwatches(); }
+  function splitClick(p, pt) {
+    const S = ed.split;
     if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
-    let w = null;
-    ed.lines.some((L, l) => { if (L.segs.length) w = pointOnLine(l, p, pt); return !!w; });
-    if (!w) { toast('Кликни върху линията на маршрута, където е раздвояването.'); return; }
-    ed.lines.push({ ...newLine(), waypoints: [w] }); ed.cur = ed.lines.length - 1;
-    tool = 'route'; updateBadge(); renderRoute(); renderPartSwatches();
+    if (S.phase === 'from') {
+      const w = netPoint(p, pt);
+      if (!w) { toast('Кликни върху линията на маршрута, където се разделя.'); return; }
+      S.a = settle(w);
+      S.phase = samePt(S.a, ed.lines[0].waypoints[ed.lines[0].waypoints.length - 1]) ? 'arm1' : 'to';
+      splitStep();
+    } else if (S.phase === 'arm1') addWaypoint(p);
+    else if (S.phase === 'to') {
+      const w = netPoint(p, pt, S.a);
+      if (!w || samePt(w, S.a)) { toast('Кликни върху линията на маршрута, където клоновете се събират.'); return; }
+      S.b = settle(w); nextArm();
+    } else {
+      const q = map.project(S.b);
+      if ((q.x - pt.x) ** 2 + (q.y - pt.y) ** 2 > 16 * 16) { addWaypoint(p); return; }
+      if (ed.waypoints.length < 2 && drawMode !== 'straight') { toast('Кликни поне една точка по този клон, за да не тръгне по вече начертания.'); return; }
+      closeArm();
+    }
   }
-  async function joinBranch(l, p, pt) {
-    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
-    const w = pointOnLine(l, p, pt);
-    if (!w || samePt(w, ed.waypoints[ed.waypoints.length - 1])) { renderRoute(); return; }
-    const myEd = ed;
-    tool = 'none'; updateBadge();
-    await addWaypoint(w);
-    if (myEd !== ed) return;
-    finishBranch();
-    toast('Разклонението се събра с маршрута.', 3500);
+  function nextArm() {
+    const S = ed.split; S.phase = 'arms';
+    // новият клон започва с цвета на клон 1
+    const L = ed.lines.find((x) => x.segs.length && x.waypoints.some((w) => samePt(w, S.a))), k = L ? L.waypoints.findIndex((w) => samePt(w, S.a)) : 0;
+    S.col = L ? L.cols[Math.min(k, L.segs.length - 1)] || null : null;
+    ed.lines.push({ ...newLine(), waypoints: [S.a.slice()] }); ed.cur = ed.lines.length - 1;
+    S.arms.push(ed.lines[ed.cur]);
+    splitStep();
   }
-  // след разклонение кликовете по картата не добавят нищо, докато не избереш линия – да не се удължи финишът по погрешка
-  function finishBranch() {
-    ed.lines = ed.lines.filter((L, l) => l === 0 || L.segs.length);
-    ed.cur = 0; tool = 'none'; paintColor = null; paintFrom = null;
-    updateBadge(); renderRoute(); renderPartSwatches();
+  async function closeArm() {
+    const S = ed.split, myEd = ed;
+    if (S.closing) return; S.closing = true;
+    await addWaypoint(S.b.slice());
+    S.closing = false;
+    if (myEd !== ed || ed.split !== S) return;
+    if (S.arms.length + 1 < S.n) { nextArm(); return; }
+    ed.split = null; ed.cur = 0; tool = 'route'; splitStep();
+    toast('Готово: маршрутът се разделя на ' + S.n + ' клона и пак се събира. Следващият клик продължава от края му.', 5000);
   }
-  function deleteBranch(l) {
-    if (ed.lines[l].waypoints.some((w) => depsAt(l, w).length)) { toast('От това разклонение тръгва друго. Първо изтрий него.'); return; }
-    ed.lines.splice(l, 1); finishBranch();
+  function cancelSplit() {
+    const S = ed.split; if (!S) return;
+    ed.lines = ed.lines.filter((L) => !S.arms.includes(L));
+    ed.split = null; ed.cur = 0; tool = 'route'; splitStep();
   }
-  function renderLines() {
-    const many = ed.lines.length > 1;
-    $('line-list').hidden = !many;
-    $('line-list').innerHTML = !many ? '' : ed.lines.map((L, l) => '<button type="button" data-line="' + l + '" aria-pressed="' + (l === ed.cur && tool !== 'none') + '">' +
-      (l ? 'Разклонение ' + l : 'Основен маршрут') + (L.segs.length ? ' · ' + EKO.fmtKm(lineStats(lineCoords(L)).km) : '') + '</button>').join('');
-    $('line-help').textContent = many ? 'Избери линия, за да я редактираш. Дължината, изкачването и времето са само за основния маршрут.'
-      : 'Когато маршрутът се раздвоява: натисни бутона, кликни върху линията, където започва разклонението, и продължи по него. Клик обратно върху маршрута ги събира.';
-    $('branch-add').setAttribute('aria-pressed', tool === 'branch');
-    $('branch-add').hidden = !ed.lines[0].segs.length || ed.cur > 0;
-    $('branch-add').textContent = tool === 'branch' ? 'Отказ' : '+ Разклонение';
-    $('branch-done').hidden = $('branch-del').hidden = !ed.cur;
+  // готовите сплитвания: клоновете с едни и същи две крайни точки са едно сплитване
+  function splitsOf() {
+    const out = [];
+    ed.lines.slice(1).forEach((L) => {
+      if (!L.segs.length || (ed.split && ed.split.arms.includes(L))) return;
+      const a = L.waypoints[0], b = L.waypoints[L.waypoints.length - 1];
+      const s0 = out.find((x) => (samePt(x.a, a) && samePt(x.b, b)) || (samePt(x.a, b) && samePt(x.b, a)));
+      if (s0) s0.arms.push(L); else out.push({ a, b, arms: [L] });
+    });
+    // клон 1: частта между двете точки от линията, която минава през тях
+    out.forEach((x) => {
+      const at = (L, w) => L.waypoints.findIndex((q) => samePt(q, w));
+      const L = ed.lines.find((M) => !x.arms.includes(M) && at(M, x.a) >= 0 && at(M, x.b) >= 0); if (!L) return;
+      const i = Math.min(at(L, x.a), at(L, x.b)), j = Math.max(at(L, x.a), at(L, x.b));
+      x.first = { segs: L.segs.slice(i, j) };
+    });
+    return out;
   }
-  $('branch-add').addEventListener('click', () => {
-    if (!ed) return;
-    tool = tool === 'branch' ? 'route' : 'branch'; paintColor = null; paintFrom = null;
-    updateBadge(); renderLines(); renderPartSwatches();
+  function renderSplits() {
+    const S = ed.split, n = S ? S.n : splitN, list = splitsOf();
+    $('split-help').textContent = S ? splitText() + '.' : 'Когато маршрутът се разделя и после пак се събира: избери на колко клона, натисни бутона и кликни точката, в която се разделя. После прекарваш клоновете един по един.';
+    $('split-n').innerHTML = [2, 3, 4].map((x) => '<button type="button" role="radio" data-sn="' + x + '" aria-checked="' + (x === n) + '" aria-pressed="' + (x === n) + '"' + (S && x < S.arms.length + 1 ? ' disabled' : '') + '>' + x + ' клона</button>').join('');
+    $('split-add').hidden = !!S; $('split-cancel').hidden = !S;
+    $('split-join').hidden = !(S && S.phase === 'arm1' && !samePt(ed.lines[0].waypoints[ed.lines[0].waypoints.length - 1], S.a));
+    $('split-list').innerHTML = list.map((x, i) => '<div class="lbl-edit"><div class="hd"><span><b>Сплитване ' + (i + 1) + '</b><br><small>' +
+      (x.first ? [x.first] : []).concat(x.arms).map((L, k) => 'Клон ' + (k + 1) + ': ' + EKO.fmtKm(lineStats(lineCoords(L)).km)).join(' · ') + '</small></span>' +
+      '<button class="btn danger small" type="button" style="margin-left:auto" data-splitdel="' + i + '"' + (S ? ' disabled' : '') + '>Премахни</button></div></div>').join('') +
+      (list.length ? '<p class="help" style="margin-top:6px">Дължината, изкачването и времето се смятат през клон 1. „Премахни“ оставя само него.</p>' : '');
+  }
+  $('split-n').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sn]'); if (!b || !ed) return;
+    splitN = Number(b.dataset.sn); if (ed.split) ed.split.n = splitN;
+    updateBadge(); renderSplits();
   });
-  $('branch-done').addEventListener('click', () => { if (ed && !pending) finishBranch(); });
-  $('branch-del').addEventListener('click', () => { if (ed && ed.cur && !pending) deleteBranch(ed.cur); });
-  $('line-list').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-line]'); if (!b || !ed) return;
+  $('split-add').addEventListener('click', () => {
+    if (!ed || ed.split) return;
+    if (!ed.lines[0].waypoints.length) { toast('Първо кликни на картата началото на маршрута.'); return; }
     if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
-    let L = ed.lines[Number(b.dataset.line)];
-    ed.lines = ed.lines.filter((x, l) => l === 0 || x.segs.length || x === L);   // започнато и изоставено разклонение
-    ed.cur = Math.max(0, ed.lines.indexOf(L));
-    tool = 'route'; paintColor = null; paintFrom = null;
-    updateBadge(); renderRoute(); renderPartSwatches();
+    ed.split = { n: splitN, phase: 'from', a: null, b: null, arms: [] };
+    tool = 'split'; paintColor = null; paintFrom = null; splitStep();
+  });
+  $('split-join').addEventListener('click', () => {
+    if (!ed || !ed.split || ed.split.phase !== 'arm1') return;
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    const W = ed.lines[0].waypoints;
+    ed.split.b = settle(W[W.length - 1]); nextArm();
+  });
+  $('split-cancel').addEventListener('click', () => {
+    if (!ed) return;
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    cancelSplit();
+  });
+  $('split-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-splitdel]'); if (!b || !ed || ed.split) return;
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    const x = splitsOf()[Number(b.dataset.splitdel)]; if (!x) return;
+    if (x.arms.some((L) => L.waypoints.some((w) => depsAt(ed.lines.indexOf(L), w).some((m) => !x.arms.includes(ed.lines[m]))))) { toast('На един от клоновете има друго сплитване. Първо премахни него.'); return; }
+    ed.lines = ed.lines.filter((L) => !x.arms.includes(L)); splitStep();
   });
 
   // участъците за запис: [{ i: индекс на първата точка в coordinates, c: цвят | null }]
@@ -1626,7 +1704,7 @@ h3{margin:0 0 6px;font-size:14px}
     try {
       const c = await routeSnap(a, b);
       if (myEd === ed) {
-        // краят на разклонението остава точно на общата точка, дори услугата да го премести до пътеката
+        // краят на клона остава точно на общата точка, дори услугата да го премести до пътеката
         if (L !== ed.lines[0]) { if (i === 0 && !samePt(c[0], a)) c.unshift(a); if (i === L.waypoints.length - 2 && !samePt(c[c.length - 1], b)) c.push(b); }
         L.segs[i] = c;
       }
@@ -1731,7 +1809,7 @@ h3{margin:0 0 6px;font-size:14px}
     L.segs.forEach((s, i) => { (i === 0 ? s : s.slice(1)).forEach((c) => out.push(c)); });
     return out;
   }
-  // основният маршрут, без разклоненията
+  // от старта до финиша през първия клон на всяко сплитване
   function fullCoords() { return lineCoords(ed.lines[0]); }
   function renderRoute() {
     ed.lines.forEach((L) => {
@@ -1739,58 +1817,53 @@ h3{margin:0 0 6px;font-size:14px}
       while (L.cols.length < L.segs.length) L.cols.push(null);
       L.cols.length = L.segs.length;
     });
-    // избраната линия е най-отгоре
-    const order = ed.lines.map((L, l) => l).filter((l) => l !== ed.cur).concat(ed.cur);
-    map.getSource('edit').setData({ type: 'FeatureCollection', features: order.flatMap((l) => ed.lines[l].segs.map((s, i) => ({
-      type: 'Feature', properties: { l, on: l === ed.cur, color: ed.lines[l].cols[i] || ed.color }, geometry: { type: 'LineString', coordinates: s.map((c) => [c[0], c[1]]) } }))) });
+    map.getSource('edit').setData({ type: 'FeatureCollection', features: ed.lines.flatMap((L, l) => L.segs.map((s, i) => ({
+      type: 'Feature', properties: { l, color: L.cols[i] || ed.color }, geometry: { type: 'LineString', coordinates: s.map((c) => [c[0], c[1]]) } }))) });
     const st = lineStats(fullCoords());
     $('st-km').textContent = EKO.fmtKm(st.km);
     $('st-up').textContent = st.up == null ? '—' : st.up + ' м';
     $('st-time').textContent = st.km ? estHours(st.km, st.up) : '—';
     $('split-gpx').hidden = !hasLongSeg();
-    renderLines();
+    renderSplits();
 
     renderFlags();
     wpMarkers.forEach((m) => m.remove()); wpMarkers = [];
-    const L = ed.lines[ed.cur], br = ed.cur > 0;
-    L.waypoints.forEach((p, i) => {
+    const S = ed.split, joints = ed.lines.slice(1).flatMap((L) => endsOf(L).map((k) => L.waypoints[k]));
+    if (S) joints.push(...[S.a, S.b].filter(Boolean));
+    ed.lines.forEach((L, l) => L.waypoints.forEach((p, i) => {
+      // общите точки на клоновете се показват веднъж – на линията, за която се държат
+      if (l > 0 && ed.lines.some((M, m) => m !== l && M.waypoints.some((x, k) => samePt(x, p) && (m < l || (k > 0 && k < M.waypoints.length - 1))))) return;
       const el = document.createElement('div');
-      const last = i === L.waypoints.length - 1 && i > 0;
-      const root = br && i === 0;   // началото на разклонението стои на линията, от която тръгва
-      el.className = 'wp' + (i === 0 ? ' first' : '') + (last ? ' last' : '');
-      el.title = root ? 'Начало на разклонението' : (i === 0 ? 'Старт · ' : last ? (br ? 'Край на разклонението · ' : 'Финиш · ') : '') + 'влачи, за да преместиш · клик, за да премахнеш';
-      const mk = new maplibregl.Marker({ element: el, draggable: !root }).setLngLat(p).addTo(map);
+      const last = l === 0 && i === L.waypoints.length - 1 && i > 0, first = l === 0 && i === 0;
+      const joint = joints.some((x) => samePt(x, p));
+      el.className = 'wp' + (first ? ' first' : '') + (last ? ' last' : '') + (joint ? ' joint' : '') + (S && S.b && samePt(S.b, p) ? ' target' : '');
+      el.title = (first ? 'Старт · ' : last ? 'Финиш · ' : '') + (joint ? 'точка на сплитване · влачи, за да я преместиш' : 'влачи, за да преместиш · клик, за да премахнеш');
+      const mk = new maplibregl.Marker({ element: el, draggable: !(S && joint) }).setLngLat(p).addTo(map);
       let moved = false;
       mk.on('dragstart', () => { moved = true; });
       mk.on('dragend', async () => {
-        const ll = mk.getLngLat(), deps = depsAt(ed.lines.indexOf(L), p), jobs = [];
-        let to = [ll.lng, ll.lat];
-        if (br && last) {   // пуснат върху друга линия край се закача за нея
-          const pt = map.project(ll), l = linesAt(pt).find((x) => x !== ed.lines.indexOf(L));
-          to = (l != null && pointOnLine(l, to, pt)) || to;
-        }
+        const ll = mk.getLngLat(), to = [ll.lng, ll.lat], deps = depsAt(l, p), jobs = [], myEd = ed;
         const move = (M, k) => {
           M.waypoints[k] = to.slice();
           // преместена точка → съседните участъци се прекарват наново по пътеките (и при GPX)
           [k - 1, k].forEach((q) => { if (q < 0 || q > M.waypoints.length - 2) return; if (M.modes[q] === 'fixed' || M.modes[q] === 'line') M.modes[q] = drawMode; jobs.push(computeSeg(q, M)); });
         };
         move(L, i);
-        // разклоненията, закачени за тази точка, се местят с нея
+        // клоновете, закачени за тази точка, се местят с нея
         deps.forEach((m) => { const M = ed.lines[m]; endsOf(M).forEach((k) => { if (samePt(M.waypoints[k], p)) move(M, k); }); });
-        const myEd = ed;
         renderRoute(); await Promise.all(jobs); if (myEd === ed) renderRoute();
         setTimeout(() => { moved = false; }, 0);
       });
-      if (p === paintFrom) el.classList.add('from');
+      if (paintFrom && samePt(p, paintFrom)) el.classList.add('from');
       el.addEventListener('click', (ev) => {
         ev.stopPropagation(); if (moved) return;
-        if (tool === 'branch') startBranch(p, map.project(p));
-        else if (tool === 'paint') paintClick(null, null, i);
-        else if (root) toast('Тук започва разклонението. Премести тази точка от линията, от която тръгва.');
-        else removeWaypoint(i);
+        // при сплитване само точките на разделяне и събиране се избират; останалите се махат както обикновено
+        if (tool === 'split' && (S.phase === 'from' || S.phase === 'to' || joint)) splitClick(p, map.project(p));
+        else if (tool === 'paint') paintClick(p, map.project(p));
+        else removeWaypoint(i, l);
       });
       wpMarkers.push(mk);
-    });
+    }));
   }
   async function addWaypoint(p) {
     const L = ed.lines[ed.cur], myEd = ed;
@@ -1798,17 +1871,17 @@ h3{margin:0 0 6px;font-size:14px}
     if (L.waypoints.length > 1) {
       const i = L.waypoints.length - 2;
       L.modes[i] = drawMode; L.segs[i] = [L.waypoints[i], p];
-      L.cols[i] = i > 0 ? L.cols[i - 1] || null : null;   // продължава цвета на предишния участък
+      L.cols[i] = i > 0 ? L.cols[i - 1] || null : (ed.split && ed.split.arms.includes(L) && ed.split.col) || null;   // продължава цвета на предишния участък
       renderRoute(); await computeSeg(i, L);
     }
     if (myEd === ed) renderRoute();
   }
-  async function removeWaypoint(i) {
-    const L = ed.lines[ed.cur], n = L.waypoints.length, myEd = ed;
-    if (depsAt(ed.cur, L.waypoints[i]).length) { toast('За тази точка е закачено разклонение. Първо изтрий него или премести края му.'); return; }
-    if (ed.cur > 0 && n === 1) { deleteBranch(ed.cur); return; }
+  async function removeWaypoint(i, l = ed.cur) {
+    const L = ed.lines[l], n = L.waypoints.length, w = L.waypoints[i], myEd = ed, S = ed.split;
+    if (S && [S.a, S.b].some((x) => x && samePt(x, w))) { toast('Това е точка на сплитването. За да го махнеш, натисни „Отказ“.'); return; }
+    if (depsAt(l, w).length) { toast('Това е точка на сплитване. Първо премахни сплитването от списъка вляво.'); return; }
     L.waypoints.splice(i, 1);
-    if (n <= 2) { L.modes = []; L.segs = []; L.cols = []; renderRoute(); return; }
+    if (n <= 2) { L.modes = []; L.segs = []; L.cols = []; if (l > 0 && !S) ed.lines.splice(l, 1); renderRoute(); return; }
     if (i === 0) { L.modes.shift(); L.segs.shift(); L.cols.shift(); }
     else if (i === n - 1) { L.modes.pop(); L.segs.pop(); L.cols.pop(); }
     else {
@@ -1819,19 +1892,19 @@ h3{margin:0 0 6px;font-size:14px}
   }
   $('undo').addEventListener('click', () => { if (ed && ed.waypoints.length) removeWaypoint(ed.waypoints.length - 1); });
   $('clear').addEventListener('click', () => { if (!ed) return;
-    if (ed.cur > 0) { deleteBranch(ed.cur); return; }
-    ed.lines = [newLine()]; tool = 'route'; updateBadge(); renderRoute(); renderPartSwatches();   // без основен маршрут няма и разклонения
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    ed.lines = [newLine()]; ed.cur = 0; ed.split = null; tool = 'route'; splitStep();
   });
   $('reverse').addEventListener('click', () => {
-    if (!ed) return;
+    if (!ed || splitBusy()) return;
     reverseRoute(); renderRoute();
   });
   $('gpx').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
-    if (!f || !ed) return;
+    if (!f || !ed || splitBusy()) return;
     const xml = new DOMParser().parseFromString(await f.text(), 'application/xml');
-    // GPX от Pohod.bg: разклоненията са отделни трасета и не са част от основната линия
-    let pts = [...xml.querySelectorAll('trkpt')].filter((p) => !/ – разклонение \d+$/.test(p.closest('trk')?.querySelector('name')?.textContent || ''));
+    // GPX от Pohod.bg: клоновете след първия са отделни трасета и не са част от основната линия
+    let pts = [...xml.querySelectorAll('trkpt')].filter((p) => !/ – (клон|разклонение) \d+$/.test(p.closest('trk')?.querySelector('name')?.textContent || ''));
     if (!pts.length) pts = [...xml.querySelectorAll('rtept')];
     const coords = pts.map((p) => {
       const c = [Number(p.getAttribute('lon')), Number(p.getAttribute('lat'))];
@@ -1845,13 +1918,14 @@ h3{margin:0 0 6px;font-size:14px}
     ed.modes = ['fixed']; ed.segs = [coords]; ed.cols = [null];
     splitFixed();
     renderRoute(); fitRoute();
-    toast('GPX е зареден: ' + ed.waypoints.length + ' точки за редакция. Влачи ги, за да коригираш маршрута.' + (hadBranches ? ' Старите разклонения са махнати, защото линията е нова.' : ''), 5000);
+    toast('GPX е зареден: ' + ed.waypoints.length + ' точки за редакция. Влачи ги, за да коригираш маршрута.' + (hadBranches ? ' Старите сплитвания са махнати, защото линията е нова.' : ''), 5000);
   });
   /* Разделяне на точки: всеки участък (от GPX или начертан) се разделя на точки през ~100 м
      (при много дълги маршрути — до ~150 точки на участък). Линията остава същата;
      само преместена/махната точка прекарва съседните участъци наново по пътеките. */
   const SPLIT_M = 100;
-  function splitFixed() {
+  function splitFixed() { ed.lines.forEach((L, l) => { if (L.segs.length) onLine(l, splitLine); }); }
+  function splitLine() {
     const W = [ed.waypoints[0]], M = [], S = [], C = [];
     ed.segs.forEach((seg, i) => {
       const end = ed.waypoints[i + 1], col = (ed.cols || [])[i] || null;
@@ -1871,11 +1945,12 @@ h3{margin:0 0 6px;font-size:14px}
     ed.waypoints = W; ed.modes = M; ed.segs = S; ed.cols = C;
   }
   // има ли участък, по-дълъг от ~2 стъпки, който може да се раздели
-  function hasLongSeg() { return !!ed && ed.segs.some((sg) => sg.length > 2 && lineStats(sg).km * 1000 > SPLIT_M * 2.5); }
+  function hasLongSeg() { return !!ed && ed.lines.flatMap((L) => L.segs).some((sg) => sg.length > 2 && lineStats(sg).km * 1000 > SPLIT_M * 2.5); }
   $('split-gpx').addEventListener('click', () => {
     if (!ed) return;
-    const before = ed.waypoints.length; splitFixed(); renderRoute();
-    toast('Готово: ' + (ed.waypoints.length - before) + ' нови точки. Влачи ги, за да коригираш маршрута.', 4000);
+    if (splitBusy()) return;
+    const count = () => ed.lines.reduce((n, L) => n + L.waypoints.length, 0), before = count(); splitFixed(); renderRoute();
+    toast('Готово: ' + (count() - before) + ' нови точки. Влачи ги, за да коригираш маршрута.', 4000);
   });
   // клик върху линията на маршрута → нова точка точно там (линията не се променя)
   function insertOnLine(p) {
@@ -2022,7 +2097,7 @@ h3{margin:0 0 6px;font-size:14px}
     }).join('<button class="btn ghost small" type="button" data-fswap style="display:flex;margin:10px auto" title="Краят става начало, а началото – край">⇅ Размени началото и края</button>');
   }
   function reverseRoute() {
-    const L = ed.lines[0];   // посоката е на основния маршрут; разклоненията си остават на място
+    const L = ed.lines[0];   // клоновете нямат посока и остават на място
     L.waypoints.reverse(); L.modes.reverse(); L.cols.reverse(); L.segs = L.segs.reverse().map((s) => s.slice().reverse());
   }
   // краят става начало: обръща линията и мести надписите заедно с местата им
@@ -2093,6 +2168,7 @@ h3{margin:0 0 6px;font-size:14px}
 
   /* запис */
   async function save(status) {
+    if (splitBusy()) return;
     if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
     let elev = null;
     const name = $('f-name').value.trim();

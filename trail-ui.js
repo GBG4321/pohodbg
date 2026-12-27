@@ -73,7 +73,7 @@ window.EKO = (() => {
       // участъци в друг цвят: [{ i: индекс на първата точка, c: цвят или null = основният }]
       elev: r.geometry?.elev && Number.isFinite(r.geometry.elev.up) ? r.geometry.elev : null,
       parts: Array.isArray(r.geometry?.parts) ? r.geometry.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [],
-      // разклонения: допълнителни линии от същия маршрут; дължината и изкачването са само на основния
+      // клонове при сплитване: другите линии от същия маршрут; дължината и изкачването са през първия клон
       branches: (Array.isArray(r.geometry?.branches) ? r.geometry.branches : []).filter((b) => b && Array.isArray(b.coords) && b.coords.length > 1)
         .map((b) => ({ coords: b.coords.map((c) => [c[0], c[1]]), parts: Array.isArray(b.parts) ? b.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [] })),
       spots: Array.isArray(r.spots) ? r.spots : [],
@@ -91,13 +91,13 @@ window.EKO = (() => {
     };
   }
 
-  // всички точки на маршрута заедно с разклоненията
+  // всички точки на маршрута заедно с клоновете
   function allCoords(t) { return (t.branches || []).reduce((a, b) => a.concat(b.coords), t.coords); }
-  // GPX: основният маршрут и всяко разклонение са отделни трасета
+  // GPX: маршрутът през първия клон и всеки следващ клон са отделни трасета
   function gpxOf(t) {
     const trk = (name, coords) => '<trk><name>' + esc(name) + '</name><trkseg>' + coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('') + '</trkseg></trk>';
     return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pohod.bg" xmlns="http://www.topografix.com/GPX/1/1">' + trk(t.name, t.coords) +
-      (t.branches || []).map((b, i) => trk(t.name + ' – разклонение ' + (i + 1), b.coords)).join('') + '</gpx>';
+      (t.branches || []).map((b, i) => trk(t.name + ' – клон ' + (i + 2), b.coords)).join('') + '</gpx>';
   }
 
   function bounds(coords) {
@@ -633,7 +633,7 @@ window.EKO = (() => {
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
     setFocus(map, null);   // начално състояние: видими са изрязаните линии и общите участъци
   }
-  // разделя линията на парчета по цвят (участъци с различна маркировка); разклоненията са отделни парчета
+  // разделя линията на парчета по цвят (участъци с различна маркировка); клоновете са отделни парчета
   function colorPieces(t) {
     const more = (t.branches || []).flatMap((b) => colorPieces({ color: t.color, coords: b.coords, parts: b.parts }));
     const parts = (t.parts || []).filter((p) => p.i >= 0 && p.i < t.coords.length - 1).sort((a, b) => a.i - b.i);
