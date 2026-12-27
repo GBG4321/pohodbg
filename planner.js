@@ -268,12 +268,13 @@ window.PLAN = (() => {
     if (A) mA = pin('A'); if (B) mB = pin('B');
   }
   function fit() {
-    const pts = routes.length ? routes.flatMap((r) => r.c) : [A, B].filter(Boolean);
+    // от линк: в средата е споделеният вариант; иначе се побират всички варианти
+    const pts = routes.length ? (opening ? [routes[sel]] : routes).flatMap((r) => r.c) : [A, B].filter(Boolean);
     if (pts.length < 2) { if (pts[0]) map.easeTo({ center: [pts[0][0], pts[0][1]], zoom: Math.max(map.getZoom(), 12), duration: 600 }); return; }
     const b = pts.reduce((acc, p) => [[Math.min(acc[0][0], p[0]), Math.min(acc[0][1], p[1])], [Math.max(acc[1][0], p[0]), Math.max(acc[1][1], p[1])]], [[180, 90], [-180, -90]]);
     // на телефон картата се вижда само над панела на планера
     const phone = window.matchMedia('(max-width: 600px)').matches;
-    map.fitBounds(b, { padding: phone ? { top: 72, bottom: $('plan').offsetHeight + 24, left: 36, right: 60 } : opts.padding ? opts.padding() : 60, maxZoom: 14, duration: opening ? 0 : 700 });
+    map.fitBounds(b, { padding: phone ? { top: 56, bottom: $('plan').offsetHeight + 48, left: 56, right: 56 } : opts.padding ? opts.padding() : 60, maxZoom: 14, duration: opening ? 0 : 700 });
   }
 
   /* ---------- панел ---------- */
@@ -424,8 +425,10 @@ window.PLAN = (() => {
   function openLink() {
     const l = linked(); if (!l || active) return Promise.resolve();
     opening = true;
-    return new Promise((res) => { setTimeout(res, 3000); start(l.a, l.b, l.alt, l.town, res); }).finally(() => { opening = false; });
+    return new Promise((res) => { setTimeout(res, 3000); start(l.a, l.b, l.alt, l.town, res); });
   }
+  // точно преди екранът за зареждане да се махне: панелът вече е с крайния си размер, маршрутът се центрира спрямо него
+  function settle() { if (!opening) return; if (active && routes.length) { showOpt(); fit(); } opening = false; }
 
   function init(o) {
     opts = o || {}; map = o.map;
@@ -458,5 +461,5 @@ window.PLAN = (() => {
     });
     document.addEventListener('click', (e) => { if (!e.target.closest('#plan-sug') && !e.target.closest('.plan-in')) $('plan-sug').hidden = true; });
   }
-  return { init, linked, openLink, refresh: () => { if (active) render(); }, start, stop, add: addPlace, isActive: () => active };
+  return { init, linked, openLink, settle, refresh: () => { if (active) render(); }, start, stop, add: addPlace, isActive: () => active };
 })();
