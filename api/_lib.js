@@ -51,8 +51,25 @@ const ECO_SLUGS = ['h-skakavitsa-vodopad-skakavitsa', 'koshov-ivanovski-skalni-t
 const isEko = (t) => !!t && (t.trail_type ? t.trail_type === 'ekopateka' : ECO_SLUGS.includes(t.slug));
 const trailKind = (t) => (isEko(t) ? 'Екопътека' : 'Маршрут');
 // шаблонът за всички пътеки: "<Екопътека|Маршрут> <име> в <регион> | Pohod.bg"
-const trailTitle = (t) => trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t) + ' | Pohod.bg';
-const trailH1 = (t) => trailKind(t) + ' ' + baseName(t.name);
+// заглавия за търсачките, които започват с целта, която хората търсят (одобрени от екипа).
+// Сменят само заглавията на страниците; етикетите на картата идват от полето name и не се пипат.
+const SEO_NAMES = {
+  'h-ray-vrah-botev-leten': 'Връх Ботев от хижа Рай',
+  'hizha-vasil-levski-vrah-botev': 'Връх Ботев от хижа Васил Левски',
+  'hizha-pleven-vrah-botev': 'Връх Ботев от Априлци през хижа Плевен',
+  'sedemte-rilski-ezera': 'Седемте рилски езера: от хижа Рилски езера до Езерен връх',
+  'h-rilski-ezera-h-sedemte-ezera': 'Хижа Седемте езера от хижа Рилски езера',
+  'ezeren-vrah-v-haramiyata-h-rilski-ezera': 'Връх Харамията: от Езерен връх до хижа Рилски езера',
+  'panichishte-zeleni-preslap-h-skakavitsa': 'Хижа Скакавица от Паничище',
+  'h-skakavitsa-vodopad-skakavitsa': 'Водопад Скакавица от хижа Скакавица',
+  'tabachka-p-orlova-chuka-pepelina': 'Пещера Орлова чука: от Табачка до Пепелина',
+  'koshov-cherven': 'Крепост Червен от Кошов',
+  'koshov-cherven-1o1s': 'Крепост Червен от Кошов с обиколка на крепостта'
+};
+const seoName = (t) => (Object.prototype.hasOwnProperty.call(SEO_NAMES, t.slug) ? SEO_NAMES[t.slug] : '');
+const trailTitle = (t) => (seoName(t) ? seoName(t) + ' – ' + trailKind(t).toLowerCase()
+  : trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t)) + ' | Pohod.bg';
+const trailH1 = (t) => seoName(t) || trailKind(t) + ' ' + baseName(t.name);
 
 async function sbGet(query) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/trails?' + query, { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
