@@ -7,6 +7,7 @@ module.exports = async (req, res) => {
     const day = (d) => (d ? new Date(d) : new Date()).toISOString().slice(0, 10);
     const latest = all.reduce((m, t) => (t.updated_at > m ? t.updated_at : m), '');
     const urls = [{ loc: L.SITE + '/', lastmod: day(latest) }];
+    if (all.length) urls.push({ loc: L.SITE + '/marshruti', lastmod: day(latest) });
     const regions = {};
     all.forEach((t) => {
       urls.push({ loc: `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`, lastmod: day(t.updated_at) });

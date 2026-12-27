@@ -100,6 +100,7 @@ ${L.destLinks({ region: regionId })}
 ${seo ? seo.about(trails) : ''}
 ${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 ${L.byline(regionId)}
+<p class="hub-more"><a href="/marshruti">Всички маршрути в България →</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
