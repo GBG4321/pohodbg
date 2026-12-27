@@ -303,7 +303,6 @@ h3{margin:0 0 6px;font-size:14px}
         </div>
         <div class="row" style="margin-bottom:18px">
           <button class="btn ghost small" type="button" id="undo">↶ Назад</button>
-          <button class="btn ghost small" type="button" id="reverse">⇄ Обърни посоката</button>
           <button class="btn ghost small" type="button" id="clear">Изчисти</button>
           <label class="btn ghost small" style="margin:0">Качи GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden></label>
           <button class="btn ghost small" type="button" id="split-gpx" hidden>Раздели на точки</button>
@@ -1776,10 +1775,6 @@ h3{margin:0 0 6px;font-size:14px}
   $('clear').addEventListener('click', () => { if (!ed) return;
     if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
     ed.lines = [newLine()]; ed.cur = 0; ed.split = null; tool = 'route'; splitStep();
-  });
-  $('reverse').addEventListener('click', () => {
-    if (!ed || splitBusy()) return;
-    reverseRoute(); renderRoute();
   });
   $('gpx').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
