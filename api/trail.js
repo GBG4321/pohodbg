@@ -99,7 +99,7 @@ function trailPage(t, others) {
 <meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="/trail-ui.css?v=s3">`;
+<link rel="stylesheet" href="/trail-ui.css?v=s4">`;
   const bg = BG[L.regionId(t)];
 
   // кредит за снимка (линк → само домейна, rel=nofollow)
@@ -126,7 +126,7 @@ function trailPage(t, others) {
   const MARK = { 'Червена': '#C62828', 'Синя': '#1E5FB4', 'Зелена': '#2E7D32', 'Жълта': '#F2B705', 'Без маркировка': null };
   const marks = (Array.isArray(t.marking) ? t.marking : []).filter((m) => m in MARK);
   const SEASON_ICON = { 'Лятна': '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#E0A100" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>', 'Зимна': '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#3A8DD8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4l2.5 2.5L14.5 4M9.5 20l2.5-2.5 2.5 2.5"/></svg>' };
-  const seasons = (Array.isArray(t.marking_season) ? t.marking_season : []).filter((m) => m === 'Лятна' || m === 'Зимна');
+  const seasons = (marks.some((m) => MARK[m]) && Array.isArray(t.marking_season) ? t.marking_season : []).filter((m) => m === 'Лятна' || m === 'Зимна');
   const markingBlock = marks.length || t.marking_note || seasons.length ? `<div class="eko-marking"><h2>Маркировка</h2>${
     seasons.length ? `<div class="eko-season">${seasons.map((x) => `<span>${SEASON_ICON[x]}${esc(x)} маркировка</span>`).join('')}</div>` : ''}<div class="eko-mark-row">${marks.map((m) =>
     `<span class="eko-mark-item"><span class="eko-mark${MARK[m] ? '' : ' none'}" aria-hidden="true">${MARK[m] ? `<i style="background:${MARK[m]}"></i>` : ''}</span>${esc(m)}</span>`).join('')}</div>${
@@ -169,7 +169,7 @@ ${L.destLinks({ slug: t.slug })}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s6"></script>
+<script src="/trail-ui.js?v=s7"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};

@@ -1225,7 +1225,9 @@ window.EKO = (() => {
     return '<span class="eko-mark" aria-hidden="true"><i style="background:' + m.hex + '"></i></span>';
   }
   function markingHtml(t) {
-    const seasons = (t.markingSeason || []).map((id) => SEASONS.find((x) => x.id === id)).filter(Boolean);
+    // сезонът се показва само когато има маркировка
+    const marked = t.marking.some((id) => id !== 'Без маркировка');
+    const seasons = (marked ? t.markingSeason || [] : []).map((id) => SEASONS.find((x) => x.id === id)).filter(Boolean);
     if (!t.marking.length && !t.markingNote && !seasons.length) return '';
     const items = t.marking.map((id) => MARKING.find((x) => x.id === id));
     return '<div class="eko-marking"><h3>Маркировка</h3>' +
@@ -1234,13 +1236,7 @@ window.EKO = (() => {
       (t.markingNote ? '<p class="eko-mark-note">' + esc(t.markingNote) + '</p>' : '') + '</div>';
   }
 
-  // „Подходяща: лято и зима“ + линк за навигация до началото на пътеката
-  function seasonHtml(t) {
-    const ss = (t.seasons || []).map((id) => SEASONS.find((x) => x.id === id)).filter(Boolean);
-    if (!ss.length) return '';
-    const words = ss.map((x) => (x.id === 'Лятна' ? 'лято' : 'зима'));
-    return '<div class="eko-fit"><span class="eko-fit-ic">' + ss.map((x) => x.icon).join('') + '</span>Подходяща: <b>' + words.join(' и ') + '</b></div>';
-  }
+  // линк за навигация до началото на пътеката
   function directionsHtml(t) {
     const c = t.coords && t.coords[0]; if (!c) return '';
     const url = 'https://www.google.com/maps/dir/?api=1&destination=' + c[1].toFixed(6) + ',' + c[0].toFixed(6);
@@ -1288,7 +1284,7 @@ window.EKO = (() => {
     return true;
   }
   function infoHtml(t) {
-    let h = '<div class="eko-fit-row">' + seasonHtml(t) + '</div>' + markingHtml(t);   // навигацията до старта е бутонът долу в панела
+    let h = markingHtml(t);   // навигацията до старта е бутонът долу в панела
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
     if (t.see) h += '<div><h3>Какво ще видите</h3><p>' + esc(t.see) + '</p></div>';
@@ -1476,5 +1472,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
