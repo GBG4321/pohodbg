@@ -103,13 +103,19 @@ function sourcesBlock(text) {
   };
   return `<div class="eko-sources"><h2>${list.length > 1 ? 'Източници' : 'Източник'}</h2><ul>${list.map(item).join('')}</ul></div>`;
 }
-// времето с думи: "~2.5 ч" → "около 2,5 часа", "~ 0,5 ч" → "около половин час", "~45 мин" → "около 45 минути"
+// времето се показва през 15 минути: "~2,5 ч" → "~2 ч 30 мин", "1 ч 35 мин" → "~1 ч 30 мин"; непознат запис остава както е
+const timeMin = (s) => {
+  const m = String(s || '').replace(',', '.').match(/^\s*~?\s*(?:(\d+(?:\.\d+)?)\s*(?:часа|час|ч)?\.?(?![\d.]))?\s*(?:и\s*)?(?:(\d+)\s*(?:минути|мин)\.?)?\s*$/i);
+  if (!m || (!m[1] && !m[2])) return null;
+  return Math.max(15, Math.round((Number(m[1] || 0) * 60 + Number(m[2] || 0)) / 15) * 15);
+};
+const fmtMin = (n) => '~' + [n >= 60 ? Math.floor(n / 60) + ' ч' : '', n % 60 ? (n % 60) + ' мин' : ''].filter(Boolean).join(' ');
+const fmtTime = (s) => { const n = timeMin(s); return n ? fmtMin(n) : s; };
+// времето с думи: "~2,5 ч" → "около 2 часа и 30 минути", "~45 мин" → "около 45 минути"
 const hoursText = (t) => {
-  const m = String((t && t.hours) || '').replace('.', ',').match(/^(~?)\s*([\d,–-]+)\s*(ч|мин)/i);
-  if (!m) return '';
-  const about = m[1] ? 'около ' : '';
-  if (/мин/i.test(m[3])) return about + m[2] + ' минути';
-  return about + (m[2] === '0,5' ? 'половин час' : m[2] === '1' ? '1 час' : m[2] + ' часа');
+  const n = timeMin(t && t.hours); if (!n) return '';
+  const h = Math.floor(n / 60), m = n % 60;
+  return 'около ' + [h ? (h === 1 ? '1 час' : h + ' часа') : '', m ? m + ' минути' : ''].filter(Boolean).join(' и ');
 };
 
 // автор на страницата: един от съоснователите, "на случаен принцип", но винаги същият за дадена страница (числото отпред само разпределя страниците поравно)
@@ -127,7 +133,9 @@ const authorLd = (key, updated) => ({ author: { '@type': 'Person', name: authorO
 async function sbGet(query) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/trails?' + query, { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
   if (!r.ok) throw new Error('supabase ' + r.status);
-  return r.json();
+  const rows = await r.json();
+  rows.forEach((t) => { if (t.hours) t.hours = fmtTime(t.hours); });
+  return rows;
 }
 
 // Само име и регион на чернова (Supabase RPC trail_stub); null ако няма такава или функцията липсва.

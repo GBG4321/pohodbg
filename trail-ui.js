@@ -10,6 +10,14 @@ window.EKO = (() => {
     { name: 'Черен',   hex: '#1C211E' }
   ];
   const DEFAULT_COLOR = PALETTE[0].hex;
+  // времето се показва през 15 минути: "~2,5 ч" → "~2 ч 30 мин", "1 ч 35 мин" → "~1 ч 30 мин"; непознат запис остава както е
+  const timeMin = (s) => {
+    const m = String(s || '').replace(',', '.').match(/^\s*~?\s*(?:(\d+(?:\.\d+)?)\s*(?:часа|час|ч)?\.?(?![\d.]))?\s*(?:и\s*)?(?:(\d+)\s*(?:минути|мин)\.?)?\s*$/i);
+    if (!m || (!m[1] && !m[2])) return null;
+    return Math.max(15, Math.round((Number(m[1] || 0) * 60 + Number(m[2] || 0)) / 15) * 15);
+  };
+  const fmtMin = (n) => '~' + [n >= 60 ? Math.floor(n / 60) + ' ч' : '', n % 60 ? (n % 60) + ' мин' : ''].filter(Boolean).join(' ');
+  const fmtTime = (s) => { const n = timeMin(s); return n ? fmtMin(n) : s; };
   // сезон на маркировката (по желание): лятна / зимна
   const SEASONS = [
     { id: 'Лятна', icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#E0A100" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>' },
@@ -66,7 +74,7 @@ window.EKO = (() => {
     return {
       n, uuid: r.id, slug: r.slug, name: r.name, status: r.status, region: regionOf(r.region).id, trailType: (r.trail_type ? r.trail_type === 'ekopateka' : ECO_SLUGS.includes(r.slug)) ? 'ekopateka' : 'marshrut',
       kmNum: r.km == null ? null : Number(r.km), km: fmtKm(r.km == null ? null : Number(r.km)),
-      hours: r.hours || '—', level: r.level || '—',
+      hours: fmtTime(r.hours) || '—', level: r.level || '—',
       about: r.about || '', terrain: r.terrain || '', see: r.see || '', facts: r.facts || [],
       color: isColor(r.color) ? r.color : DEFAULT_COLOR,
       coords: (r.geometry?.coordinates || []).map((c) => [c[0], c[1]]),
@@ -1472,5 +1480,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { fmtTime, fmtMin, allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

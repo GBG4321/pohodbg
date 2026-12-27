@@ -16,7 +16,7 @@ const TEXT = {
     faq: (by) => {
       const ray = by('h-ray-vrah-botev-leten'), apr = by('hizha-pleven-vrah-botev'), lev = by('hizha-vasil-levski-vrah-botev');
       return [
-        ray && ['Кой е най-краткият маршрут до връх Ботев?', `От хижа Рай: ${fmtKm(ray.km)} и ${L.hoursText(ray)}. До самата хижа обаче се стига само пеша, от Калофер за около 4,5 часа.`],
+        ray && ['Кой е най-краткият маршрут до връх Ботев?', `От хижа Рай: ${fmtKm(ray.km)} и ${L.hoursText(ray)}. До самата хижа обаче се стига само пеша, от Калофер за около 4 часа и 30 минути.`],
         apr && ['Откъде може да се тръгне направо от паркинг?', `От Априлци. Паркингът е над квартал Видима, а до върха са ${fmtKm(apr.km)} и ${L.hoursText(apr)}.`],
         ray && apr && lev && ['Има ли маркировка до връх Ботев?', 'Да, и трите маршрута са с лятна маркировка. От хижа Рай тя е синя и зелена. От Априлци и от хижа Васил Левски следвате зелената до заслон Ботев, а после червената до върха.']
       ].filter(Boolean);
@@ -95,7 +95,7 @@ ${L.byline(slug, updated)}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s8"></script>
+<script src="/trail-ui.js?v=s9"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};

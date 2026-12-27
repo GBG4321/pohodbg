@@ -18,7 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="trail-ui.js?v=s8"></script>
+<script src="trail-ui.js?v=s9"></script>
 <script src="huts.js"></script>
 <style>
 .logo-img{display:block;flex:none;object-fit:contain}
@@ -348,7 +348,7 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="field"><label for="f-region">Регион</label><select id="f-region"></select></div>
         <div class="field"><label for="f-type">Вид</label><select id="f-type"><option value="marshrut">Маршрут</option><option value="ekopateka">Екопътека</option></select></div>
         <div class="row" style="align-items:flex-start">
-          <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч">
+          <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2 ч 30 мин">
             <button class="btn ghost small" type="button" id="calc-time" style="margin-top:8px;width:100%;padding:0 8px">Попълни от маршрута</button></div>
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
             <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
@@ -504,10 +504,9 @@ h3{margin:0 0 6px;font-size:14px}
     }
     return { km: m / 1000, up: hasEle ? Math.round(up) : null };
   }
-  // 4 км/ч + 1 ч на 600 м изкачване, закръглено до половин час
+  // 4 км/ч + 1 ч на 600 м изкачване, закръглено до 15 минути
   function estHours(km, up) {
-    const r = Math.max(0.5, Math.round((km / 4 + (up || 0) / 600) * 2) / 2);
-    return '~' + String(r).replace('.', ',') + ' ч';
+    return EKO.fmtMin(Math.max(15, Math.round((km / 4 + (up || 0) / 600) * 4) * 15));
   }
   const TR = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sht',ъ:'a',ь:'y',ю:'yu',я:'ya' };
   const slugify = (s) => s.toLowerCase().split('').map((c) => TR[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'pateka';
@@ -1375,7 +1374,7 @@ h3{margin:0 0 6px;font-size:14px}
     renderGallery();
     $('f-pass').value = row?.passability || '';
     ed.passOrig = row?.passability || '';
-    $('f-name').value = row?.name || ''; $('f-hours').value = row?.hours || ''; $('f-level').value = row?.level || 'Средна';
+    $('f-name').value = row?.name || ''; $('f-hours').value = EKO.fmtTime(row?.hours) || ''; $('f-level').value = row?.level || 'Средна';
     $('f-sources').value = row?.sources || ''; ed.hadSources = row ? 'sources' in row : false;
     $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
     $('delete').hidden = !row; disarmDelete();
@@ -2073,7 +2072,7 @@ h3{margin:0 0 6px;font-size:14px}
         ...(ed.gallery.length || ed.hadGallery ? { gallery: ed.gallery.filter((g) => g.url).map((g) => ({ url: g.url, caption: (g.caption || '').trim(), ...((g.credit || '').trim() ? { credit: g.credit.trim() } : {}), ...(g.thumb_only ? { thumb_only: true } : {}) })) } : {}),
         name, status, color: ed.color,
         km: Math.round(st.km * 100) / 100,
-        hours: $('f-hours').value.trim() || estHours(st.km, st.up),
+        hours: EKO.fmtTime($('f-hours').value.trim()) || estHours(st.km, st.up),
         level: $('f-level').value,
         marking: markingOut(),
         marking_season: ed.season, seasons: ed.season.length ? ed.season : ['Лятна'],   // seasons е за филтъра „Сезон“ на картата
