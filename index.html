@@ -102,6 +102,9 @@ body{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
 #loader.done{opacity:0;pointer-events:none}
 /* горната лента (лого, филтър, търсачка) не се вижда, докато сайтът зарежда */
 body.loading header{visibility:hidden;opacity:0}
+/* панелите (планер, маршрут) чакат екранът за зареждане да се махне; visibility пази размера им за изгледа на картата */
+body.loading .plan,body.loading #panel{visibility:hidden;opacity:0}
+.plan{transition:opacity .35s ease}
 header{transition:opacity .35s ease}
 #loader{gap:16px}
 .logo-img{display:block;flex:none;object-fit:contain}
