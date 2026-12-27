@@ -29,12 +29,15 @@ window.EKO = (() => {
     { id: 'rila',              name: 'Рила',             center: [23.55, 42.15], zoom: 9.6 },
     { id: 'pirin',             name: 'Пирин',            center: [23.45, 41.75], zoom: 9.6 },
     { id: 'tsentralen-balkan', name: 'Централен Балкан', center: [24.90, 42.72], zoom: 9.2 },
-    { id: 'iztochen-balkan',   name: 'Източен Балкан',   center: [26.60, 42.80], zoom: 9 }
+    { id: 'iztochen-balkan',   name: 'Източен Балкан',   center: [26.60, 42.80], zoom: 9 },
+    { id: 'shumensko-plato',   name: 'Шуменско плато',   center: [26.88, 43.26], zoom: 11.4 }
   ];
   const DEFAULT_REGION = REGIONS[0].id;
   // резервно, докато полето trail_type го няма в базата (supabase-update-12.sql) – проверените екопътеки
   const ECO_SLUGS = ['h-skakavitsa-vodopad-skakavitsa', 'koshov-ivanovski-skalni-tsarkvi', 'koshov-r-beli-lom', 'koshov-cherven', 'koshov-cherven-1o1s', 'nisovo-golyam-nisovski-skalen-manastir'];
   const regionOf = (id) => REGIONS.find((r) => r.id === id) || REGIONS[0];
+  // „в Рила“, но „на Шуменско плато“
+  const inRegion = (id) => (id === 'shumensko-plato' ? 'на ' : 'в ') + regionOf(id).name;
 
   const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   const POI = {
@@ -81,6 +84,7 @@ window.EKO = (() => {
       gallery: Array.isArray(r.gallery) ? r.gallery.filter((g) => g && g.url && !g.thumb_only) : [],
       passabilityComment: r.passability_comment || null, passabilityPhoto: r.passability_photo || null,
       labels: all.filter((p) => p.type === 'label' && p.text && Array.isArray(p.at)),
+      reversible: !!r.reversible,
       start: flagOf(all, 'start'),
       finish: flagOf(all, 'finish')
     };
@@ -1234,6 +1238,46 @@ window.EKO = (() => {
     return '<a class="eko-dir" href="' + url + '" target="_blank" rel="noopener">' +
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>Как да стигна до началото</a>';
   }
+  /* ---------- „Обърнат старт“: от коя точка да започне маршрутът ---------- */
+  // двата края с имена: надписът на старта/финиша, а ако е общ („Старт“, „Финиш“, „Паркинг“) – името от маршрута
+  function endPoints(t) {
+    const c = t.coords, first = c[0], last = c[c.length - 1];
+    const seg = String(t.name || '').replace(/^\s*(екопътека|екомаршрут)\s*[:\-–]?\s*/i, '').split(/\s*[–—]\s*|\s+-\s*|\s*-\s+/).map((x) => x.trim()).filter(Boolean);
+    const nameOf = (kind, fallback) => {
+      const f = t[kind] || flagOf(Array.isArray(t.pois) ? t.pois : [], kind), txt = String(f.text || '').trim();
+      return /^(старт|финиш|паркинг)?$/i.test(txt) ? fallback : txt;
+    };
+    const dx = (first[0] - last[0]) * Math.cos(first[1] * Math.PI / 180) * 111320, dy = (first[1] - last[1]) * 110570;
+    return {
+      a: { name: nameOf('start', seg.length > 1 ? seg[0] : 'Начална точка'), at: first },
+      b: { name: nameOf('finish', seg.length > 1 ? seg[seg.length - 1] : 'Крайна точка'), at: last },
+      loop: Math.hypot(dx, dy) < 150   // кръгов маршрут – няма какво да се избира
+    };
+  }
+  // Отваря избора и връща true; false = няма избор (без тага или кръгов маршрут) и линкът работи както обикновено.
+  // onPick('start' | 'finish') – за анализите
+  function chooseStart(t, onPick) {
+    if (!t.reversible || !t.coords || t.coords.length < 2 || !window.HTMLDialogElement) return false;
+    const p = endPoints(t);
+    if (p.loop) return false;
+    const opt = (kind, x, note) => '<a class="eko-from-opt" data-from="' + kind + '" href="https://www.google.com/maps/dir/?api=1&amp;destination=' + x.at[1].toFixed(6) + ',' + x.at[0].toFixed(6) + '" target="_blank" rel="noopener">' +
+      '<span><b>' + esc(x.name) + '</b><small>' + note + '</small></span>' +
+      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg></a>';
+    const d = document.createElement('dialog');
+    d.className = 'eko-from'; d.setAttribute('aria-labelledby', 'eko-from-h');
+    d.innerHTML = '<div class="eko-from-in"><button type="button" class="eko-from-x" aria-label="Затвори">×</button>' +
+      '<h2 id="eko-from-h">Откъде искате да започнете?</h2><p>Маршрутът може да се мине и в двете посоки.</p>' +
+      opt('start', p.a, 'Обичайното начало') + opt('finish', p.b, 'В обратна посока') + '</div>';
+    d.addEventListener('close', () => d.remove());
+    d.addEventListener('keydown', (e) => e.stopPropagation());   // Esc затваря само избора, не и панела на картата
+    d.addEventListener('click', (e) => {
+      const a = e.target.closest('.eko-from-opt');
+      if (a) { if (onPick) onPick(a.dataset.from); setTimeout(() => d.close(), 0); }
+      else if (e.target === d || e.target.closest('.eko-from-x')) d.close();
+    });
+    document.body.appendChild(d); d.showModal();
+    return true;
+  }
   function infoHtml(t) {
     let h = '<div class="eko-fit-row">' + seasonHtml(t) + '</div>' + markingHtml(t);   // навигацията до старта е бутонът долу в панела
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
@@ -1423,5 +1467,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

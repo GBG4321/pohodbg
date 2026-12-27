@@ -11,8 +11,11 @@ const REGIONS = {
   'rila': 'Рила',
   'pirin': 'Пирин',
   'tsentralen-balkan': 'Централен Балкан',
-  'iztochen-balkan': 'Източен Балкан'
+  'iztochen-balkan': 'Източен Балкан',
+  'shumensko-plato': 'Шуменско плато'
 };
+// „в Рила“, но „на Шуменско плато“
+const inRegion = (id) => (id === 'shumensko-plato' ? 'на ' : 'в ') + REGIONS[id];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtKm = (km) => km == null ? '—' : String(Math.round(Number(km) * 10) / 10).replace('.', ',') + ' км';
@@ -68,7 +71,7 @@ const SEO_NAMES = {
 };
 const seoName = (t) => (Object.prototype.hasOwnProperty.call(SEO_NAMES, t.slug) ? SEO_NAMES[t.slug] : '');
 const trailTitle = (t) => (seoName(t) ? seoName(t) + ' – ' + trailKind(t).toLowerCase()
-  : trailKind(t) + ' ' + baseName(t.name) + ' в ' + regionName(t)) + ' | Pohod.bg';
+  : trailKind(t) + ' ' + baseName(t.name) + ' ' + inRegion(regionId(t))) + ' | Pohod.bg';
 const trailH1 = (t) => seoName(t) || trailKind(t) + ' ' + baseName(t.name);
 
 // цели със собствена страница /marshruti/<цел> (api/dest.js): кои маршрути водят до тях
@@ -302,4 +305,4 @@ function withSights(t, lms) {
   return t;
 }
 
-module.exports = { sourcesBlock, hoursText, authorOf, byline, authorLd, DESTS, destLinks, sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };
+module.exports = { sourcesBlock, hoursText, authorOf, byline, authorLd, DESTS, destLinks, sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, inRegion, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };

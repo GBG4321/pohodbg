@@ -13,12 +13,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=s1">
+<link rel="stylesheet" href="trail-ui.css?v=s2">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="trail-ui.js?v=s2"></script>
+<script src="trail-ui.js?v=s3"></script>
 <script src="huts.js"></script>
 <style>
 .logo-img{display:block;flex:none;object-fit:contain}
@@ -358,6 +358,8 @@ h3{margin:0 0 6px;font-size:14px}
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
             <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
         </div>
+        <div class="field"><label>Начална точка</label><div class="mark-chips"><button type="button" id="f-reversible" aria-pressed="false" aria-describedby="f-reversible-help">⇄ Обърнат старт</button></div>
+          <p class="help" id="f-reversible-help" style="margin:6px 0 0"></p></div>
         <div class="field"><label>Подходяща за сезон</label><div class="mark-chips" id="f-seasons" role="group" aria-label="Подходяща за сезон"></div></div>
         <div class="field"><label>Маркировка</label><div class="mark-chips" id="f-marking" role="group" aria-label="Маркировка"></div></div>
         <div class="field"><label>Сезон на маркировката (по желание)</label><div class="mark-chips" id="f-season" role="group" aria-label="Сезон на маркировката"></div></div>
@@ -702,6 +704,18 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-seasons').innerHTML = EKO.SEASONS.map((m) =>
       '<button type="button" data-fit="' + m.id + '" aria-pressed="' + ed.seasons.includes(m.id) + '">' + m.icon + (m.id === 'Лятна' ? 'Лято' : 'Зима') + '</button>').join('');
   }
+  // „Обърнат старт“: маршрутът може да се започне и от двата края
+  function renderReversible() {
+    $('f-reversible').setAttribute('aria-pressed', String(!!ed.reversible));
+    const c = ed.waypoints.length > 1 ? fullCoords() : [];
+    const p = c.length > 1 ? EKO.endPoints({ name: $('f-name').value, coords: c, start: ed.start, finish: ed.finish }) : null;
+    $('f-reversible-help').textContent = !ed.reversible ? 'Включи го, ако маршрутът може да се започне и от двата края.'
+      : !p ? 'При „Навигация до старта“ посетителят ще избира от коя точка да започне.'
+      : p.loop ? 'Маршрутът започва и свършва на едно и също място, затова посетителят няма да бъде питан.'
+      : 'При „Навигация до старта“ посетителят ще избира: „' + p.a.name + '“ или „' + p.b.name + '“.';
+  }
+  $('f-reversible').addEventListener('click', () => { if (!ed) return; ed.reversible = !ed.reversible; renderReversible(); });
+  $('f-name').addEventListener('change', () => { if (ed) renderReversible(); });
   $('f-seasons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fit]'); if (!b || !ed) return;
     const id = b.dataset.fit;
@@ -1328,6 +1342,7 @@ h3{margin:0 0 6px;font-size:14px}
     renderMarking();
     ed.seasons = Array.isArray(row?.seasons) && row.seasons.length ? row.seasons.slice() : ['Лятна'];   // новите пътеки – по подразбиране лятна
     renderSeasons();
+    ed.reversible = !!row?.reversible;
     ed.season = Array.isArray(row?.marking_season) ? row.marking_season.slice() : [];
     ed.hadSeason = Array.isArray(row?.marking_season);
     renderSeason();
@@ -1341,7 +1356,7 @@ h3{margin:0 0 6px;font-size:14px}
     $('f-sources').value = row?.sources || ''; ed.hadSources = row ? 'sources' in row : false;
     $('f-about').value = row?.about || ''; $('f-terrain').value = row?.terrain || ''; $('f-see').value = row?.see || '';
     $('delete').hidden = !row; disarmDelete();
-    seoPreview();
+    seoPreview(); renderReversible();
     showView('edit');
     EKO.setTrails(map, views.filter((v) => v.uuid !== ed.id));
     EKO.setFocus(map, null);
@@ -1364,6 +1379,7 @@ h3{margin:0 0 6px;font-size:14px}
   function setTab(name) {
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    if (name === 'info' && ed) renderReversible();   // имената на двата края може да са сменени в „Точки“
     if (name === 'points' && ed) renderSpots();
     tool = name === 'route' ? 'route' : 'none';
     paintColor = null; paintFrom = null;
@@ -1906,9 +1922,9 @@ h3{margin:0 0 6px;font-size:14px}
   /* как ще изглежда в Google */
   function seoPreview() {
     const base = $('f-name').value.trim().replace(/^\s*(еко\s*пътека|екопътека|еко\s*маршрут|екомаршрут)\s*[:\-–]?\s*/i, '');
-    const region = EKO.regionOf($('f-region').value).name;
+    const region = EKO.inRegion($('f-region').value);
     const kind = $('f-type').value === 'ekopateka' ? 'Екопътека' : 'Маршрут';
-    $('seo-preview').textContent = base ? 'В Google: ' + kind + ' ' + base + ' в ' + region + ' | Pohod.bg' : '';
+    $('seo-preview').textContent = base ? 'В Google: ' + kind + ' ' + base + ' ' + region + ' | Pohod.bg' : '';
   }
   $('f-name').addEventListener('input', seoPreview);
   $('f-region').innerHTML = EKO.REGIONS.map((r) => '<option value="' + r.id + '">' + r.name + '</option>').join('');
@@ -1968,7 +1984,7 @@ h3{margin:0 0 6px;font-size:14px}
         ...(($('f-pass').value || '') !== ed.passOrig
           ? { passability: $('f-pass').value || null, passability_by: null, passability_comment: null, passability_photo: null,
               passability_at: $('f-pass').value ? new Date().toISOString() : null } : {}),
-        region: $('f-region').value,
+        region: $('f-region').value, reversible: !!ed.reversible,
         ...(rows.length && 'trail_type' in rows[0] ? { trail_type: $('f-type').value } : {}),   // полето идва със supabase-update-12.sql
         about: $('f-about').value.trim(), terrain: $('f-terrain').value.trim(), see: $('f-see').value.trim(),
         ...($('f-sources').value.trim() || ed.hadSources ? { sources: $('f-sources').value.trim() || null } : {}),

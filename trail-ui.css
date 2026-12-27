@@ -265,3 +265,18 @@
 /* съобщение „Линкът е копиран“ */
 #eko-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:50;padding:10px 16px;border-radius:999px;background:#1C211E;color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #eko-toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* „Обърнат старт“: избор на начална точка */
+.eko-from{width:min(420px,calc(100vw - 32px));padding:0;border:0;border-radius:20px;background:#fff;color:#1C211E;font-family:Inter,system-ui,sans-serif;box-shadow:0 16px 50px rgba(20,30,25,.35)}
+.eko-from::backdrop{background:rgba(12,16,14,.5)}
+.eko-from-in{position:relative;padding:22px 20px 20px}
+.eko-from h2{margin:0 44px 4px 0;font-size:20px;line-height:1.25;letter-spacing:-.01em}
+.eko-from p{margin:0 0 14px;font-size:14px;line-height:1.45;color:#5B635D}
+.eko-from-x{position:absolute;top:12px;right:12px;width:44px;height:44px;border:0;border-radius:999px;background:transparent;font-size:26px;line-height:1;color:#5B635D;cursor:pointer}
+.eko-from-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:10px 16px;border:1px solid #D4D9CF;border-radius:14px;color:#1C211E;text-decoration:none}
+.eko-from-opt+.eko-from-opt{margin-top:8px}
+.eko-from-opt:hover{border-color:#2F6B4F;background:#F2F7F4}
+.eko-from-opt svg{flex:none;color:#2F6B4F}
+.eko-from-opt b,.eko-from-opt small{display:block}
+.eko-from-opt b{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.eko-from-opt small{margin-top:2px;font-size:13px;color:#5B635D}

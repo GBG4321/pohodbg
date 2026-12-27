@@ -46,7 +46,7 @@ main,footer{--muted:#434B45}
 @media print{body::before,body::after{display:none}}`;
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
-  const region = L.regionName(t);
+  const inReg = L.inRegion(L.regionId(t));
   const km = fmtKm(t.km);
   const title = L.trailTitle(t);
   const h1 = L.trailH1(t);
@@ -55,12 +55,12 @@ function trailPage(t, others) {
   const up = Number(t.geometry?.elev?.up) || 0;
   const hasMarks = (Array.isArray(t.marking) ? t.marking : []).some((m) => m && m !== 'Без маркировка');
   const description = L.shorten(`${h1}: ${[km, L.hoursText(t), up ? up + ' м изкачване' : ''].filter(Boolean).join(', ')}. Карта${hasMarks ? ', маркировка' : ''}, прогноза за времето и GPX.`, 170);
-  const lead = L.isEko(t) ? `Екопътека в ${region}.` : (L.isPeakRoute(t) && L.peakOf(t) ? `Маршрут за изкачване на ${L.peakOf(t)} в ${region}.` : `Маршрут в ${region}.`);
+  const lead = L.isEko(t) ? `Екопътека ${inReg}.` : (L.isPeakRoute(t) && L.peakOf(t) ? `Маршрут за изкачване на ${L.peakOf(t)} ${inReg}.` : `Маршрут ${inReg}.`);
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
   const spots = Array.isArray(t.sights) ? t.sights : (Array.isArray(t.spots) ? t.spots : []);
   const start = coords[0];
   const hubUrl = '/ekopateki/' + L.regionId(t);
-  const hubName = 'Екопътеки и маршрути в ' + region;
+  const hubName = 'Екопътеки и маршрути ' + inReg;
   const alt = (s) => `${s.name} – ${h1}`;
 
   const photoLd = (Array.isArray(t.gallery) ? t.gallery : []).find((g) => g && g.url && !g.thumb_only)?.url;
@@ -99,7 +99,7 @@ function trailPage(t, others) {
 <meta property="og:image" content="${esc(firstPhoto || L.SITE + '/og-image.jpg?v=2')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="/trail-ui.css?v=s1">`;
+<link rel="stylesheet" href="/trail-ui.css?v=s2">`;
   const bg = BG[L.regionId(t)];
 
   // кредит за снимка (линк → само домейна, rel=nofollow)
@@ -116,10 +116,10 @@ function trailPage(t, others) {
   const spotsHtml = spots.length ? `<h2>Забележителности по пътя</h2><div class="spots">${spots.map((s, i) => `
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.photo_url ? credit(s.credit) : ''}</div></article>`).join('')}</div>` : '';
-  const othersHtml = others.length ? `<h2>Още пътеки в ${esc(L.regionName(t))}</h2><ul class="more">${others.map((o) =>
+  const othersHtml = others.length ? `<h2>Още пътеки ${esc(inReg)}</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}${L.elevTxt(o) ? ' · ' + esc(L.elevTxt(o).split(' · ')[0]) : ''}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots: Array.isArray(t.spots) ? t.spots : [], lms: t.lms || [], pois: t.pois || [],
+  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots: Array.isArray(t.spots) ? t.spots : [], reversible: !!t.reversible, lms: t.lms || [], pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null,
     marking_season: Array.isArray(t.marking_season) ? t.marking_season : [] };
@@ -164,12 +164,12 @@ ${L.sourcesBlock(t.sources)}
 ${L.byline(t.slug)}
 ${bg && bg.credit ? `<p class="byline">Снимка на фона: ${esc(bg.credit)}</p>` : ''}
 ${L.destLinks({ slug: t.slug })}
-<p class="hub-more"><a href="${esc(hubUrl)}">${L.regionId(t) === 'rusenski-lom' ? 'Всички екопътеки край Русе (Русенски Лом) →' : 'Всички маршрути в ' + esc(region) + ' →'}</a></p>
+<p class="hub-more"><a href="${esc(hubUrl)}">${L.regionId(t) === 'rusenski-lom' ? 'Всички екопътеки край Русе (Русенски Лом) →' : 'Всички маршрути ' + esc(inReg) + ' →'}</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s2"></script>
+<script src="/trail-ui.js?v=s3"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -191,7 +191,11 @@ ${L.destLinks({ slug: t.slug })}
     const how = await EKO.share({ title: D.name + ' · Pohod.bg', url: location.origin + location.pathname });
     track('share_trail', { trail_slug: D.slug, method: how, page: 'trail' });
   });
-  document.getElementById('nav')?.addEventListener('click', () => track('start_navigation', { trail_name: D.name, trail_slug: D.slug }));
+  document.getElementById('nav')?.addEventListener('click', (e) => {
+    const go = (from) => track('start_navigation', { trail_name: D.name, trail_slug: D.slug, from: from });
+    // „Обърнат старт“: първо питаме от коя точка да започне
+    if (EKO.chooseStart({ name: D.name, coords: D.coords, pois: D.pois, reversible: D.reversible }, go)) e.preventDefault(); else go('start');
+  });
   document.getElementById('gpx').addEventListener('click', () => {
     const pts = D.coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('');
     const gpx = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pohod.bg" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + EKO.esc(D.name) + '</name><trkseg>' + pts + '</trkseg></trk></gpx>';

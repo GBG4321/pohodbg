@@ -26,7 +26,7 @@ create table if not exists public.trails (
   id         uuid primary key default gen_random_uuid(),
   slug       text unique not null,                 -- за линк: /?t=koshov-cherven
   name       text not null,
-  region     text not null default 'rusenski-lom',   -- rusenski-lom | rila | pirin | tsentralen-balkan | iztochen-balkan
+  region     text not null default 'rusenski-lom',   -- rusenski-lom | rila | pirin | tsentralen-balkan | iztochen-balkan | shumensko-plato
   km         numeric(6,2),                         -- дължина в км
   hours      text,                                 -- напр. "~2,5 ч"
   level      text check (level in ('Лесна','Средна','Трудна')),

@@ -44,13 +44,13 @@
 <link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=s1">
+<link rel="stylesheet" href="trail-ui.css?v=s2">
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="planner.js?v=12"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=s2"></script>
+<script defer src="trail-ui.js?v=s3"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -730,9 +730,12 @@ document.addEventListener('DOMContentLoaded', () => {
     track('view_trail_details', { trail_slug: t.slug });
     setTimeout(() => { location.href = '/pateki/' + encodeURIComponent(t.slug); }, 120);   // кратка пауза, за да тръгне събитието за анализите
   });
-  $('p-nav').addEventListener('click', () => {
+  $('p-nav').addEventListener('click', (e) => {
     const t = TRAILS.find((x) => x.n === selected);
-    if (t) track('start_navigation', { trail_name: t.name, trail_slug: t.slug });
+    if (!t) return;
+    const go = (from) => track('start_navigation', { trail_name: t.name, trail_slug: t.slug, from: from });
+    // „Обърнат старт“: първо питаме от коя точка да започне
+    if (EKO.chooseStart(t, go)) e.preventDefault(); else go('start');
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.querySelector('.eko-lb:not([hidden])')) return;
@@ -764,7 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (curLm) { closeLandmark(true); $('panel').classList.remove('open'); $('list').style.display = ''; setExpanded(false); EKO.setFocus(map, null); }
     region = regionInfo(id).id;
     const R = regionInfo(region);
-    $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки в ' + R.name;
+    $('list-title').textContent = region === 'all' ? 'Всички пътеки' : 'Пътеки ' + EKO.inRegion(R.id);
     const inRegion = region === 'all' ? TRAILS : TRAILS.filter((t) => t.region === region);
     const list = inRegion.filter(fOk);
     currentList = list;
@@ -775,7 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
       '<span><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' +
       esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</span></span></a>').join('')
       : inRegion.length ? '<p class="empty">Няма пътеки за избрания филтър.</p>'
-      : '<p class="empty">' + (region === 'all' ? 'Още няма публикувани пътеки.' : 'Още няма пътеки в ' + esc(R.name) + '. Очаквайте скоро.') + '</p>';
+      : '<p class="empty">' + (region === 'all' ? 'Още няма публикувани пътеки.' : 'Още няма пътеки ' + esc(EKO.inRegion(R.id)) + '. Очаквайте скоро.') + '</p>';
     EKO.setTrails(map, list);
     requestAnimationFrame(updateListFade);
     if (tags) tags.remove();

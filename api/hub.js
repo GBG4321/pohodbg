@@ -36,11 +36,11 @@ const REGION_SEO = {
 
 function hubPage(city, regionId, trails) {
   const url = `${L.SITE}/ekopateki/${regionId}`;
-  const n = trails.length;
+  const n = trails.length, inCity = L.inRegion(regionId);
   const seo = REGION_SEO[regionId] || null;
-  const title = seo ? seo.title(n) : `Екопътеки и маршрути в ${city} – карта и снимки | Pohod.bg`;
-  const description = L.shorten(seo ? seo.description(n) : `Екопътеки и маршрути в ${city}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
-  const h1 = seo ? seo.h1 : `Екопътеки и маршрути в ${city}`;
+  const title = seo ? seo.title(n) : `Екопътеки и маршрути ${inCity} – карта и снимки | Pohod.bg`;
+  const description = L.shorten(seo ? seo.description(n) : `Екопътеки и маршрути ${inCity}: ${n === 1 ? '1 маршрут' : n + ' маршрута'} с дължина, време, трудност, карта, снимки и навигация до старта. Безплатно, без регистрация.`, 160);
+  const h1 = seo ? seo.h1 : `Екопътеки и маршрути ${inCity}`;
   const faq = seo ? seo.faq(trails) : [];
   // миниатюра на пътеката: първата ѝ снимка (вкл. „само за миниатюра“), иначе снимка на забележителност по нея
   const thumbOf = (t) => {
@@ -60,7 +60,7 @@ function hubPage(city, regionId, trails) {
     {
       '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Начало', item: L.SITE + '/' },
-        { '@type': 'ListItem', position: 2, name: `Екопътеки и маршрути в ${city}`, item: url }
+        { '@type': 'ListItem', position: 2, name: `Екопътеки и маршрути ${inCity}`, item: url }
       ]
     }
   ];
@@ -91,10 +91,10 @@ function hubPage(city, regionId, trails) {
 
   const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [] }));
   const body = `<main>
-<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки и маршрути в ${esc(city)}</nav>
+<nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки и маршрути ${esc(inCity)}</nav>
 <h1>${esc(h1)}</h1>
-<p class="lead">${seo ? esc(seo.lead(n)) : `${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата в ${esc(city)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.`}</p>
-<div id="map" role="region" aria-label="Карта на пътеките в ${esc(city)}"></div>
+<p class="lead">${seo ? esc(seo.lead(n)) : `${n === 1 ? 'Маршрут' : 'Маршрути'} за поход в природата ${esc(inCity)}: дължина, време, трудност, забележителности и навигация до старта. Избери пътека, за да видиш картата и снимките.`}</p>
+<div id="map" role="region" aria-label="Карта на пътеките ${esc(inCity)}"></div>
 <div class="cards">${cards}</div>
 ${L.destLinks({ region: regionId })}
 ${seo ? seo.about(trails) : ''}

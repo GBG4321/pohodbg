@@ -31,7 +31,7 @@ function destPage(slug, rows) {
   const url = `${L.SITE}/marshruti/${slug}`;
   const description = x.description(list.length);
   const h1 = 'Маршрути до ' + d.to;
-  const hubUrl = '/ekopateki/' + d.region, hubName = 'Екопътеки и маршрути в ' + L.REGIONS[d.region];
+  const hubUrl = '/ekopateki/' + d.region, hubName = 'Екопътеки и маршрути ' + L.inRegion(d.region);
   const faq = x.faq((s) => (list.find((o) => o.t.slug === s) || {}).t);
   const photoOf = (t) => (Array.isArray(t.gallery) ? t.gallery : []).find((g) => g && g.url);
   const up = (t) => t.geometry?.elev?.up;
@@ -91,7 +91,7 @@ ${credits.length ? `<p class="credits">Снимки: ${esc(credits.join('; '))}<
 ${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details open><summary><h3>${esc(q)}</h3></summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 ${L.sourcesBlock(sources)}
 ${L.byline(slug, updated)}
-<p class="hub-more"><a href="${hubUrl}">Всички маршрути в ${esc(L.REGIONS[d.region])} →</a></p>
+<p class="hub-more"><a href="${hubUrl}">Всички маршрути ${esc(L.inRegion(d.region))} →</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
