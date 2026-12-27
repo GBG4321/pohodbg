@@ -46,14 +46,14 @@ function hubPage(city, regionId, trails) {
   const thumbOf = (t) => {
     const g = (Array.isArray(t.gallery) ? t.gallery : []).find((x) => x && x.url);
     // от Wikimedia – по-малкият вариант (500 px) стига за миниатюрата
-    if (g) return { photo_url: String(g.url).replace(/(upload\.wikimedia\.org\/.+\/)\d+px-/, '$1500px-'), name: g.caption || t.name };
+    if (g) return { photo_url: String(g.url).replace(/(upload\.wikimedia\.org\/.+\/)\d+px-/, '$1500px-'), name: g.caption || '' };
     return (t.sights || t.spots || []).find((s) => s.photo_url) || null;
   };
   const firstPhoto = trails.map(thumbOf).find(Boolean)?.photo_url;
 
   const ld = [
     {
-      '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url, description, inLanguage: 'bg',
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url, description, inLanguage: 'bg', ...L.authorLd(regionId, trails.reduce((m, t) => (t.updated_at > m ? t.updated_at : m), '')),
       mainEntity: { '@type': 'ItemList', itemListElement: trails.map((t, i) => ({
         '@type': 'ListItem', position: i + 1, url: `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`, name: L.trailH1(t) })) }
     },
@@ -85,7 +85,7 @@ function hubPage(city, regionId, trails) {
     const photo = thumbOf(t);
     const h = L.trailH1(t);
     return `<a class="card" href="/pateki/${encodeURIComponent(t.slug)}">
-<div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc(photo.name + ' – ' + h.toLowerCase() + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
+<div class="ph">${photo ? `<img src="${esc(photo.photo_url)}" alt="${esc((photo.name ? photo.name + ' – ' : '') + h + ', ' + city)}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}${L.elevTxt(t) ? ' · ' + esc(L.elevTxt(t).split(' · ')[0]) : ''}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
   }).join('');
 
@@ -99,6 +99,7 @@ function hubPage(city, regionId, trails) {
 ${L.destLinks({ region: regionId })}
 ${seo ? seo.about(trails) : ''}
 ${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
+${L.byline(regionId)}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>

@@ -4,7 +4,6 @@ const L = require('./_lib');
 const { esc, fmtKm } = L;
 
 const time = (t) => String(t.hours || '—').replace('.', ',');
-const timeText = (t) => time(t).replace('~', '').replace(/\s*ч$/, ' часа').trim();
 const COUNT = { 2: 'двата', 3: 'трите', 4: 'четирите', 5: 'петте' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -17,8 +16,8 @@ const TEXT = {
     faq: (by) => {
       const ray = by('h-ray-vrah-botev-leten'), apr = by('hizha-pleven-vrah-botev'), lev = by('hizha-vasil-levski-vrah-botev');
       return [
-        ray && ['Кой е най-краткият маршрут до връх Ботев?', `От хижа Рай: ${fmtKm(ray.km)} и около ${timeText(ray)}. До самата хижа обаче се стига само пеша, от Калофер за около 4,5 часа.`],
-        apr && ['Откъде може да се тръгне направо от паркинг?', `От Априлци. Паркингът е над квартал Видима, а до върха са ${fmtKm(apr.km)} и около ${timeText(apr)}.`],
+        ray && ['Кой е най-краткият маршрут до връх Ботев?', `От хижа Рай: ${fmtKm(ray.km)} и ${L.hoursText(ray)}. До самата хижа обаче се стига само пеша, от Калофер за около 4,5 часа.`],
+        apr && ['Откъде може да се тръгне направо от паркинг?', `От Априлци. Паркингът е над квартал Видима, а до върха са ${fmtKm(apr.km)} и ${L.hoursText(apr)}.`],
         ray && apr && lev && ['Има ли маркировка до връх Ботев?', 'Да, и трите маршрута са с лятна маркировка. От хижа Рай тя е синя и зелена. От Априлци и от хижа Васил Левски следвате зелената до заслон Ботев, а после червената до върха.']
       ].filter(Boolean);
     }
@@ -39,9 +38,12 @@ function destPage(slug, rows) {
   const trailUrl = (t) => '/pateki/' + encodeURIComponent(t.slug);
   const firstPhoto = list.map((o) => photoOf(o.t)).find(Boolean)?.url;
 
+  const updated = list.reduce((m, o) => (o.t.updated_at > m ? o.t.updated_at : m), '');
+  const sources = [...new Set(list.flatMap((o) => String(o.t.sources || '').split(/\n+/).map((s) => s.trim())).filter(Boolean))].join('\n');
+
   const ld = [
-    { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url, description, inLanguage: 'bg',
-      about: { '@type': d.type, name: d.name, geo: { '@type': 'GeoCoordinates', latitude: d.at[1], longitude: d.at[0] } },
+    { '@context': 'https://schema.org', '@type': 'CollectionPage', name: h1, url, description, inLanguage: 'bg', ...L.authorLd(slug, updated),
+      about: { '@type': d.type, name: d.name, geo: { '@type': 'GeoCoordinates', latitude: d.at[1], longitude: d.at[0], elevation: d.elevation } },
       mainEntity: { '@type': 'ItemList', itemListElement: list.map((o, i) => ({ '@type': 'ListItem', position: i + 1, url: L.SITE + trailUrl(o.t), name: L.trailH1(o.t) })) } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Начало', item: L.SITE + '/' },
@@ -63,7 +65,7 @@ function destPage(slug, rows) {
 <link rel="stylesheet" href="/trail-ui.css">
 <style>.cmp{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}.cmp th{text-align:left;font-size:13px;font-weight:500;color:var(--muted)}.cmp th,.cmp td{padding:12px 10px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}.cmp td{white-space:nowrap}.cmp td:first-child,.cmp td:last-child{white-space:normal}.cmp td:first-child{font-weight:600}.cmp i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
 .credits{font-size:14px;color:var(--muted);margin:10px 0}.dest-pt{font:600 13px/1.2 Inter,system-ui,sans-serif;background:#fff;color:var(--ink);padding:4px 8px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap}.dest-pt.goal{background:var(--ink);color:#fff}
-.hub-faq{margin-top:34px}.hub-faq details{border-top:1px solid var(--line);padding:12px 0}.hub-faq details:last-child{border-bottom:1px solid var(--line)}.hub-faq summary{cursor:pointer;font-weight:600}.hub-faq details p{margin:8px 0 0;line-height:1.6;color:var(--muted)}
+.hub-faq summary h3{display:inline;margin:0;font-size:inherit}.hub-faq{margin-top:34px}.hub-faq details{border-top:1px solid var(--line);padding:12px 0}.hub-faq details:last-child{border-bottom:1px solid var(--line)}.hub-faq summary{cursor:pointer;font-weight:600}.hub-faq details p{margin:8px 0 0;line-height:1.6;color:var(--muted)}
 @media(max-width:600px){.cmp thead{display:none}.cmp tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.cmp td{display:flex;gap:12px;border:0;padding:3px 0;white-space:normal}.cmp td:first-child{display:block}.cmp td[data-l]::before{content:attr(data-l);flex:0 0 92px;color:var(--muted)}}</style>`;
 
   const rowsHtml = list.map(({ r, t }) => `<tr><td><i style="background:${r.color}"></i><a href="${trailUrl(t)}">${esc(cap(r.from))}</a></td><td data-l="Дължина">${esc(fmtKm(t.km))}</td><td data-l="Време">${esc(time(t))}</td><td data-l="Изкачване">${Number.isFinite(up(t)) ? up(t) + ' м' : '—'}</td><td data-l="Старт">${esc(r.start)}</td></tr>`).join('');
@@ -81,12 +83,14 @@ function destPage(slug, rows) {
 <h1>${esc(h1)}</h1>
 <p class="lead">${esc(x.lead(list.length))}</p>
 <div id="map" role="region" aria-label="Карта на маршрутите до ${esc(d.to)}"></div>
-<h2>Кой маршрут да изберете</h2>
+<h2>Сравнение на маршрутите</h2>
 <table class="cmp"><thead><tr><th>Маршрут</th><th>Дължина</th><th>Време</th><th>Изкачване</th><th>Старт</th></tr></thead><tbody>${rowsHtml}</tbody></table>
 <h2>Маршрутите</h2>
 <div class="cards">${cards}</div>
 ${credits.length ? `<p class="credits">Снимки: ${esc(credits.join('; '))}</p>` : ''}
-${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details open><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
+${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори</h2>${faq.map(([q, a]) => `<details open><summary><h3>${esc(q)}</h3></summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
+${L.sourcesBlock(sources)}
+${L.byline(slug, updated)}
 <p class="hub-more"><a href="${hubUrl}">Всички маршрути в ${esc(L.REGIONS[d.region])} →</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>

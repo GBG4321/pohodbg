@@ -18,43 +18,31 @@ function closest(a, b) {
   }
   return Math.sqrt(best);
 }
-// източници (най-долу): по един на ред; линк → домейнът, rel=nofollow
-function sourcesBlock(text) {
-  const list = String(text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
-  if (!list.length) return '';
-  const item = (c) => {
-    let url = null, label = c;
-    if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(c)) {
-      url = /^https?:/i.test(c) ? c : 'https://' + c;
-      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch { url = null; }
-    }
-    return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="nofollow noopener">${esc(label)}</a>` : esc(c)}</li>`;
-  };
-  return `<div class="eko-sources"><h2>${list.length > 1 ? 'Източници' : 'Източник'}</h2><ul>${list.map(item).join('')}</ul></div>`;
-}
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
   const region = L.regionName(t);
-  const base = L.baseName(t.name);
   const km = fmtKm(t.km);
   const title = L.trailTitle(t);
   const h1 = L.trailH1(t);
-  const level = t.level ? t.level.toLowerCase() : '';
-  // описанието за Google = текстът от „За маршрута“ (ако е празен – кратко резюме с данните)
+  // описанието за Google: име, дължина, време и изкачване (еднакъв шаблон за всички маршрути)
   const aboutText = String(t.about || '').replace(/\s+/g, ' ').trim();
-  const description = aboutText ? L.shorten(aboutText, 160)
-    : L.shorten(`${h1} в ${region}: ${km}${t.hours ? ', ' + t.hours : ''}${level ? ', ' + level : ''}. Карта, забележителности, снимки и навигация до старта.`, 160);
+  const up = Number(t.geometry?.elev?.up) || 0;
+  const hasMarks = (Array.isArray(t.marking) ? t.marking : []).some((m) => m && m !== 'Без маркировка');
+  const description = L.shorten(`${h1}: ${[km, L.hoursText(t), up ? up + ' м изкачване' : ''].filter(Boolean).join(', ')}. Карта${hasMarks ? ', маркировка' : ''}, прогноза за времето и GPX.`, 170);
   const lead = L.isEko(t) ? `Екопътека в ${region}.` : (L.isPeakRoute(t) && L.peakOf(t) ? `Маршрут за изкачване на ${L.peakOf(t)} в ${region}.` : `Маршрут в ${region}.`);
   const coords = (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]);
   const spots = Array.isArray(t.sights) ? t.sights : (Array.isArray(t.spots) ? t.spots : []);
   const start = coords[0];
   const hubUrl = '/ekopateki/' + L.regionId(t);
   const hubName = 'Екопътеки и маршрути в ' + region;
-  const alt = (s) => `${s.name} – ${L.trailKind(t).toLowerCase()} ${base}, ${region}`;
+  const alt = (s) => `${s.name} – ${h1}`;
 
+  const photoLd = (Array.isArray(t.gallery) ? t.gallery : []).find((g) => g && g.url && !g.thumb_only)?.url;
   const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: h1, description, url, inLanguage: 'bg', ...L.authorLd(t.slug, t.updated_at) },
     {
-      '@context': 'https://schema.org', '@type': 'TouristTrip', name: h1, description, url,
+      '@context': 'https://schema.org', '@type': 'TouristTrip', name: h1, description: aboutText || description, url,
+      ...(photoLd ? { image: photoLd } : {}),
       inLanguage: 'bg', touristType: 'Пешеходен туризъм',
       ...(spots.length ? { itinerary: { '@type': 'ItemList', itemListElement: spots.map((s, i) => ({
         '@type': 'ListItem', position: i + 1,
@@ -140,12 +128,13 @@ function trailPage(t, others) {
 ${markingBlock}
 ${sec('За маршрута', t.about)}
 ${sec('Терен', t.terrain)}
-${sec('Какво ще видиш', t.see)}
+${sec('Какво ще видите', t.see)}
 ${gallery.length ? `<div id="gallery" class="eko-gallery"><h2>Снимки</h2><div class="eko-gal-grid">${gallery.map((g, i) =>
-  `<button type="button" class="eko-gal-item" data-gi="${i}" aria-label="Отвори снимка ${i + 1}"><img src="${esc(g.url)}" alt="${esc(g.caption || alt({ name: 'Снимка ' + (i + 1) }))}" loading="lazy" width="300" height="300"></button>`).join('')}</div></div>` : ''}
+  `<button type="button" class="eko-gal-item" data-gi="${i}" aria-label="Отвори снимка ${i + 1}"><img src="${esc(g.url)}" alt="${esc(g.caption ? alt({ name: g.caption }) : h1 + ', снимка ' + (i + 1))}" loading="lazy" width="300" height="300"></button>`).join('')}</div></div>` : ''}
 ${spotsHtml}
 ${othersHtml}
-${sourcesBlock(t.sources)}
+${L.sourcesBlock(t.sources)}
+${L.byline(t.slug)}
 ${L.destLinks({ slug: t.slug })}
 <p class="hub-more"><a href="${esc(hubUrl)}">${L.regionId(t) === 'rusenski-lom' ? 'Всички екопътеки край Русе (Русенски Лом) →' : 'Всички маршрути в ' + esc(region) + ' →'}</a></p>
 </main>

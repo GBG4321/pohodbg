@@ -1238,7 +1238,7 @@ window.EKO = (() => {
     let h = '<div class="eko-fit-row">' + seasonHtml(t) + '</div>' + markingHtml(t);   // навигацията до старта е бутонът долу в панела
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
-    if (t.see) h += '<div><h3>Какво ще видиш</h3><p>' + esc(t.see) + '</p></div>';
+    if (t.see) h += '<div><h3>Какво ще видите</h3><p>' + esc(t.see) + '</p></div>';
     return h;
   }
 

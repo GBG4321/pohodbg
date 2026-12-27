@@ -73,9 +73,9 @@ const trailH1 = (t) => seoName(t) || trailKind(t) + ' ' + baseName(t.name);
 
 // цели със собствена страница /marshruti/<цел> (api/dest.js): кои маршрути водят до тях
 const DESTS = {
-  'vrah-botev': { name: 'Връх Ботев', to: 'връх Ботев', type: 'Mountain', region: 'tsentralen-balkan', at: [24.9176, 42.71716], routes: [
+  'vrah-botev': { name: 'Връх Ботев', to: 'връх Ботев', type: 'Mountain', region: 'tsentralen-balkan', at: [24.9176, 42.71716], elevation: 2376, routes: [
     { slug: 'h-ray-vrah-botev-leten', from: 'от хижа Рай', point: 'Хижа Рай', start: 'Хижа Рай (само пеша)', color: '#2563A8',
-      text: 'По Тарзановата пътека, най-краткият подход към върха. Стръмна е, на серпентини през скали, с метални въжета на най-трудните места.' },
+      text: 'По Тарзановата пътека, най-краткият подход към върха. Стръмна е, на серпентини през скали, с метални въжета на най-трудните места. Не е за мокро време, лед и сняг.' },
     { slug: 'hizha-vasil-levski-vrah-botev', from: 'от хижа Васил Левски', point: 'Хижа Васил Левски', start: 'Хижа Васил Левски (само пеша)', color: '#C2571A',
       text: 'Първите 40–50 минути са стръмни, през гора. След това пътеката минава по широки пасища през местността Дюза и заслон Ботев.' },
     { slug: 'hizha-pleven-vrah-botev', from: 'от Априлци през хижа Плевен', point: 'Априлци, паркинг', start: 'Паркинг над кв. Видима, Априлци', color: '#2F6B4F',
@@ -85,6 +85,41 @@ const DESTS = {
 // връзки към страниците на целите: за един маршрут (slug) или за цял регион (region)
 const destLinks = ({ slug, region }) => Object.keys(DESTS).filter((k) => (slug ? DESTS[k].routes.some((r) => r.slug === slug) : DESTS[k].region === region))
   .map((k) => `<p class="hub-more"><a href="/marshruti/${k}">Всички маршрути до ${DESTS[k].to} →</a></p>`).join('');
+
+// източници (най-долу): по един на ред; линк → домейнът, rel=nofollow
+function sourcesBlock(text) {
+  const list = String(text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return '';
+  const item = (c) => {
+    let url = null, label = c;
+    if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(c)) {
+      url = /^https?:/i.test(c) ? c : 'https://' + c;
+      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch { url = null; }
+    }
+    return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="nofollow noopener">${esc(label)}</a>` : esc(c)}</li>`;
+  };
+  return `<div class="eko-sources"><h2>${list.length > 1 ? 'Източници' : 'Източник'}</h2><ul>${list.map(item).join('')}</ul></div>`;
+}
+// времето с думи: "~2.5 ч" → "около 2,5 часа", "~ 0,5 ч" → "около половин час", "~45 мин" → "около 45 минути"
+const hoursText = (t) => {
+  const m = String((t && t.hours) || '').replace('.', ',').match(/^(~?)\s*([\d,–-]+)\s*(ч|мин)/i);
+  if (!m) return '';
+  const about = m[1] ? 'около ' : '';
+  if (/мин/i.test(m[3])) return about + m[2] + ' минути';
+  return about + (m[2] === '0,5' ? 'половин час' : m[2] === '1' ? '1 час' : m[2] + ' часа');
+};
+
+// автор на страницата: един от съоснователите, "на случаен принцип", но винаги същият за дадена страница (числото отпред само разпределя страниците поравно)
+const AUTHORS = ['Георги Георгиев', 'Момчил Христов', 'Калоян Иванов'];
+const authorOf = (key) => {
+  let h = 2166136261;
+  for (const ch of '35' + key) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+  return AUTHORS[((h ^ (h >>> 13)) >>> 0) % AUTHORS.length];
+};
+const bgDate = (d) => new Date(d).toLocaleDateString('bg-BG', { timeZone: 'Europe/Sofia' });
+const byline = (key, updated) => `<p class="byline">Автор: ${esc(authorOf(key))}, съосновател на Pohod.bg${updated ? '<br>Последна промяна: ' + esc(bgDate(updated)) : ''}</p>`;
+const authorLd = (key, updated) => ({ author: { '@type': 'Person', name: authorOf(key), jobTitle: 'Съосновател', worksFor: { '@type': 'Organization', name: 'Pohod.bg', url: SITE + '/' } },
+  publisher: { '@type': 'Organization', name: 'Pohod.bg', url: SITE + '/' }, ...(updated ? { dateModified: new Date(updated).toISOString() } : {}) });
 
 async function sbGet(query) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/trails?' + query, { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } });
@@ -140,6 +175,7 @@ a{color:var(--accent)}
 .top .map-link{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:var(--soft);color:var(--ink)}
 main{max-width:860px;margin:0 auto;padding:20px 20px 64px}
 .crumbs{font-size:13px;color:var(--muted);margin:4px 0 14px}
+.byline{font-size:13px;color:var(--muted);margin:22px 0 0}
 .hub-more{margin-top:26px;font-weight:600}
 .crumbs a{color:var(--muted);text-decoration:none}
 .crumbs a:hover{text-decoration:underline}
@@ -266,4 +302,4 @@ function withSights(t, lms) {
   return t;
 }
 
-module.exports = { DESTS, destLinks, sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };
+module.exports = { sourcesBlock, hoursText, authorOf, byline, authorLd, DESTS, destLinks, sbLandmarks, withSights, peakOf, isPeakRoute, isEko, trailKind, elevTxt, SUPABASE_URL, SUPABASE_KEY, SITE, REGIONS, esc, fmtKm, slugify, shorten, baseName, regionId, regionName, trailTitle, trailH1, sbGet, trailStub, page, errorPage, send };
