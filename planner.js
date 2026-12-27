@@ -1,11 +1,12 @@
 // Планирай маршрут: избираш откъде и докъде (с търсене или с клик по картата) →
 // получаваш до 3 варианта САМО по маркираните маршрути от картата (граф от трасетата им),
-// всеки с дължина, денивелация, време и през кои места минава. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
+// всеки с дължина, денивелация, време и през кои места минава. Може да се тръгне и от населено място: пътят до
+// най-удобната маркирана пътека се показва отделно, с точки. GPX и споделяне с линк (?plan=lng,lat;lng,lat&alt=N).
 window.PLAN = (() => {
   let map = null, opts = {}, active = false, A = null, B = null, routes = [], sel = 0, busy = false, failed = false, mA = null, mB = null, pick = 'A', warnMsg = '', loopNote = '';
   const isLoop = () => A && B && dist(A, B) < 200;   // едно и също място → кръгов маршрут
   const $ = (id) => document.getElementById(id);
-  const ACC = '#E0662B';
+  const ACC = '#E0662B', LAYERS = ['plan-alt', 'plan-case', 'plan-lead', 'plan-line', 'plan-hit'];
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dist = (a, b) => { const k = Math.cos((a[1] + b[1]) / 2 * Math.PI / 180) * 111320; return Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 110570); };
 
@@ -71,14 +72,16 @@ window.PLAN = (() => {
     while (n !== s) { const id = P[n]; if (id < 0) return null; ids.push(id); const e = g.E[id]; n = e.u === n ? e.v : e.u; }
     return ids.reverse();
   }
+  const joinC = (la, mid, lb) => la.slice(0, -1).concat(mid, lb ? lb.slice(1) : []);
   function toRoute(g, s, ids, from, to) {
-    const c = [[from[0], from[1]], [g.X[s], g.Y[s]]]; let n = s, m = 0; const names = [], tn = new Set();
+    const mid = [[g.X[s], g.Y[s]]]; let n = s, m = 0; const names = [], tn = new Set();
     ids.forEach((id) => {
-      const e = g.E[id]; n = e.u === n ? e.v : e.u; c.push([g.X[n], g.Y[n]]); m += e.w;
+      const e = g.E[id]; n = e.u === n ? e.v : e.u; mid.push([g.X[n], g.Y[n]]); m += e.w;
       if (e.t >= 0) { tn.add(g.T[e.t].n); const nm = g.T[e.t].name; if (names[names.length - 1] !== nm) names.push(nm); }
     });
-    if (to) c.push([to[0], to[1]]);
-    return { c, ids, m, tn: [...tn], trails: names.filter((x, i) => names.indexOf(x) === i) };
+    // mid: частта по маркираните пътеки; la / lb: отсечките от началото до тях и от тях до края
+    const la = [[from[0], from[1]], mid[0]], lb = to ? [mid[mid.length - 1], [to[0], to[1]]] : null;
+    return { c: joinC(la, mid, lb), mid, la, lb, ids, m, tn: [...tn], trails: names.filter((x, i) => names.indexOf(x) === i) };
   }
   // колко от линията b лежи до ~40 м от линията a (за да не показваме почти еднакви варианти по успоредни трасета)
   function alike(a, b) {
@@ -93,14 +96,27 @@ window.PLAN = (() => {
   }
   const lenOf = (g, ids) => ids.reduce((s, id) => s + g.E[id].w, 0);
   const shared = (g, a, b) => { const B = new Set(b); return a.reduce((s, id) => s + (B.has(id) ? g.E[id].w : 0), 0); };
-  function snap(g, p, label) {
+  /* От населено място до маркираните пътеки може да има няколко километра, а най-близката точка от тях невинаги е удобната.
+     Затова се избира входът с най-малко общо ходене до целта (D = разстоянията по пътеките до нея); пътят извън тях „тежи“ повече. */
+  const TOWN_M = 10000;
+  function entry(g, p, D) {
+    let dm = Infinity; const d = g.X.map((x, i) => { const v = dist(p, [x, g.Y[i]]); if (v < dm) dm = v; return v; });
+    if (dm > TOWN_M * 1.02) throw Object.assign(new Error('far'), { msg: 'До ' + p.name + ' няма маркиран маршрут на по-малко от 10 км.' });
+    const best = (cap) => { let n = -1, bv = Infinity; d.forEach((v, i) => { if (v > cap) return; const q = v * 3 + (D ? D[i] : 0); if (q < bv) { bv = q; n = i; } }); return n; };
+    const n = best(dm * 1.5 + 500);
+    return n >= 0 ? n : best(TOWN_M);
+  }
+  function snap(g, p, label, D) {
+    if (p.town) { const e = entry(g, p, D); if (e >= 0) return e; }
     const n = g.near(p, 1500);
     if (n < 0) throw Object.assign(new Error('far'), { msg: 'Няма маркиран маршрут близо до ' + label + '. Избери точка по някоя от пътеките на картата.' });
     return n;
   }
   // от A до B: до 3 варианта – след всеки намерен път ребрата му „поскъпват“ и търсим отново
   function routesAB(a, b) {
-    const g = graph(), s = snap(g, a, 'началото'), t = snap(g, b, 'края');
+    const g = graph();
+    const t0 = snap(g, b, 'края'), s = snap(g, a, 'началото', a.town ? dijkstra(g, t0, -1).D : null);
+    const t = b.town ? snap(g, b, 'края', dijkstra(g, s, -1).D) : t0;
     if (s === t) throw Object.assign(new Error('same'), { msg: 'Началото и краят са на едно място – избери кръгов маршрут.' });
     const pen = new Float64Array(g.E.length).fill(1), out = [];
     for (let k = 0; k < 7 && out.length < 3; k++) {
@@ -182,7 +198,7 @@ window.PLAN = (() => {
     try {
       const loop = isLoop();
       const rs = loop ? routesLoop(A) : routesAB(A, B);
-      routes = rs.map((r) => ({ c: r.c, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, tn: r.tn, loop, back: r.back }));
+      routes = rs.map((r) => ({ c: r.c, mid: r.mid, la: r.la, lb: r.lb, s: statsOf(r.c), via: viaOf(r.c), trails: r.trails, tn: r.tn, loop, back: r.back }));
       if (!loop) routes.sort((x, y) => x.s.km - y.s.km);
     } catch (e) {
       failed = true; warnMsg = e.msg || 'Не успях да намеря маршрут по маркираните пътеки.'; if (!e.msg) console.warn('Планирай маршрут:', e);
@@ -191,23 +207,52 @@ window.PLAN = (() => {
     busy = false; if (sel >= routes.length) sel = 0;
     draw(); render(); fit();
     if (opts.track) opts.track('plan_routes', { options: routes.length, failed });
-    // денивелация от релефа (като при пътеките)
-    if (window.EKO && EKO.elevationOf) routes.forEach((r) => EKO.elevationOf(r.c).then((e) => {
+    const mine = routes;
+    await Promise.all(mine.map(async (r) => {
+      // от населеното място до пътеката: по пътищата, вместо по права линия
+      const [la, lb] = await Promise.all([A.town ? lead(r.la) : null, B && B.town && r.lb ? lead(r.lb) : null]);
+      if (my !== runId) return;
+      if (la || lb) { if (la) r.la = la; if (lb) r.lb = lb; r.c = joinC(r.la, r.mid, r.lb); r.s = statsOf(r.c); draw(); render(); fit(); }
+      // денивелация от релефа (като при пътеките)
+      if (!window.EKO || !EKO.elevationOf) return;
+      const e = await EKO.elevationOf(r.c).catch(() => null);
       if (my !== runId || !e) return;
       r.s.up = e.up; r.s.down = e.down; r.s.hasZ = true; r.s.hours = Math.max(0.25, Math.round((r.s.km / 4 + e.up / 600) * 4) / 4); render();
-    }).catch(() => {}));
+    }));
   }
+  // пешеходен път между двата края на отсечката; null = услугата не отговори и остава правата линия
+  const leads = new Map();
+  function lead(seg) {
+    const a = seg[0], b = seg[seg.length - 1], key = [...a, ...b].map((v) => v.toFixed(5)).join();
+    if (dist(a, b) < 60) return Promise.resolve(null);
+    if (!leads.has(key)) {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+      leads.set(key, fetch('/api/route', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coordinates: [a, b] }) })
+        .then((x) => (x.ok ? x.json() : Promise.reject(new Error('route-' + x.status))))
+        .then((j) => { const l = [a, ...j.features[0].geometry.coordinates.map((c) => [c[0], c[1]]), b]; l.road = true; return l; })
+        .catch((e) => { console.warn('Път до пътеката:', e); leads.delete(key); return null; }).finally(() => clearTimeout(tm)));
+    }
+    return leads.get(key);
+  }
+  const lenC = (c) => { let m = 0; for (let i = 1; i < c.length; i++) m += dist(c[i - 1], c[i]); return m; };
 
   /* ---------- карта ---------- */
   function draw() {
-    // избраният вариант: неговите пътеки изпъкват, другите и околността се затъмняват
-    if (opts.focus) { const r = active && routes[sel]; opts.focus(r && r.tn && r.tn.length ? r.tn : null); }
+    // има маршрут: всички пътеки избледняват и свети само линията на избрания вариант
+    // (пътеките, по които минава, продължават и извън него, затова не се осветяват цели)
+    if (opts.focus) opts.focus(active && routes[sel] ? [] : null);
     const src = map && map.getSource('plan-route'); if (!src) return;
-    src.setData({ type: 'FeatureCollection', features: routes.map((r, i) => ({ type: 'Feature', properties: { i, s: i === sel ? 1 : 0, line: r.line ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.c.map((p) => [p[0], p[1]]) } })) });
+    if (routes.length) raise();
+    const line = (i, c, lead) => ({ type: 'Feature', properties: { i, s: i === sel ? 1 : 0, lead: lead ? 1 : 0 }, geometry: { type: 'LineString', coordinates: c.map((p) => [p[0], p[1]]) } });
+    src.setData({ type: 'FeatureCollection', features: routes.flatMap((r, i) => [line(i, r.mid), line(i, r.la, true)].concat(r.lb && !r.loop ? [line(i, r.lb, true)] : [])) });
+  }
+  // линиите на планера стоят над пътеките и под надписите
+  function raise() {
+    const under = window.EKO && EKO.labelLayer ? EKO.labelLayer(map) : undefined;
+    LAYERS.forEach((l) => { if (map.getLayer(l)) map.moveLayer(l, under); });
   }
   function pin(kind) {
-    const el = document.createElement('div'); el.className = 'plan-pt ' + (kind === 'A' ? 'start' : 'end'); el.textContent = kind === 'A' ? 'С' : 'Ф';
-    el.title = 'Влачи, за да преместиш';
+    const el = document.createElement('div'); el.className = 'plan-pt ' + (kind === 'A' ? 'start' : 'end'); el.title = (kind === 'A' ? 'Начало' : 'Край') + ' · влачи, за да преместиш';
     const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(kind === 'A' ? A : B).addTo(map);
     mk.on('dragend', () => { const ll = mk.getLngLat(); setPoint(kind, [ll.lng, ll.lat], 'Точка на картата'); });
     return mk;
@@ -220,12 +265,19 @@ window.PLAN = (() => {
     const pts = routes.length ? routes.flatMap((r) => r.c) : [A, B].filter(Boolean);
     if (pts.length < 2) { if (pts[0]) map.easeTo({ center: [pts[0][0], pts[0][1]], zoom: Math.max(map.getZoom(), 12), duration: 600 }); return; }
     const b = pts.reduce((acc, p) => [[Math.min(acc[0][0], p[0]), Math.min(acc[0][1], p[1])], [Math.max(acc[1][0], p[0]), Math.max(acc[1][1], p[1])]], [[180, 90], [-180, -90]]);
-    map.fitBounds(b, { padding: opts.padding ? opts.padding() : 60, maxZoom: 14, duration: 700 });
+    // на телефон картата се вижда само над панела на планера
+    const phone = window.matchMedia('(max-width: 600px)').matches;
+    map.fitBounds(b, { padding: phone ? { top: 80, bottom: $('plan').offsetHeight + 24, left: 36, right: 60 } : opts.padding ? opts.padding() : 60, maxZoom: 14, duration: 700 });
   }
 
   /* ---------- панел ---------- */
   const fmtH = (h) => { const H = Math.floor(h), M = Math.round((h - H) * 60); return '~' + (H ? H + ' ч' : '') + (M ? (H ? ' ' : '') + M + ' мин' : ''); };
   const fmtKm = (km) => (km < 10 ? km.toFixed(1).replace('.', ',') : String(Math.round(km))) + ' км';
+  // колко от пътя е извън маркираните пътеки
+  function leadTxt(r) {
+    const one = (l, p, t) => { if (!p || !p.town || !l) return ''; const m = lenC(l); return m < 150 ? '' : '<span class="v">' + t + fmtKm(m / 1000) + (l.road ? '' : ' по права линия') + '</span>'; };
+    return one(r.la, A, 'от ' + esc(A.name) + ' до маркираната пътека: ') + (r.loop ? '' : one(r.lb, B, 'от маркираната пътека до ' + esc(B.name) + ': '));
+  }
   function render() {
     if (!active) return;
     if (document.activeElement !== $('plan-a')) $('plan-a').value = A ? A.name || '' : '';
@@ -238,36 +290,60 @@ window.PLAN = (() => {
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
       '<b>' + (r.loop ? (r.back ? 'Отиване и връщане' : 'Кръгов') + (routes.length > 1 ? ' – вариант ' + (i + 1) : '') : routes.length > 1 ? 'Вариант ' + (i + 1) : 'Маршрут') + (i === 0 && routes.length > 1 && !r.loop ? ' <i>най-кратък</i>' : '') + '</b>' +
       '<span class="m">' + fmtKm(r.s.km) + ' · ' + fmtH(r.s.hours) + (r.s.hasZ ? ' · ↑ ' + r.s.up + ' м ↓ ' + r.s.down + ' м' : '') + '</span>' +
-      (r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + '</button>').join('');
+      (r.via.length ? '<span class="v">през ' + r.via.map(esc).join(', ') + '</span>' : '') + leadTxt(r) + '</button>').join('');
     $('plan-warn').textContent = failed ? warnMsg : loopNote; $('plan-warn').hidden = !(failed || loopNote);
     const ok = routes.length > 0 && !busy;
     $('plan-gpx').disabled = !ok; $('plan-share').disabled = !ok; $('plan-swap').disabled = !(A && B);
   }
-  function setPoint(kind, at, name) {
-    const p = Object.assign([at[0], at[1]], { name: name || 'Точка на картата' });
+  function setPoint(kind, at, name, town) {
+    const p = Object.assign([at[0], at[1]], { name: name || 'Точка на картата', town: !!town });
     if (kind === 'A') A = p; else B = p;
     pick = !A ? 'A' : !B ? 'B' : kind;
     placeMarkers(); render();
     if (A && B) compute(); else fit();
   }
 
+  // градове, села и махали (OpenStreetMap), файлът се тегли при отваряне на планера; d = м до най-близкия маркиран маршрут
+  let towns = [], townsJob = null;
+  function loadTowns() {
+    if (!townsJob) townsJob = fetch('/naseleni-mesta.json').then((x) => (x.ok ? x.json() : Promise.reject(new Error(x.status)))).then((rows) => {
+      towns = rows.map(([name, x, y, k]) => ({ name, at: [x, y], kind: ['Град', 'Село', 'Населено място'][k], k, town: true }));
+      // точките от споделен линк получават името на селището
+      [A, B].forEach((p) => { if (!p || !p.town || p.name !== 'Точка от линка') return; const t = towns.find((x) => dist(x.at, p) < 100); if (t) p.name = t.name; });
+      if (active) render();
+      const inp = document.activeElement; if (active && inp && /^plan-[ab]$/.test(inp.id) && inp.value !== ((inp.id === 'plan-a' ? A : B) || {}).name) suggest(inp, inp.id === 'plan-a' ? 'A' : 'B');
+    }).catch((e) => { console.warn('населени места:', e); townsJob = null; });
+    return townsJob;
+  }
+  function nearTrail(p) {
+    if (p.d == null) { const g = graph(); let m = Infinity; for (let i = 0; i < g.X.length; i += 5) m = Math.min(m, dist(p.at, [g.X[i], g.Y[i]])); p.d = m; }
+    return p.d;
+  }
+
   // търсене на място в полетата „Откъде“ / „Докъде“
   function suggest(input, kind) {
     const q = input.value.trim().toLowerCase(), box = $('plan-sug');
     if (q.length < 2) { box.hidden = true; return; }
-    const norm = (s) => s.toLowerCase().replace(/^(връх|вр\.|хижа|х\.|заслон|з\.)\s*/, '');
+    const norm = (s) => s.toLowerCase().replace(/^(връх|вр\.|хижа|х\.|заслон|з\.|село|с\.|град|гр\.)\s*/, '');
     // ако е написан вид („хижа …“, „връх …“) – само места от този вид
-    const kw = (q.match(/^(връх|вр\.|хижа|х\.|заслон|з\.)\s*/) || [])[1];
-    const want = kw ? ({ 'вр.': 'връх', 'х.': 'хижа', 'з.': 'заслон' }[kw] || kw) : null;
+    const kw = (q.match(/^(връх|вр\.|хижа|х\.|заслон|з\.|село|с\.|град|гр\.)\s*/) || [])[1];
+    const want = kw ? ({ 'вр.': 'връх', 'х.': 'хижа', 'з.': 'заслон', 'с.': 'село', 'гр.': 'град' }[kw] || kw) : null;
     const nq = norm(q);
-    const score = (p) => (p.name.toLowerCase() === q || norm(p.name) === nq ? -1 : p.name.toLowerCase().startsWith(q) ? 0 : norm(p.name).startsWith(nq) ? 1 : 2) * 2 + (p.major ? 0 : 1);
-    const list = (opts.places ? opts.places() : [])
-      .filter((p) => (!want || p.kind.toLowerCase() === want) && (norm(p.name).startsWith(nq) || norm(p.name).includes(' ' + nq) || p.name.toLowerCase().includes(q)))
-      .sort((x, y) => score(x) - score(y)).slice(0, 7);
-    if (!list.length) { box.hidden = true; return; }
-    box.innerHTML = list.map((p, i) => '<button type="button" data-i="' + i + '"><b>' + esc(p.name) + '</b><small>' + esc(p.kind || '') + '</small></button>').join('');
-    box.hidden = false; box.style.top = (input.offsetTop + input.offsetHeight + 4) + 'px';
-    box.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const p = list[Number(b.dataset.i)]; box.hidden = true; input.blur(); setPoint(kind, p.at, p.name); };
+    // хижи, върхове и забележителности (и по част от името) + населени места (по началото на името)
+    const low = (p) => p.name.toLowerCase(), tier = (p) => (low(p) === q || norm(p.name) === nq ? 0 : low(p).startsWith(q) || norm(p.name).startsWith(nq) ? 1 : 2);
+    const all = (opts.places ? opts.places() : [])
+      .filter((p) => (!want || p.kind.toLowerCase() === want) && (norm(p.name).startsWith(nq) || norm(p.name).includes(' ' + nq) || low(p).includes(q)))
+      .concat(!nq || (want && !/^(село|град)$/.test(want)) ? [] : towns.filter((p) => (!want || p.k === 2 || p.kind.toLowerCase() === want) && low(p).startsWith(nq)));
+    // само места, от които може да се тръгне: до 1,5 км от маркиран маршрут, а за населените места – до 10 км
+    const list = all.filter((p) => nearTrail(p) <= (p.town ? TOWN_M : 1500))
+      .sort((x, y) => tier(x) - tier(y) || (y.major || y.town ? 1 : 0) - (x.major || x.town ? 1 : 0) || x.d - y.d).slice(0, 7);
+    const far = !list.length && all.length ? all.sort((x, y) => tier(x) - tier(y) || x.d - y.d)[0] : null;
+    if (far) box.innerHTML = '<p>До ' + esc(far.name) + ' няма маркиран маршрут наблизо.</p>';
+    if (!list.length && !far) { box.hidden = true; return; }
+    const sub = (p) => (p.town ? p.kind + ' · ' + (p.d < 500 ? 'до маркиран маршрут' : 'на ' + fmtKm(p.d / 1000) + ' от маркиран маршрут') : p.kind || '');
+    if (!far) box.innerHTML = list.map((p, i) => '<button type="button" data-i="' + i + '"><b>' + esc(p.name) + '</b><small>' + esc(sub(p)) + '</small></button>').join('');
+    box.hidden = false; box.style.order = kind === 'A' ? 1 : 3;   // точно под полето, в което се пише
+    box.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const p = list[Number(b.dataset.i)]; box.hidden = true; input.blur(); setPoint(kind, p.at, p.name, p.town); };
   }
 
   function gpx() {
@@ -281,7 +357,7 @@ window.PLAN = (() => {
   }
   async function share() {
     const f = (p) => p[0].toFixed(5) + ',' + p[1].toFixed(5);
-    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (sel ? '&alt=' + sel : '');
+    const url = location.origin + '/?plan=' + f(A) + ';' + f(B) + (sel ? '&alt=' + sel : '') + (A.town || B.town ? '&town=' + (A.town ? 1 : 0) + (B.town ? 1 : 0) : '');
     const how = window.EKO && EKO.share ? await EKO.share({ title: 'Маршрут · Pohod.bg', url }) : 'none';
     if (opts.track) opts.track('plan_share', { method: how, option: sel + 1 });
   }
@@ -296,14 +372,14 @@ window.PLAN = (() => {
   }
   function addPlace(at, name) { if (active) setPoint(!A ? 'A' : !B ? 'B' : pick, at, name); }
 
-  function start(initA, initB, alt) {
+  function start(initA, initB, alt, town) {
     if (active) return;
     active = true; window.__planning = true;
     if (opts.onStart) opts.onStart();
     document.body.classList.add('planning');
     $('plan').hidden = false; map.getCanvas().style.cursor = 'crosshair';
-    pick = 'A';
-    if (initA && initB) { A = Object.assign([initA[0], initA[1]], { name: 'Точка от линка' }); B = Object.assign([initB[0], initB[1]], { name: 'Точка от линка' }); sel = alt || 0; placeMarkers(); compute(); }
+    pick = 'A'; loadTowns();
+    if (initA && initB) { const pt = (p, t) => Object.assign([p[0], p[1]], { name: 'Точка от линка', town: t }); A = pt(initA, /^1/.test(town)); B = pt(initB, /1$/.test(town)); sel = alt || 0; placeMarkers(); compute(); }
     render();
     if (!initA && !(window.matchMedia && window.matchMedia('(max-width: 600px)').matches)) setTimeout(() => $('plan-a').focus(), 50);
     if (opts.track) opts.track('plan_start', { from_link: !!initA });
@@ -317,22 +393,26 @@ window.PLAN = (() => {
     if (location.search.includes('plan=')) history.replaceState(null, '', location.pathname + location.hash);
   }
 
+  // линк с маршрут: изчаква пътеките да се заредят (най-много ~15 сек.)
+  function whenTrails(fn, n = 0) { if (n > 75 || (opts.trails && opts.trails().length)) setTimeout(fn, 50); else setTimeout(() => whenTrails(fn, n + 1), 200); }
+
   function init(o) {
     opts = o || {}; map = o.map;
     const addLayers = () => {
       if (map.getSource('plan-route')) return;
       map.addSource('plan-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'plan-alt', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 0], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#8A6F5C', 'line-width': 4, 'line-opacity': 0.35, 'line-dasharray': [2, 2] } });
-      map.addLayer({ id: 'plan-case', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 1], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ACC, 'line-width': 14, 'line-opacity': 0.28, 'line-blur': 1 } });
-      map.addLayer({ id: 'plan-line', type: 'line', source: 'plan-route', filter: ['==', ['get', 's'], 1], layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': ACC, 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [2, 2] } });
+      const round = { 'line-join': 'round', 'line-cap': 'round' }, on = ['==', ['get', 's'], 1], off = ['==', ['get', 's'], 0], way = ['==', ['get', 'lead'], 0], led = ['==', ['get', 'lead'], 1];
+      map.addLayer({ id: 'plan-alt', type: 'line', source: 'plan-route', filter: off, layout: round, paint: { 'line-color': '#4A4F4B', 'line-width': 3, 'line-opacity': 0.45, 'line-dasharray': [1, 2] } });
+      map.addLayer({ id: 'plan-case', type: 'line', source: 'plan-route', filter: ['all', on, way], layout: round, paint: { 'line-color': '#fff', 'line-width': 11 } });
+      map.addLayer({ id: 'plan-lead', type: 'line', source: 'plan-route', filter: ['all', on, led], layout: round, paint: { 'line-color': ACC, 'line-width': 5, 'line-dasharray': [0.1, 1.8] } });
+      map.addLayer({ id: 'plan-line', type: 'line', source: 'plan-route', filter: ['all', on, way], layout: round, paint: { 'line-color': ACC, 'line-width': 6 } });
       map.addLayer({ id: 'plan-hit', type: 'line', source: 'plan-route', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0 } });
     };
     try { addLayers(); } catch (e) { map.once('idle', addLayers); }
     map.on('click', onMapClick);
     $('plan-close').addEventListener('click', stop);
     $('plan-swap').addEventListener('click', () => { const t = A; A = B; B = t; placeMarkers(); render(); compute(); });
-    $('plan-mkloop').addEventListener('click', () => { if (!A) return; setPoint('B', A, A.name); });
+    $('plan-mkloop').addEventListener('click', () => { if (!A) return; setPoint('B', A, A.name, A.town); });
     $('plan-gpx').addEventListener('click', gpx);
     $('plan-share').addEventListener('click', share);
     $('plan-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; sel = Number(b.dataset.i); draw(); render(); if (opts.track) opts.track('plan_pick_option', { option: sel + 1 }); });
@@ -349,7 +429,7 @@ window.PLAN = (() => {
     if (m) {
       const p = decodeURIComponent(m[1]).split(';').map((s) => s.split(',').map(Number)).filter((x) => x.length === 2 && x.every(Number.isFinite));
       const alt = Number((location.search.match(/[?&]alt=(\d)/) || [])[1] || 0);
-      if (p.length >= 2) map.once('idle', () => setTimeout(() => start(p[0], p[p.length - 1], alt), 50));
+      if (p.length >= 2) map.once('idle', () => whenTrails(() => start(p[0], p[p.length - 1], alt, (location.search.match(/[?&]town=([01]{2})/) || [])[1] || '')));
     }
   }
   return { init, start, stop, add: addPlace, isActive: () => active };

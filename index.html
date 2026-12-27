@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=13"></script>
+<script defer src="planner.js?v=14"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s6"></script>
 <script defer src="huts.js"></script>
@@ -174,18 +174,19 @@ h3{margin:0 0 6px;font-size:14px}
 .plan-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .plan-head b{font-size:17px}
 .plan-ins{position:relative;display:flex;flex-direction:column;gap:6px;padding-right:40px}
-.plan-in{display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;border-radius:12px;background:var(--soft)}
+.plan-in{order:2;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;border-radius:12px;background:var(--soft)}
 .plan-in input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);outline:none}
 .plan-in:has(input.pick){box-shadow:inset 0 0 0 1.5px #E0662B;background:#fff}
-.plan-in .dot{flex:none;width:22px;height:22px;border-radius:999px;color:#fff;font:700 11px/22px system-ui,sans-serif;text-align:center;background:#2F6B4F}
-.plan-in .dot.end{background:#1C211E}
+.plan-in .k{flex:none;width:22px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .plan-swap{position:absolute;right:0;top:27px;width:34px;height:34px;border:0;border-radius:999px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
 .plan-swap:disabled{opacity:.4}
-.plan-sug{position:absolute;left:0;right:40px;z-index:3;padding:6px;border-radius:14px;max-height:260px;overflow-y:auto}
+.plan-in:first-child{order:0}
+.plan-sug{padding:6px;border-radius:14px;max-height:252px;overflow-y:auto;box-shadow:none;border:1px solid var(--line)}
 .plan-sug[hidden]{display:none}
 .plan-sug button{display:block;width:100%;padding:8px 10px;border:0;border-radius:10px;background:transparent;text-align:left;font:inherit;cursor:pointer}
 .plan-sug button:hover{background:var(--soft)}
 .plan-sug b{display:block;font-size:14px;font-weight:600}
+.plan-sug p{margin:0;padding:8px 10px;font-size:13.5px;color:var(--muted)}
 .plan-sug small{font-size:12px;color:var(--muted)}
 .plan-hint{margin:10px 0 0;font-size:13.5px;color:var(--muted)}
 .plan-mkloop{margin:8px 0 0;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#2F6B4F;cursor:pointer}
@@ -203,7 +204,7 @@ h3{margin:0 0 6px;font-size:14px}
 .plan-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .plan-btns .btn{min-height:42px;font-size:14px}
 .plan-btns .btn:disabled{opacity:.45}
-.plan-pt{width:26px;height:26px;border-radius:999px;background:#E0662B;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3);color:#fff;font:700 12px/21px system-ui,sans-serif;text-align:center;cursor:grab}
+.plan-pt{width:20px;height:20px;border-radius:999px;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:grab}
 .plan-pt.start{background:#2F6B4F}
 .plan-pt.end{background:#1C211E}
 body.planning #panel{display:none !important}
@@ -421,8 +422,8 @@ body.planning .plan-ctrl{color:#E0662B}
 <section class="plan card" id="plan" hidden aria-label="Планиране на маршрут">
   <div class="plan-head"><b>Планирай маршрут</b><button class="x" type="button" id="plan-close" aria-label="Затвори планирането"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
   <div class="plan-ins">
-    <label class="plan-in"><span class="dot start">С</span><input id="plan-a" type="text" placeholder="Откъде? напр. хижа Мальовица" autocomplete="off"></label>
-    <label class="plan-in"><span class="dot end">Ф</span><input id="plan-b" type="text" placeholder="Докъде? напр. връх Мальовица" autocomplete="off"></label>
+    <label class="plan-in"><span class="k">От</span><input id="plan-a" type="text" placeholder="село, хижа, връх…" aria-label="Откъде тръгваш" autocomplete="off"></label>
+    <label class="plan-in"><span class="k">До</span><input id="plan-b" type="text" placeholder="напр. връх Мальовица" aria-label="Докъде отиваш" autocomplete="off"></label>
     <button type="button" class="plan-swap" id="plan-swap" aria-label="Размени началото и края" title="Размени"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/></svg></button>
     <div class="plan-sug card" id="plan-sug" hidden></div>
   </div>
