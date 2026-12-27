@@ -34,7 +34,7 @@ body::after{z-index:-1;background:linear-gradient(90deg,transparent,rgba(247,249
 main,footer{--muted:#434B45}
 .stat,.btn.second,.more a,.spot{background:#fff}
 .stat,.btn.second{box-shadow:inset 0 0 0 1px var(--line)}
-@media(max-width:600px){body{--veil:.66}body::before{opacity:.215}}
+@media(max-width:600px){body{--veil:.66}body::before{opacity:.16}}
 /* на компютър съдържанието е в бяло поле, а снимката остава само отстрани */
 @media(min-width:960px){
   body::after{display:none}
