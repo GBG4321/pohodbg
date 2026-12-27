@@ -483,9 +483,23 @@ document.addEventListener('DOMContentLoaded', () => {
     return { center: [(L1 + L2) / 2, lat], zoom: z0 + 0.18 };
   })();
   const map = new maplibregl.Map(Object.assign({
-    container: 'map', style: CFG.MAP_STYLE,
+    container: 'map',
     attributionControl: false   // вместо него – бутон (i) с малък прозорец „За сайта“ (по-долу)
   }, startView));
+  // Картата се зарежда на два пъти: първо терен, вода и пътища, после надписите и цветният фон.
+  // Шрифтовете на надписите (~1,4 MB) и фонът (~0,7 MB) иначе бавят всичко останало на слаба връзка.
+  const lateLayers = [];
+  map.setStyle(CFG.MAP_STYLE, { transformStyle: (prev, next) => ({ ...next, layers: next.layers.map((l) => {
+    if ((l.type !== 'symbol' && l.type !== 'raster') || (l.layout && l.layout.visibility === 'none')) return l;
+    lateLayers.push([l.id, l.type]);
+    return { ...l, layout: { ...l.layout, visibility: 'none' } };
+  }) }) });
+  let lateOn = false;
+  const showLate = () => {
+    if (lateOn) return; lateOn = true;
+    const show = (type) => lateLayers.forEach(([id, t]) => { if (t === type && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible'); });
+    show('symbol'); map.once('idle', () => show('raster'));
+  };
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // бутон (i) долу вдясно → малък прозорец „За сайта“ (контакти + източници на данните)
   map.addControl({
@@ -514,7 +528,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const geo = new maplibregl.GeolocateControl({ trackUserLocation: false, showUserLocation: true });
   map.addControl(geo, 'top-right');
   window.__geo = geo;
-  const mapReady = new Promise((res) => map.on('load', res));
+  // стилът стига, за да се добавят маршрутите; „load“ чака и всички плочки, а те идват бавно на слаба връзка
+  const mapReady = new Promise((res) => map.once('style.load', res));
   mapReady.then(() => {
     if (!window.PLAN) return;
     PLAN.init({ map, track, padding, trails: () => TRAILS, focus: (ns) => { try { EKO.setFocus(map, ns); } catch (e) {} }, places: () => (window.__places ? window.__places() : []),
@@ -864,7 +879,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => { if (!$('filter-menu').hidden && !e.composedPath().includes($('filter-menu'))) toggleFilter(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('filter-menu').hidden) { toggleFilter(false); $('filter-btn').focus(); } });
 
-  // екранът за зареждане се маха, щом картата нарисува пътеките (най-много след 8 сек., за всеки случай)
+  // екранът за зареждане се маха, щом основната карта и пътеките са нарисувани; релефът, изохипсите и
+  // останалите подробности се допълват пред очите на човека (най-много след 8 сек., за всеки случай)
   let loaderOff = false;
   const hideLoader = () => {
     if (loaderOff) return; loaderOff = true;
@@ -873,12 +889,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.remove('loading');
     el.classList.add('done'); setTimeout(() => el.remove(), 400);
   };
-  setTimeout(hideLoader, 8000);
+  setTimeout(() => { hideLoader(); mapReady.then(showLate); }, 8000);
   // лентата расте по етапите на зареждането; между тях бавно пълзи напред, за да не стои на място
   let ldPct = 8;
   const ldSet = (p) => { ldPct = Math.max(ldPct, p); const f = $('ld-fill'); if (f) f.style.width = ldPct + '%'; };
   const ldCreep = setInterval(() => { if (loaderOff) return clearInterval(ldCreep); ldSet(Math.min(ldPct + 2, 90)); }, 400);
-  map.once('load', () => ldSet(45));
+  mapReady.then(() => ldSet(45));
   (async () => {
     let rows;
     try {
@@ -1180,7 +1196,13 @@ document.addEventListener('DOMContentLoaded', () => {
     else setRegion(region, true, true);
     // началният мащаб е отправната точка за балончетата (след като картата застане)
     map.once('idle', bubbleVis);
-    map.once('idle', () => { ldSet(100); setTimeout(hideLoader, 250); });
+    const reveal = () => {
+      if (loaderOff) return map.off('render', reveal);
+      if (!map.isSourceLoaded('openmaptiles') || !map.isSourceLoaded('eko-trails')) return;
+      map.off('render', reveal); ldSet(100); setTimeout(hideLoader, 150); showLate();
+    };
+    if (map.getSource('openmaptiles')) map.on('render', reveal);
+    map.once('idle', () => { ldSet(100); hideLoader(); showLate(); });
   })();
 });
 </script>
