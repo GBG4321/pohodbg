@@ -122,7 +122,7 @@ ${faq.length ? `<section class="hub-faq"><h2>Въпроси и отговори<
   } else document.getElementById('map').remove();
 }
 </script>`;
-  return L.page({ title, description, canonical: url, head, body });
+  return L.page({ title, description, canonical: url, head, body, region: regionId });
 }
 
 module.exports = async (req, res) => {

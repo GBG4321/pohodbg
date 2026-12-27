@@ -186,7 +186,7 @@ footer a{color:inherit}
 .soon .eyebrow{display:inline-block;background:#fff4e0;color:#9a5b00;font-weight:600;font-size:13px;padding:4px 10px;border-radius:999px;margin:0 0 12px}
 .soon .btn{margin-top:8px}`;
 
-function page({ title, description, canonical, head = '', body, status = 200 }) {
+function page({ title, description, canonical, head = '', body, status = 200, region = '' }) {
   return { status, html: `<!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -208,7 +208,7 @@ ${ANALYTICS}
 <body>
 <header class="top"><div class="in"><a class="brand" href="/">${LOGO}Pohod.bg</a><a class="map-link" href="/">Карта на пътеките</a></div></header>
 ${body}
-<footer><p><a href="/ekopateki/rusenski-lom">Екопътеки край Русе – Русенски Лом</a></p><p>© Copyright Pohod.bg 2026. Всички права запазени.</p><p>Контакт: <a href="mailto:pohodbg@gmail.com">pohodbg@gmail.com</a></p></footer>
+<footer>${region === 'rusenski-lom' ? '<p><a href="/ekopateki/rusenski-lom">Екопътеки край Русе – Русенски Лом</a></p>' : ''}<p>© Copyright Pohod.bg 2026. Всички права запазени.</p><p>Контакт: <a href="mailto:pohodbg@gmail.com">pohodbg@gmail.com</a></p></footer>
 </body>
 </html>` };
 }

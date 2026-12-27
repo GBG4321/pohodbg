@@ -197,7 +197,7 @@ ${sourcesBlock(t.sources)}
   }
 }
 </script>`;
-  return L.page({ title, description, canonical: url, head, body });
+  return L.page({ title, description, canonical: url, head, body, region: L.regionId(t) });
 }
 
 function soonPage(t, slug) {
