@@ -167,3 +167,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports._test = { decodePng, encodePng, encodePalette, shade };
+module.exports.demTile = demTile;
