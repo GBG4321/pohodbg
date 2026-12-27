@@ -1686,8 +1686,7 @@ h3{margin:0 0 6px;font-size:14px}
   $('clear').addEventListener('click', () => { if (!ed) return; ed.waypoints = []; ed.modes = []; ed.segs = []; ed.cols = []; renderRoute(); });
   $('reverse').addEventListener('click', () => {
     if (!ed) return;
-    ed.waypoints.reverse(); ed.modes.reverse(); ed.cols.reverse(); ed.segs = ed.segs.reverse().map((s) => s.slice().reverse());
-    renderRoute();
+    reverseRoute(); renderRoute();
   });
   $('gpx').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
@@ -1882,9 +1881,24 @@ h3{margin:0 0 6px;font-size:14px}
           '<option value=""' + (f.style !== 'parking' ? ' selected' : '') + '>Знак „' + (k === 'start' ? 'Старт' : 'Финиш') + '“</option>' +
           '<option value="parking"' + (f.style === 'parking' ? ' selected' : '') + '>Паркинг</option></select></div>' +
         (f._open || f.photo_url || f._preview ? photoFields(f, k, '') : '<button class="btn ghost small" type="button" data-fphoto="' + k + '" style="margin-top:8px">+ Снимка</button>') + '</div>';
-    }).join('');
+    }).join('<button class="btn ghost small" type="button" data-fswap style="display:flex;margin:10px auto" title="Краят става начало, а началото – край">⇅ Размени началото и края</button>');
+  }
+  function reverseRoute() {
+    ed.waypoints.reverse(); ed.modes.reverse(); ed.cols.reverse(); ed.segs = ed.segs.reverse().map((s) => s.slice().reverse());
+  }
+  // краят става начало: обръща линията и мести надписите заедно с местата им
+  function swapEnds() {
+    if (pending) { toast('Изчаквам маршрута да се изчисли…'); return; }
+    if (ed.waypoints.length > 1) reverseRoute();
+    [ed.start, ed.finish] = [ed.finish, ed.start];
+    // общите надписи вървят с ролята, а не с мястото
+    if (/^финиш$/i.test(ed.start.text.trim())) ed.start.text = 'Старт';
+    if (/^старт$/i.test(ed.finish.text.trim())) ed.finish.text = 'Финиш';
+    renderRoute(); renderFlagForm();
+    toast('Разменени: сега започва от „' + (ed.start.text.trim() || 'Старт') + '“. Натисни „Публикувай“, за да излезе на сайта.', 5000);
   }
   $('flag-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-fswap]')) { swapEnds(); return; }
     const b = e.target.closest('[data-fphoto]'); if (!b) return;
     ed[b.dataset.fphoto]._open = true; renderFlagForm();
   });
