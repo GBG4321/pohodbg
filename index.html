@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=15"></script>
+<script defer src="planner.js?v=16"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s6"></script>
 <script defer src="huts.js"></script>
@@ -508,10 +508,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / world))) * 180 / Math.PI;
     return { center: [(L1 + L2) / 2, lat], zoom: z0 + 0.18 };
   })();
+  // линк със споделен маршрут: картата се отваря направо там, а екранът за зареждане чака маршрутът да е готов
+  const planLink = window.PLAN ? PLAN.linked() : null;
+  const linkView = planLink && { zoom: 11, center: [(planLink.a[0] + planLink.b[0]) / 2, (planLink.a[1] + planLink.b[1]) / 2] };
   const map = new maplibregl.Map(Object.assign({
     container: 'map',
     attributionControl: false   // вместо него – бутон (i) с малък прозорец „За сайта“ (по-долу)
-  }, startView));
+  }, linkView || startView));
   // Картата се зарежда на два пъти: първо терен, вода и пътища, после надписите и цветният фон.
   // Шрифтовете на надписите (~1,4 MB) и фонът (~0,7 MB) иначе бавят всичко останало на слаба връзка.
   const lateLayers = [];
@@ -913,7 +916,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.remove('loading');
     el.classList.add('done'); setTimeout(() => el.remove(), 400);
   };
-  setTimeout(() => { hideLoader(); mapReady.then(showLate); }, 8000);
+  setTimeout(() => { hideLoader(); mapReady.then(showLate); }, planLink ? 14000 : 8000);
   // лентата расте по етапите на зареждането; между тях бавно пълзи напред, за да не стои на място
   let ldPct = 8;
   const ldSet = (p) => { ldPct = Math.max(ldPct, p); const f = $('ld-fill'); if (f) f.style.width = ldPct + '%'; };
@@ -946,6 +949,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (error || !data || !data.length) { hutsReq = null; return; }
       HUTS = data.map(EKO.hutFromRow);
       EKO.setHuts(map, HUTS);
+      if (window.PLAN) PLAN.refresh();
       if ($('q').value.trim().length >= 2 && !$('search-res').hidden && typeof window.__rerunSearch === 'function') window.__rerunSearch();
     }));
     window.__getHuts = () => Promise.resolve(loadHuts()).then(() => HUTS);
@@ -997,6 +1001,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sb.from('landmarks').select('*').eq('status', 'published').then(({ data, error }) => {
       if (error || !data) return;
       LMS = data.map(EKO.lmFromRow);
+      if (window.PLAN) PLAN.refresh();
       lmMarkers = EKO.landmarkMarkers(map, LMS, (lm) => { if (window.__planning && window.PLAN) PLAN.add(lm.at); else openLandmark(lm); });
     });
 
@@ -1217,16 +1222,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const hash = decodeURIComponent(location.hash.slice(1));
     const fromHash = TRAILS.find((t) => t.slug === hash);
     if (fromHash) { setRegion('all', false, true); select(fromHash.n); }
-    else setRegion(region, true, true);
+    else setRegion(region, !planLink, true);
+    let linkReady = !planLink;
+    if (planLink) PLAN.openLink().then(() => { linkReady = true; map.triggerRepaint(); });
     // началният мащаб е отправната точка за балончетата (след като картата застане)
     map.once('idle', bubbleVis);
     const reveal = () => {
       if (loaderOff) return map.off('render', reveal);
       if (!map.isSourceLoaded('openmaptiles') || !map.isSourceLoaded('eko-trails')) return;
-      map.off('render', reveal); ldSet(100); setTimeout(hideLoader, 150); showLate();
+      if (!linkReady) return;
+      map.off('render', reveal);
+      if (!planLink) { ldSet(100); setTimeout(hideLoader, 150); showLate(); return; }
+      // споделен маршрут: още малко време за надписите и забележителностите, за да се отвори готов
+      showLate(); setTimeout(hideLoader, 2500); map.once('idle', hideLoader);
     };
     if (map.getSource('openmaptiles')) map.on('render', reveal);
-    map.once('idle', () => { ldSet(100); hideLoader(); showLate(); });
+    if (!planLink) map.once('idle', () => { ldSet(100); hideLoader(); showLate(); });
   })();
 });
 </script>
