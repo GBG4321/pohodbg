@@ -28,13 +28,21 @@ const bgCss = (img) => `
 html{background:#F5F7F1}
 body{background:transparent;--veil:.82}
 body::before,body::after{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;pointer-events:none}
-body::before{z-index:-2;background:url(/photos/bg/${img}.webp) center/cover;opacity:.35}
+body::before{z-index:-2;background:url(/photos/bg/${img}.webp) center/cover;opacity:.28}
 /* средната колона е по-светла, за да се чете текстът */
 body::after{z-index:-1;background:linear-gradient(90deg,transparent,rgba(247,249,244,var(--veil)) max(0px,calc(50% - 470px)),rgba(247,249,244,var(--veil)) min(100%,calc(50% + 470px)),transparent)}
 main,footer{--muted:#434B45}
 .stat,.btn.second,.more a,.spot{background:#fff}
 .stat,.btn.second{box-shadow:inset 0 0 0 1px var(--line)}
 @media(max-width:600px){body{--veil:.66}}
+/* на компютър съдържанието е в бяло поле, а снимката остава само отстрани */
+@media(min-width:960px){
+  body::after{display:none}
+  main{max-width:916px;margin:28px auto 0;padding:24px 48px 48px;background:#fff;border:1px solid var(--line);border-radius:24px}
+  footer{border-top:0}
+  .stat{background:#F5F6F2;box-shadow:none}
+  .btn.second{background:var(--soft);box-shadow:none}
+}
 @media print{body::before,body::after{display:none}}`;
 function trailPage(t, others) {
   const url = `${L.SITE}/pateki/${encodeURIComponent(t.slug)}`;
