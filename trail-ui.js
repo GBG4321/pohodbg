@@ -73,6 +73,9 @@ window.EKO = (() => {
       // участъци в друг цвят: [{ i: индекс на първата точка, c: цвят или null = основният }]
       elev: r.geometry?.elev && Number.isFinite(r.geometry.elev.up) ? r.geometry.elev : null,
       parts: Array.isArray(r.geometry?.parts) ? r.geometry.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [],
+      // разклонения: допълнителни линии от същия маршрут; дължината и изкачването са само на основния
+      branches: (Array.isArray(r.geometry?.branches) ? r.geometry.branches : []).filter((b) => b && Array.isArray(b.coords) && b.coords.length > 1)
+        .map((b) => ({ coords: b.coords.map((c) => [c[0], c[1]]), parts: Array.isArray(b.parts) ? b.parts.filter((p) => p && Number.isInteger(p.i) && (p.c === null || isColor(p.c))) : [] })),
       spots: Array.isArray(r.spots) ? r.spots : [],
       pois: all.filter((p) => POI[p.type]),
       passability: r.passability || null, passabilityBy: r.passability_by || null, passabilityAt: r.passability_at || null,
@@ -86,6 +89,15 @@ window.EKO = (() => {
       start: flagOf(all, 'start'),
       finish: flagOf(all, 'finish')
     };
+  }
+
+  // всички точки на маршрута заедно с разклоненията
+  function allCoords(t) { return (t.branches || []).reduce((a, b) => a.concat(b.coords), t.coords); }
+  // GPX: основният маршрут и всяко разклонение са отделни трасета
+  function gpxOf(t) {
+    const trk = (name, coords) => '<trk><name>' + esc(name) + '</name><trkseg>' + coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('') + '</trkseg></trk>';
+    return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pohod.bg" xmlns="http://www.topografix.com/GPX/1/1">' + trk(t.name, t.coords) +
+      (t.branches || []).map((b, i) => trk(t.name + ' – разклонение ' + (i + 1), b.coords)).join('') + '</gpx>';
   }
 
   function bounds(coords) {
@@ -621,13 +633,14 @@ window.EKO = (() => {
     try { addHuts(map); } catch (e) { console.warn('хижи:', e); }
     setFocus(map, null);   // начално състояние: видими са изрязаните линии и общите участъци
   }
-  // разделя линията на парчета по цвят (участъци с различна маркировка)
+  // разделя линията на парчета по цвят (участъци с различна маркировка); разклоненията са отделни парчета
   function colorPieces(t) {
+    const more = (t.branches || []).flatMap((b) => colorPieces({ color: t.color, coords: b.coords, parts: b.parts }));
     const parts = (t.parts || []).filter((p) => p.i >= 0 && p.i < t.coords.length - 1).sort((a, b) => a.i - b.i);
-    if (!parts.length) return [{ color: t.color, coords: t.coords }];
+    if (!parts.length) return [{ color: t.color, coords: t.coords }].concat(more);
     if (parts[0].i > 0) parts.unshift({ i: 0, c: null });
     return parts.map((p, k) => ({ color: p.c || t.color, coords: t.coords.slice(p.i, k + 1 < parts.length ? parts[k + 1].i + 1 : t.coords.length) }))
-      .filter((x) => x.coords.length > 1);
+      .filter((x) => x.coords.length > 1).concat(more);
   }
   /* ---------- общи участъци: там, където пътеки вървят по една и съща пътека ----------
      Картата се разделя на ОБЩИ отсечки (по около 15 м). Пътеките се обработват по номер:
@@ -829,7 +842,7 @@ window.EKO = (() => {
       // изгледът без избрана пътека: единични линии без общите участъци + общите като две успоредни линии
       let res = null;
       const pub = trails.filter((t) => t.coords.length > 1 && t.status !== 'draft');
-      const key = pub.map((t) => t.n + ':' + t.color + ':' + t.coords.length + ':' + t.coords[0] + ':' + t.coords[t.coords.length - 1] + ':' + JSON.stringify(t.parts || [])).join('|');
+      const key = pub.map((t) => t.n + ':' + t.color + ':' + t.coords.length + ':' + t.coords[0] + ':' + t.coords[t.coords.length - 1] + ':' + JSON.stringify(t.parts || []) + ':' + JSON.stringify(t.branches || [])).join('|');
       res = shareCache.get(key) || null;
       map._ekoShareJob = 0;   // по-стар незавършен резултат вече не важи
       const wk = res ? null : getShareWorker();
@@ -848,7 +861,7 @@ window.EKO = (() => {
           shareCache.set(key, r); if (shareCache.size > 8) shareCache.delete(shareCache.keys().next().value);
           if (map._ekoShareJob === id) setTrails(map, trails);   // все още са същите пътеки – прерисува се с готовия резултат
         });
-        wk.postMessage({ id, trails: pub.map((t) => ({ n: t.n, color: t.color, coords: t.coords, parts: t.parts || [] })) });
+        wk.postMessage({ id, trails: pub.map((t) => ({ n: t.n, color: t.color, coords: t.coords, parts: t.parts || [], branches: t.branches || [] })) });
       }
       const drafts = trails.filter((t) => t.coords.length > 1 && t.status === 'draft').flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })));
       const single = (res ? res.single : pub.flatMap((t) => colorPieces(t).map((pc) => ({ t, color: pc.color, coords: pc.coords })))).concat(drafts);
@@ -1463,5 +1476,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, seasonHtml, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();

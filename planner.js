@@ -15,7 +15,7 @@ window.PLAN = (() => {
   let G = null, gSig = '';
   function graph() {
     const T = (opts.trails ? opts.trails() : []).filter((t) => t.coords && t.coords.length > 1);
-    const sig = T.length + ':' + T.reduce((s, t) => s + t.coords.length, 0);
+    const sig = T.length + ':' + T.reduce((s, t) => s + t.coords.length + (t.branches || []).reduce((q, b) => q + b.coords.length, 0), 0);
     if (G && sig === gSig) return G;
     const X = [], Y = [], adj = [], E = [], cell = new Map(), C = 0.00025;
     const ck = (x, y) => Math.floor(x / C) + ':' + Math.floor(y / C);
@@ -36,8 +36,10 @@ window.PLAN = (() => {
     const edge = (u, v, t) => { if (u === v) return; const w = dist([X[u], Y[u]], [X[v], Y[v]]); const id = E.length; E.push({ u, v, w, t }); adj[u].push(id); adj[v].push(id); };
     const ends = [];
     T.forEach((t, ti) => {
-      let prev = -1;
-      t.coords.forEach((p, i) => { const n = node(p); if (prev >= 0) edge(prev, n, ti); prev = n; if (i === 0 || i === t.coords.length - 1) ends.push([n, ti]); });
+      [t.coords, ...(t.branches || []).map((b) => b.coords)].forEach((line) => {
+        let prev = -1;
+        line.forEach((p, i) => { const n = node(p); if (prev >= 0) edge(prev, n, ti); prev = n; if (i === 0 || i === line.length - 1) ends.push([n, ti]); });
+      });
     });
     const tOf = (n) => new Set(adj[n].map((id) => E[id].t));
     ends.forEach(([n, ti]) => {   // край на пътека → най-близката точка от друга пътека

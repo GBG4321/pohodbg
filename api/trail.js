@@ -119,7 +119,7 @@ function trailPage(t, others) {
   const othersHtml = others.length ? `<h2>Още пътеки ${esc(inReg)}</h2><ul class="more">${others.map((o) =>
     `<li><a href="/pateki/${encodeURIComponent(o.slug)}">${esc(L.trailH1(o))}<span>${esc(fmtKm(o.km))} · ${esc(o.hours || '—')}${L.elevTxt(o) ? ' · ' + esc(L.elevTxt(o).split(' · ')[0]) : ''}</span></a></li>`).join('')}</ul>` : '';
 
-  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], spots: Array.isArray(t.spots) ? t.spots : [], reversible: !!t.reversible, lms: t.lms || [], pois: t.pois || [],
+  const data = { gallery, id: t.id, name: t.name, slug: t.slug, color: t.color, coords, parts: t.geometry?.parts || [], branches: t.geometry?.branches || [], spots: Array.isArray(t.spots) ? t.spots : [], reversible: !!t.reversible, lms: t.lms || [], pois: t.pois || [],
     passability: t.passability || null, passability_by: t.passability_by || null, passability_at: t.passability_at || null,
     passability_comment: t.passability_comment || null, passability_photo: t.passability_photo || null,
     marking_season: Array.isArray(t.marking_season) ? t.marking_season : [] };
@@ -169,7 +169,7 @@ ${L.destLinks({ slug: t.slug })}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s4"></script>
+<script src="/trail-ui.js?v=s5"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -197,8 +197,7 @@ ${L.destLinks({ slug: t.slug })}
     if (EKO.chooseStart({ name: D.name, coords: D.coords, pois: D.pois, reversible: D.reversible }, go)) e.preventDefault(); else go('start');
   });
   document.getElementById('gpx').addEventListener('click', () => {
-    const pts = D.coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('');
-    const gpx = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pohod.bg" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + EKO.esc(D.name) + '</name><trkseg>' + pts + '</trkseg></trk></gpx>';
+    const gpx = EKO.gpxOf(EKO.fromRow({ name: D.name, geometry: { coordinates: D.coords, branches: D.branches } }, 1));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
     a.download = D.slug + '.gpx'; a.click();
@@ -207,11 +206,11 @@ ${L.destLinks({ slug: t.slug })}
   });
   if (D.coords.length > 1) {
     const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-      bounds: EKO.bounds(D.coords), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
+      bounds: EKO.bounds(D.branches.reduce((a, b) => a.concat(b.coords), D.coords)), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
       EKO.addLayers(map);
-      const t = EKO.fromRow({ name: D.name, slug: D.slug, color: D.color, status: 'published', geometry: { coordinates: D.coords, parts: D.parts }, spots: D.spots, pois: D.pois }, 1);
+      const t = EKO.fromRow({ name: D.name, slug: D.slug, color: D.color, status: 'published', geometry: { coordinates: D.coords, parts: D.parts, branches: D.branches }, spots: D.spots, pois: D.pois }, 1);
       EKO.setTrails(map, [t]);
       EKO.showMarkers(map, t, (p) => track('view_spot', { trail_slug: D.slug, spot_name: p.name }));
       if (D.lms && D.lms.length) EKO.landmarkMarkers(map, D.lms.map(EKO.lmFromRow));

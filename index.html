@@ -48,9 +48,9 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=12"></script>
+<script defer src="planner.js?v=13"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=s4"></script>
+<script defer src="trail-ui.js?v=s5"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -595,7 +595,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isPhone()) setExpanded(false);
       map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600, essential: true });
     });
-    camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 900, essential: true }));
+    camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(EKO.allCoords(t)), { padding: padding(), duration: 900, essential: true }));
   }
 
   /* ---------- забележителности ---------- */
@@ -633,7 +633,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else EKO.bindLmReviews($('p-body'), lm, sb, (rating) => track('review_landmark', { landmark_name: lm.name, rating: rating }));
     } catch (e) { console.warn('оценки:', e); }
     track('select_landmark', { landmark_name: lm.name, landmark_kind: lm.kind, trails: linked.length });
-    const pts = [lm.at, ...linked.flatMap((t) => t.coords)];
+    const pts = [lm.at, ...linked.flatMap(EKO.allCoords)];
     if (lm.radius) areaHuts(lm);
     camTo(lm.at, () => {
       // район (напр. Седемте рилски езера): показваме целия район, не точка или края на дълга пътека
@@ -684,9 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('p-gpx').addEventListener('click', () => {
     const t = TRAILS.find((x) => x.n === selected);
     if (!t) return;
-    const pts = t.coords.map((c) => '<trkpt lat="' + c[1] + '" lon="' + c[0] + '"></trkpt>').join('');
-    const gpx = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pohod.bg" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' +
-      esc(t.name) + '</name><trkseg>' + pts + '</trkseg></trk></gpx>';
+    const gpx = EKO.gpxOf(t);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
     a.download = t.slug + '.gpx';
@@ -725,7 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (on && $('panel').classList.contains('expanded')) setExpanded(false);
     requestAnimationFrame(() => {
       const t = selected !== null ? TRAILS.find((x) => x.n === selected) : null;
-      if (t) map.fitBounds(EKO.bounds(t.coords), { padding: padding(), duration: 600, essential: true });
+      if (t) map.fitBounds(EKO.bounds(EKO.allCoords(t)), { padding: padding(), duration: 600, essential: true });
       else if (curLm) map.easeTo({ center: curLm.at, padding: padding(), duration: 600, essential: true });
     });
   };
@@ -811,7 +809,7 @@ document.addEventListener('DOMContentLoaded', () => {
         map.easeTo({ center: v.center, zoom: v.zoom, duration: initial ? 0 : 900, essential: true });
       }
     } else if (fly) {
-      const pts = list.flatMap((t) => t.coords);
+      const pts = list.flatMap(EKO.allCoords);
       if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: initial ? 0 : 900, essential: true });
       else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900, essential: true });
     }
@@ -948,7 +946,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openHut = async (h) => {
       try { await fullHut(h); } catch (err) { console.error(err); }
       const k0 = Math.cos(h.at[1] * Math.PI / 180) * 111320, k1 = 110570;
-      const near = TRAILS.filter((t) => t.coords.some((c) => ((c[0] - h.at[0]) * k0) ** 2 + ((c[1] - h.at[1]) * k1) ** 2 < 400 * 400));
+      const near = TRAILS.filter((t) => EKO.allCoords(t).some((c) => ((c[0] - h.at[0]) * k0) ** 2 + ((c[1] - h.at[1]) * k1) ** 2 < 400 * 400));
       openLandmark(EKO.hutAsLm(h, near.map((t) => t.uuid)));
       track('select_hut', { hut_name: h.name });
     };
@@ -1006,7 +1004,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const HUT_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 12 12 4.5 20 12h-2.2v7H6.2v-7Z"/></svg>';
     const nearTrails = (at, m) => {
       const k0 = Math.cos(at[1] * Math.PI / 180) * 111320, k1 = 110570;
-      return TRAILS.filter((t) => t.coords.some((c) => ((c[0] - at[0]) * k0) ** 2 + ((c[1] - at[1]) * k1) ** 2 < m * m));
+      return TRAILS.filter((t) => EKO.allCoords(t).some((c) => ((c[0] - at[0]) * k0) ** 2 + ((c[1] - at[1]) * k1) ** 2 < m * m));
     };
     const trailRow = (t) => '<button type="button" class="sr-item" role="option" data-st="' + t.n + '"><span class="sr-dot" style="background:' + t.color + '"></span><span><b>' + esc(t.name) + '</b>' +
       '<small>' + (t.trailType === 'ekopateka' ? 'Екопътека' : 'Маршрут') + ' · ' + esc(EKO.regionOf(t.region).name) + ' · ' + esc(t.km) + ' · ' + esc(t.hours) + ' · ' + esc(t.level) + '</small></span></button>';
@@ -1019,7 +1017,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const trailOk = (t) => (region === 'all' || t.region === region) && fOk(t);
       let inArea = () => true;
       if (region !== 'all') {
-        const pts = TRAILS.filter((t) => t.region === region).flatMap((t) => t.coords);
+        const pts = TRAILS.filter((t) => t.region === region).flatMap(EKO.allCoords);
         const R = regionInfo(region), m = 0.15;   // ~15 км около маршрутите
         const bb = pts.length ? EKO.bounds(pts).toArray() : [[R.center[0] - 0.5, R.center[1] - 0.4], [R.center[0] + 0.5, R.center[1] + 0.4]];
         inArea = (at) => at[0] >= bb[0][0] - m && at[0] <= bb[1][0] + m && at[1] >= bb[0][1] - m && at[1] <= bb[1][1] + m;
@@ -1163,12 +1161,12 @@ document.addEventListener('DOMContentLoaded', () => {
     /* балончета: колко маршрута има във всеки регион (в средата на маршрутите му) */
     const bubbles = EKO.REGIONS.map((R) => {
       const list = TRAILS.filter((t) => t.region === R.id); if (!list.length) return null;
-      const b = EKO.bounds(list.flatMap((t) => t.coords)).getCenter();
+      const b = EKO.bounds(list.flatMap(EKO.allCoords)).getCenter();
       const el = document.createElement('button'); el.type = 'button'; el.className = 'rb';
       el.setAttribute('aria-label', R.name + ': ' + list.length + ' маршрута');
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
-      const pts = list.flatMap((t) => t.coords);
+      const pts = list.flatMap(EKO.allCoords);
       el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: 900, essential: true }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);

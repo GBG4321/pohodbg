@@ -77,7 +77,7 @@ function destPage(slug, rows) {
   }).join('');
   const credits = [...new Set(list.map((o) => String(photoOf(o.t)?.credit || '').trim()).filter(Boolean))];
 
-  const data = list.map(({ r, t }) => ({ slug: t.slug, name: t.name, color: r.color, start: r.point, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]) }));
+  const data = list.map(({ r, t }) => ({ slug: t.slug, name: t.name, color: r.color, start: r.point, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), branches: t.geometry?.branches || [] }));
   const body = `<main>
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › <a href="${hubUrl}">${esc(hubName)}</a> › ${esc(d.name)}</nav>
 <h1>${esc(h1)}</h1>
@@ -95,7 +95,7 @@ ${L.byline(slug, updated)}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js"></script>
+<script src="/trail-ui.js?v=s5"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -104,14 +104,14 @@ ${L.byline(slug, updated)}
   const all = D.filter((t) => t.coords.length > 1);
   if (all.length) {
     const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-      bounds: EKO.bounds(all.flatMap((t) => t.coords)), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
+      bounds: EKO.bounds(all.flatMap(EKO.allCoords)), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     const tag = (at, text, cls) => { const el = document.createElement('div'); el.className = 'dest-pt ' + cls; el.textContent = text; new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat(at).addTo(map); };
     all.forEach((t) => tag(t.coords[0], t.start, ''));
     tag(GOAL.at, GOAL.name, 'goal');
     map.on('load', () => {
       EKO.addLayers(map);
-      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: [] } }, i + 1));
+      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: [], branches: t.branches } }, i + 1));
       EKO.setTrails(map, views);
       map.on('click', 'eko-hit', (e) => { const v = views.find((x) => x.n === EKO.trailN(e.features[0])); if (v) location.href = '/pateki/' + encodeURIComponent(v.slug); });
       map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });

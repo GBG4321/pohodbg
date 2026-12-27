@@ -89,7 +89,7 @@ function hubPage(city, regionId, trails) {
 <div class="tx"><h2>${esc(h)}</h2><p class="meta">${esc(fmtKm(t.km))} · ${esc(t.hours || '—')} · ${esc(t.level || '—')}${L.elevTxt(t) ? ' · ' + esc(L.elevTxt(t).split(' · ')[0]) : ''}</p>${t.about ? `<p>${esc(L.shorten(t.about, 180))}</p>` : ''}</div></a>`;
   }).join('');
 
-  const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [] }));
+  const data = trails.map((t) => ({ slug: t.slug, name: t.name, color: t.color, coords: (t.geometry?.coordinates || []).map((c) => [c[0], c[1]]), parts: t.geometry?.parts || [], branches: t.geometry?.branches || [] }));
   const body = `<main>
 <nav class="crumbs" aria-label="Навигация"><a href="/">Начало</a> › Екопътеки и маршрути ${esc(inCity)}</nav>
 <h1>${esc(h1)}</h1>
@@ -103,7 +103,7 @@ ${L.byline(regionId)}
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js"></script>
+<script src="/trail-ui.js?v=s5"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -111,11 +111,11 @@ ${L.byline(regionId)}
   const all = D.filter((t) => t.coords.length > 1);
   if (all.length) {
     const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-      bounds: EKO.bounds(all.flatMap((t) => t.coords)), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
+      bounds: EKO.bounds(all.flatMap(EKO.allCoords)), fitBoundsOptions: { padding: 50 }, cooperativeGestures: true, attributionControl: { compact: true } });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => {
       EKO.addLayers(map);
-      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: t.parts } }, i + 1));
+      const views = all.map((t, i) => EKO.fromRow({ name: t.name, slug: t.slug, color: t.color, status: 'published', geometry: { coordinates: t.coords, parts: t.parts, branches: t.branches } }, i + 1));
       EKO.setTrails(map, views);
       map.on('click', 'eko-hit', (e) => { const v = views.find((x) => x.n === EKO.trailN(e.features[0])); if (v) location.href = '/pateki/' + encodeURIComponent(v.slug); });
       map.on('mouseenter', 'eko-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
