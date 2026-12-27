@@ -28,7 +28,7 @@ const bgCss = (reg) => `
 html{background:#F5F7F1}
 body{background:transparent;--veil:.82}
 body::before,body::after{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;pointer-events:none}
-body::before{z-index:-2;background:url(/photos/bg/${reg}.webp) center/cover;opacity:.7}
+body::before{z-index:-2;background:url(/photos/bg/${reg}.webp) center/cover;opacity:.6}
 /* средната колона е по-светла, за да се чете текстът */
 body::after{z-index:-1;background:linear-gradient(90deg,transparent,rgba(247,249,244,var(--veil)) max(0px,calc(50% - 470px)),rgba(247,249,244,var(--veil)) min(100%,calc(50% + 470px)),transparent)}
 main,footer{--muted:#434B45}
