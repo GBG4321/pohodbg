@@ -47,19 +47,17 @@ window.EKO = (() => {
     grill:    { name: 'Скара',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 10.5h16a8 8 0 0 1-16 0Z"/><path d="M8.2 17.6 6.6 21M15.8 17.6l1.6 3.4M12 18.5V21"/><path d="M9 3.5c-.8 1 .8 2 0 3.2M12 3c-.8 1 .8 2 0 3.2M15 3.5c-.8 1 .8 2 0 3.2"/></svg>' },
     parking:  { name: 'Паркинг', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3.2a2.7 2.7 0 0 1 0 5.4H10"/></svg>' }
   };
-  const FLAG_START = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
-  const FLAG_FINISH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4 2.5 4H5"/></svg>';
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   const fmtKm = (km) => km == null || isNaN(km) ? '—' : String(Math.round(km * 10) / 10).replace('.', ',') + ' км';
   const isColor = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
 
   // надписи: старт, финиш и свободни надписи се пазят в pois заедно с обектите
-  const DEF_FLAG = { start: { text: 'Старт', icon: true, show: true }, finish: { text: 'Финиш', icon: true, show: true } };
+  const DEF_FLAG = { start: { text: 'Старт', show: true }, finish: { text: 'Финиш', show: true } };
   function flagOf(list, kind) {
     const f = list.find((p) => p.type === kind);
-    return f ? { text: f.text ?? DEF_FLAG[kind].text, icon: f.icon !== false, show: f.show !== false,
-      photo_url: f.photo_url || null, ptext: f.ptext || '', credit: f.credit || '', side: f.side === 'l' ? 'l' : 'r', style: f.style === 'parking' ? 'parking' : '' } : { ...DEF_FLAG[kind] };
+    return f ? { text: f.text ?? DEF_FLAG[kind].text, show: f.show !== false,
+      photo_url: f.photo_url || null, ptext: f.ptext || '', credit: f.credit || '', side: f.side === 'l' ? 'l' : 'r' } : { ...DEF_FLAG[kind] };
   }
 
   // ред от базата → обект за изгледа
@@ -885,13 +883,11 @@ window.EKO = (() => {
     el.setAttribute('role', 'img'); el.setAttribute('aria-label', txt);
     return el;
   }
-  // kind: 'start' | 'finish' | 'label'; icon=false → само текст; style='parking' → синьо с „P“
-  const FLAG_PARKING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19V5h4.5a4 4 0 0 1 0 8H9"/></svg>';
-  function flagEl(kind, text, icon, style) {
+  // kind: 'start' | 'finish' | 'label' – само текст, без иконки
+  function flagEl(kind, text) {
     const el = document.createElement('div');
-    el.className = 'eko-flag ' + kind + (style === 'parking' ? ' parking' : '');
-    const ic = !icon ? '' : style === 'parking' ? FLAG_PARKING : kind === 'start' ? FLAG_START : kind === 'finish' ? FLAG_FINISH : '';
-    el.innerHTML = '<span class="pill">' + ic + '<span>' + esc(text) + '</span></span><span class="stem"></span><span class="dot"></span>';
+    el.className = 'eko-flag ' + kind;
+    el.innerHTML = '<span class="pill">' + esc(text) + '</span><span class="stem"></span><span class="dot"></span>';
     return el;
   }
   // карта със снимка до точка; anchor = HTML на самата точка (номер, иконка или нищо при Старт/Финиш)
@@ -1132,14 +1128,14 @@ window.EKO = (() => {
     });
     [['start', t.coords[0]], ['finish', t.coords[t.coords.length - 1]]].forEach(([k, at]) => {
       const f = t[k];
-      if (f.show && f.text) add(flagEl(k, f.text, f.icon, f.style), at, 'bottom');
+      if (f.show && f.text) add(flagEl(k, f.text), at, 'bottom');
       if (f.photo_url) {
         const el = cardEl({ side: f.side, photo_url: f.photo_url, title: f.text || (k === 'start' ? 'Старт' : 'Финиш'), text: f.ptext, credit: f.credit, extra: 'flagcard' });
         addPhoto(el, f.photo_url, f.text || (k === 'start' ? 'Старт' : 'Финиш'), f.ptext, f.credit);
         front(el); add(el, at);
       }
     });
-    t.labels.forEach((l) => add(flagEl('label', l.text, false), l.at, 'bottom'));
+    t.labels.forEach((l) => add(flagEl('label', l.text), l.at, 'bottom'));
     t.spots.forEach((p, i) => {
       const el = spotEl(p, i);
       addPhoto(el, p.photo_url, (i + 1) + '. ' + p.name, p.text, p.credit);

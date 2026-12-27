@@ -13,12 +13,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="trail-ui.css?v=s2">
+<link rel="stylesheet" href="trail-ui.css?v=s3">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="trail-ui.js?v=s3"></script>
+<script src="trail-ui.js?v=s4"></script>
 <script src="huts.js"></script>
 <style>
 .logo-img{display:block;flex:none;object-fit:contain}
@@ -340,7 +340,7 @@ h3{margin:0 0 6px;font-size:14px}
 
         <div class="section">
           <h3>Надписи</h3>
-          <p class="help">Старт и Финиш стоят в двата края на маршрута. Можеш да смениш текста, да махнеш иконката (само текст) или да ги скриеш. Свободните надписи се слагат където кликнеш и се местят с мишката.</p>
+          <p class="help">Старт и Финиш стоят в двата края на маршрута. Можеш да смениш текста или да ги скриеш. Свободните надписи се слагат където кликнеш и се местят с мишката.</p>
           <div id="flag-list"></div>
           <button class="btn ghost small" type="button" id="add-label" style="margin-top:4px">+ Добави надпис</button>
           <div id="label-list" style="margin-top:12px"></div>
@@ -1867,7 +1867,7 @@ h3{margin:0 0 6px;font-size:14px}
     [['start', c[0]], ['finish', c[c.length - 1]]].forEach(([k, at]) => {
       const f = ed[k];
       if (!f.show || !f.text.trim()) return;
-      flagMarkers.push(new maplibregl.Marker({ element: EKO.flagEl(k, f.text, f.icon, f.style), anchor: 'bottom' }).setLngLat([at[0], at[1]]).addTo(map));
+      flagMarkers.push(new maplibregl.Marker({ element: EKO.flagEl(k, f.text), anchor: 'bottom' }).setLngLat([at[0], at[1]]).addTo(map));
     });
   }
   function renderFlagForm() {
@@ -1876,10 +1876,7 @@ h3{margin:0 0 6px;font-size:14px}
       return '<div class="lbl-edit" data-flag="' + k + '"><div class="hd"><span class="tag" style="background:' + (k === 'start' ? '#2F6B4F' : '#1C211E') + '">' + (k === 'start' ? 'Начало' : 'Край') + '</span></div>' +
         '<input type="text" data-f="text" maxlength="30" value="' + esc(f.text) + '" aria-label="Текст">' +
         '<div class="row" style="margin-top:8px;gap:16px"><label class="check"><input type="checkbox" data-f="show"' + (f.show ? ' checked' : '') + '>Покажи</label>' +
-        '<label class="check"><input type="checkbox" data-f="icon"' + (f.icon ? ' checked' : '') + '>С иконка</label></div>' +
-        '<div class="field" style="margin:8px 0 0"><label>Вид</label><select data-f="style">' +
-          '<option value=""' + (f.style !== 'parking' ? ' selected' : '') + '>Знак „' + (k === 'start' ? 'Старт' : 'Финиш') + '“</option>' +
-          '<option value="parking"' + (f.style === 'parking' ? ' selected' : '') + '>Паркинг</option></select></div>' +
+        '</div>' +
         (f._open || f.photo_url || f._preview ? photoFields(f, k, '') : '<button class="btn ghost small" type="button" data-fphoto="' + k + '" style="margin-top:8px">+ Снимка</button>') + '</div>';
     }).join('<button class="btn ghost small" type="button" data-fswap style="display:flex;margin:10px auto" title="Краят става начало, а началото – край">⇅ Размени началото и края</button>');
   }
@@ -1911,7 +1908,7 @@ h3{margin:0 0 6px;font-size:14px}
   function renderLabelMarkers() {
     labelMarkers.forEach((m) => m.remove()); labelMarkers = [];
     ed.labels.forEach((l) => {
-      const el = EKO.flagEl('label', l.text || ' ', false); el.classList.add('drag');
+      const el = EKO.flagEl('label', l.text || ' '); el.classList.add('drag');
       const mk = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(l.at).addTo(map);
       mk.on('dragend', () => { const ll = mk.getLngLat(); l.at = [ll.lng, ll.lat]; });
       labelMarkers.push(mk);
@@ -2008,8 +2005,7 @@ h3{margin:0 0 6px;font-size:14px}
           ...ed.pois.map((p) => ({ type: p.type, at: p.at,
             ...(p.photo_url ? { photo_url: p.photo_url, side: p.side === 'l' ? 'l' : 'r', name: (p.name || '').trim(), text: (p.text || '').trim(),
               ...((p.credit || '').trim() ? { credit: p.credit.trim() } : {}) } : {}) })),
-          ...['start', 'finish'].map((k) => ({ type: k, text: ed[k].text.trim(), icon: !!ed[k].icon, show: !!ed[k].show,
-            ...(ed[k].style === 'parking' ? { style: 'parking' } : {}),
+          ...['start', 'finish'].map((k) => ({ type: k, text: ed[k].text.trim(), show: !!ed[k].show,
             ...(ed[k].photo_url ? { photo_url: ed[k].photo_url, side: ed[k].side === 'l' ? 'l' : 'r', ptext: (ed[k].ptext || '').trim(),
               ...((ed[k].credit || '').trim() ? { credit: ed[k].credit.trim() } : {}) } : {}) })),
           ...ed.labels.filter((l) => l.text.trim()).map((l) => ({ type: 'label', text: l.text.trim(), at: l.at }))
