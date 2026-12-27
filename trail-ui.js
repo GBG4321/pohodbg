@@ -45,7 +45,7 @@ window.EKO = (() => {
     shelter:  { name: 'Заслон', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg>' },
     fountain: { name: 'Чешма',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M12 3.5c3.4 4.3 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.2z"/></svg>' },
     grill:    { name: 'Скара',  svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><path d="M4 10.5h16a8 8 0 0 1-16 0Z"/><path d="M8.2 17.6 6.6 21M15.8 17.6l1.6 3.4M12 18.5V21"/><path d="M9 3.5c-.8 1 .8 2 0 3.2M12 3c-.8 1 .8 2 0 3.2M15 3.5c-.8 1 .8 2 0 3.2"/></svg>' },
-    parking:  { name: 'Паркинг', svg: '<svg viewBox="0 0 24 24" ' + S + ' aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3.2a2.7 2.7 0 0 1 0 5.4H10"/></svg>' }
+    parking:  { name: 'Паркинг', svg: '<svg class="ic-parking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 20V4h5a4.75 4.75 0 0 1 0 9.5h-5"/></svg>' }
   };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
