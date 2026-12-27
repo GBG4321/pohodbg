@@ -348,7 +348,8 @@ h3{margin:0 0 6px;font-size:14px}
         <div class="field"><label for="f-region">Регион</label><select id="f-region"></select></div>
         <div class="field"><label for="f-type">Вид</label><select id="f-type"><option value="marshrut">Маршрут</option><option value="ekopateka">Екопътека</option></select></div>
         <div class="row" style="align-items:flex-start">
-          <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч"></div>
+          <div class="field" style="flex:1"><label for="f-hours">Време</label><input id="f-hours" type="text" placeholder="~2,5 ч">
+            <button class="btn ghost small" type="button" id="calc-time" style="margin-top:8px;width:100%;padding:0 8px">Попълни от маршрута</button></div>
           <div class="field" style="flex:1"><label for="f-level">Трудност</label>
             <select id="f-level"><option>Лесна</option><option selected>Средна</option><option>Трудна</option></select></div>
         </div>
@@ -356,7 +357,6 @@ h3{margin:0 0 6px;font-size:14px}
           <p class="help" id="f-reversible-help" style="margin:6px 0 0"></p></div>
         <div class="field"><label>Сезон на маркировката</label><div class="mark-chips" id="f-season" role="group" aria-label="Сезон на маркировката"></div></div>
         <div class="field"><label for="f-pass">Проходимост</label><select id="f-pass"><option value="">— няма информация —</option></select></div>
-        <button class="btn ghost small" type="button" id="calc-time" style="margin:-4px 0 14px">Попълни времето от маршрута</button>
         <div class="field"><label for="f-about">За маршрута</label><textarea id="f-about"></textarea></div>
         <div class="field"><label for="f-terrain">Терен</label><textarea id="f-terrain"></textarea></div>
         <div class="field"><label for="f-see">Какво ще видиш</label><textarea id="f-see"></textarea></div>
