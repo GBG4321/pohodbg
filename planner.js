@@ -127,7 +127,10 @@ window.PLAN = (() => {
       const pen = new Float64Array(g.E.length).fill(1); go.forEach((id) => { pen[id] = 20; });
       const back = pathTo(g, dijkstra(g, x, s, pen).P, x, s); if (!back) return;
       const ids = go.concat(back), m = lenOf(g, ids);
-      all.push({ ids, m, again: shared(g, back, go) / m });
+      // връщане по същия коридор (и по успоредни трасета на същото място) = не е истински кръг
+      const gc = toRoute(g, s, go, a, null).c, bc = toRoute(g, x, back, [g.X[x], g.Y[x]], null).c;
+      const geo = Math.min(alike(gc, bc), alike(bc, gc));
+      all.push({ ids, m, again: Math.max(shared(g, back, go) / m, geo > 0.6 ? 1 : 0) });
     });
     // истинските кръгове (без много връщане по същия път) с предимство, после по-кратките
     all.sort((p, q) => (p.again > 0.35) - (q.again > 0.35) || p.m - q.m);
@@ -143,7 +146,8 @@ window.PLAN = (() => {
     // няма истински кръг: предлагаме отиване до съседна точка и връщане по същия път
     loopNote = 'Оттук няма кръгов маршрут по маркираните пътеки. Можеш да се върнеш по същия път – връщането отнема горе-долу колкото отиването.';
     if (!out.length) throw Object.assign(new Error('none'), { msg: loopNote });
-    return out.sort((p, q) => p.m - q.m);
+    out.sort((p, q) => p.m - q.m);
+    return out.filter((r, i) => i === 0 || r.m <= out[0].m * 2.2);
   }
 
   function statsOf(c) {
