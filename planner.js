@@ -189,11 +189,12 @@ window.PLAN = (() => {
     const uniq = found.sort((x, y) => x.i - y.i).filter((x) => (seen.has(x.name) ? false : seen.add(x.name)));
     return uniq.sort((x, y) => (y.major - x.major) || (x.i - y.i)).slice(0, 4).sort((x, y) => x.i - y.i).map((x) => x.name);
   }
+  let editing = false;   // отворени полета при готов маршрут (телефон)
   let runId = 0;
   async function compute() {
     if (!A || !B) { routes = []; draw(); render(); return; }
     const my = ++runId;
-    busy = true; failed = false; warnMsg = ''; loopNote = ''; routes = []; draw(); render();
+    editing = false; busy = true; failed = false; warnMsg = ''; loopNote = ''; routes = []; draw(); render();
     await new Promise((r) => setTimeout(r, 30));   // да се покаже „Търся…“ преди изчислението
     try {
       const loop = isLoop();
@@ -267,7 +268,7 @@ window.PLAN = (() => {
     const b = pts.reduce((acc, p) => [[Math.min(acc[0][0], p[0]), Math.min(acc[0][1], p[1])], [Math.max(acc[1][0], p[0]), Math.max(acc[1][1], p[1])]], [[180, 90], [-180, -90]]);
     // на телефон картата се вижда само над панела на планера
     const phone = window.matchMedia('(max-width: 600px)').matches;
-    map.fitBounds(b, { padding: phone ? { top: 80, bottom: $('plan').offsetHeight + 24, left: 36, right: 60 } : opts.padding ? opts.padding() : 60, maxZoom: 14, duration: 700 });
+    map.fitBounds(b, { padding: phone ? { top: 72, bottom: $('plan').offsetHeight + 24, left: 36, right: 60 } : opts.padding ? opts.padding() : 60, maxZoom: 14, duration: 700 });
   }
 
   /* ---------- панел ---------- */
@@ -285,6 +286,10 @@ window.PLAN = (() => {
     $('plan-a').classList.toggle('pick', pick === 'A'); $('plan-b').classList.toggle('pick', pick === 'B');
     const hint = !A ? 'Откъде тръгваш? Напиши място или цъкни на картата.' : !B ? 'Докъде отиваш? Напиши място или цъкни на картата.' : busy ? (isLoop() ? 'Търся кръгови маршрути по маркираните пътеки…' : 'Търся варианти по маркираните пътеки…') : '';
     $('plan-hint').textContent = hint; $('plan-hint').hidden = !hint;
+    // на телефон: щом има маршрут, полетата се свиват в един ред „от → до“ (докосване ги отваря пак)
+    $('plan').classList.toggle('has', routes.length > 0 && !busy && !editing);
+    $('plan-sum-t').textContent = !A || !B ? '' : isLoop() ? 'Кръгов от ' + A.name : A.name + ' → ' + B.name;
+    $('plan-back').hidden = !(editing && routes.length);
     const loop = isLoop();
     $('plan-mkloop').hidden = !A || loop;
     $('plan-opts').innerHTML = routes.map((r, i) => '<button type="button" class="plan-opt' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' +
@@ -294,6 +299,11 @@ window.PLAN = (() => {
     $('plan-warn').textContent = failed ? warnMsg : loopNote; $('plan-warn').hidden = !(failed || loopNote);
     const ok = routes.length > 0 && !busy;
     $('plan-gpx').disabled = !ok; $('plan-share').disabled = !ok; $('plan-swap').disabled = !(A && B);
+  }
+  // на телефон вариантите са в ред: избраният се превърта да се вижда целият
+  function showOpt() {
+    const box = $('plan-opts'), el = box.children[sel];
+    if (el && box.scrollWidth > box.clientWidth + 2) box.scrollLeft = el.offsetLeft - box.offsetLeft - 14;
   }
   function setPoint(kind, at, name, town) {
     const p = Object.assign([at[0], at[1]], { name: name || 'Точка на картата', town: !!town });
@@ -367,7 +377,7 @@ window.PLAN = (() => {
     const t = e.originalEvent && e.originalEvent.target; if (t && t.closest && t.closest('.plan-pt')) return;
     // клик върху вариант → избира го
     const f = map.getLayer('plan-hit') ? map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['plan-hit'] })[0] : null;
-    if (f && routes.length > 1) { sel = f.properties.i; draw(); render(); return; }
+    if (f && routes.length > 1) { sel = f.properties.i; draw(); render(); showOpt(); return; }
     setPoint(!A ? 'A' : !B ? 'B' : pick, [e.lngLat.lng, e.lngLat.lat], 'Точка на картата');
   }
   function addPlace(at, name) { if (active) setPoint(!A ? 'A' : !B ? 'B' : pick, at, name); }
@@ -387,7 +397,7 @@ window.PLAN = (() => {
   function stop() {
     if (!active) return;
     active = false; window.__planning = false;
-    A = B = null; routes = []; sel = 0; placeMarkers(); draw();
+    A = B = null; routes = []; sel = 0; editing = false; placeMarkers(); draw();
     $('plan').hidden = true; $('plan-sug').hidden = true; document.body.classList.remove('planning');
     map.getCanvas().style.cursor = '';
     if (location.search.includes('plan=')) history.replaceState(null, '', location.pathname + location.hash);
@@ -413,9 +423,11 @@ window.PLAN = (() => {
     $('plan-close').addEventListener('click', stop);
     $('plan-swap').addEventListener('click', () => { const t = A; A = B; B = t; placeMarkers(); render(); compute(); });
     $('plan-mkloop').addEventListener('click', () => { if (!A) return; setPoint('B', A, A.name, A.town); });
+    $('plan-sum').addEventListener('click', () => { editing = true; render(); });
+    $('plan-back').addEventListener('click', () => { editing = false; render(); showOpt(); });
     $('plan-gpx').addEventListener('click', gpx);
     $('plan-share').addEventListener('click', share);
-    $('plan-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; sel = Number(b.dataset.i); draw(); render(); if (opts.track) opts.track('plan_pick_option', { option: sel + 1 }); });
+    $('plan-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; sel = Number(b.dataset.i); draw(); render(); showOpt(); if (opts.track) opts.track('plan_pick_option', { option: sel + 1 }); });
     [['plan-a', 'A'], ['plan-b', 'B']].forEach(([id, kind]) => {
       const inp = $(id);
       inp.addEventListener('focus', () => { pick = kind; $('plan-a').classList.toggle('pick', kind === 'A'); $('plan-b').classList.toggle('pick', kind === 'B'); inp.select(); });

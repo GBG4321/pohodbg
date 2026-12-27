@@ -48,7 +48,7 @@
 <script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
-<script defer src="planner.js?v=14"></script>
+<script defer src="planner.js?v=15"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
 <script defer src="trail-ui.js?v=s6"></script>
 <script defer src="huts.js"></script>
@@ -173,6 +173,7 @@ h3{margin:0 0 6px;font-size:14px}
 .plan[hidden]{display:none}
 .plan-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .plan-head b{font-size:17px}
+.plan-sum{display:none}
 .plan-ins{position:relative;display:flex;flex-direction:column;gap:6px;padding-right:40px}
 .plan-in{order:2;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px;border-radius:12px;background:var(--soft)}
 .plan-in input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);outline:none}
@@ -204,7 +205,7 @@ h3{margin:0 0 6px;font-size:14px}
 .plan-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .plan-btns .btn{min-height:42px;font-size:14px}
 .plan-btns .btn:disabled{opacity:.45}
-.plan-pt{width:20px;height:20px;border-radius:999px;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:grab}
+.plan-pt{z-index:5;width:20px;height:20px;border-radius:999px;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:grab}
 .plan-pt.start{background:#2F6B4F}
 .plan-pt.end{background:#1C211E}
 body.planning #panel{display:none !important}
@@ -214,7 +215,30 @@ body.planning #panel{display:none !important}
 body.planning .plan-ctrl{color:#E0662B}
 @media(max-width:600px){
   .plan{left:0;right:0;top:auto;bottom:0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
-  .plan{max-height:62%}
+  /* телефон: панелът е нисък, за да се вижда картата; щом има маршрут (.has), полетата се свиват в един ред */
+  body.planning header{display:none}
+  .plan{max-height:56%;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .plan-head{margin-bottom:6px}
+  .plan-head b{font-size:15px}
+  .plan-head .x{width:34px;height:34px;flex:none}
+  .plan-in{height:40px}
+  .plan-in input{font-size:16px}
+  .plan-swap{top:26px}
+  .plan-sug{max-height:168px}
+  .plan-mkloop{min-height:34px;margin:4px 14px 0 0}
+  .plan-hint{margin-top:8px;font-size:13px}
+  .plan-btns{margin-top:8px}
+  .plan-btns .btn{min-height:40px}
+  .plan:not(.has) .plan-btns,.plan:not(.has) .plan-opts,.plan.has .plan-ins,.plan.has .plan-mkloop,.plan.has .plan-head b{display:none}
+  .plan.has .plan-sum{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:34px;padding:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);text-align:left}
+  .plan-sum span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plan-sum svg{flex:none;color:var(--muted)}
+  .plan-opts{flex-direction:row;gap:8px;margin:0 -14px;padding:0 14px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 14px;scrollbar-width:none}
+  .plan-opts::-webkit-scrollbar{display:none}
+  .plan-opt{flex:0 0 86%;min-width:0;scroll-snap-align:start;padding:8px 12px}
+  .plan-opt:only-child{flex-basis:100%}
+  .plan-opt .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plan-warn{margin-top:6px;font-size:12px}
 }
 /* бутон (i) и прозорец „За сайта“ */
 .info-btn{width:30px;height:30px;border-radius:999px;border:0;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#1C211E}
@@ -420,13 +444,14 @@ body.planning .plan-ctrl{color:#E0662B}
 
 <!-- Планирай маршрут -->
 <section class="plan card" id="plan" hidden aria-label="Планиране на маршрут">
-  <div class="plan-head"><b>Планирай маршрут</b><button class="x" type="button" id="plan-close" aria-label="Затвори планирането"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
+  <div class="plan-head"><b>Планирай маршрут</b><button type="button" class="plan-sum" id="plan-sum" aria-label="Промени началото или края"><span id="plan-sum-t"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg></button><button class="x" type="button" id="plan-close" aria-label="Затвори планирането"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
   <div class="plan-ins">
     <label class="plan-in"><span class="k">От</span><input id="plan-a" type="text" placeholder="село, хижа, връх…" aria-label="Откъде тръгваш" autocomplete="off"></label>
     <label class="plan-in"><span class="k">До</span><input id="plan-b" type="text" placeholder="напр. връх Мальовица" aria-label="Докъде отиваш" autocomplete="off"></label>
     <button type="button" class="plan-swap" id="plan-swap" aria-label="Размени началото и края" title="Размени"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/></svg></button>
     <div class="plan-sug card" id="plan-sug" hidden></div>
   </div>
+  <button type="button" class="plan-mkloop" id="plan-back" hidden>Обратно към маршрута</button>
   <button type="button" class="plan-mkloop" id="plan-mkloop" hidden>↺ Кръгов маршрут от началото</button>
   <p class="plan-hint" id="plan-hint"></p>
   <div class="plan-opts" id="plan-opts"></div>
