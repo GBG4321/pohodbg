@@ -18,17 +18,17 @@ function closest(a, b) {
   }
   return Math.sqrt(best);
 }
-// фон на страницата: бледа снимка от района (photos/bg/<район>.webp); район без снимка остава с бял фон
+// фон на страницата: бледа снимка от района (photos/bg/, само без хора); район без снимка остава с бял фон
 const BG = {
-  'rusenski-lom': { credit: '' },
-  'rila': { credit: '' },
-  'tsentralen-balkan': { credit: 'Vislupus, CC BY-SA 4.0, via Wikimedia Commons' }
+  'rusenski-lom': { img: 'rusenski-lom-2', credit: 'Nikolov2010, Public domain, via Wikimedia Commons' },
+  'rila': { img: 'rila', credit: '' },
+  'tsentralen-balkan': { img: 'tsentralen-balkan', credit: 'Vislupus, CC BY-SA 4.0, via Wikimedia Commons' }
 };
-const bgCss = (reg) => `
+const bgCss = (img) => `
 html{background:#F5F7F1}
 body{background:transparent;--veil:.82}
 body::before,body::after{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;pointer-events:none}
-body::before{z-index:-2;background:url(/photos/bg/${reg}.webp) center/cover;opacity:.6}
+body::before{z-index:-2;background:url(/photos/bg/${img}.webp) center/cover;opacity:.35}
 /* средната колона е по-светла, за да се чете текстът */
 body::after{z-index:-1;background:linear-gradient(90deg,transparent,rgba(247,249,244,var(--veil)) max(0px,calc(50% - 470px)),rgba(247,249,244,var(--veil)) min(100%,calc(50% + 470px)),transparent)}
 main,footer{--muted:#434B45}
@@ -207,7 +207,7 @@ ${L.destLinks({ slug: t.slug })}
   }
 }
 </script>`;
-  return L.page({ title, description, canonical: url, head, body, css: bg ? bgCss(L.regionId(t)) : '', region: L.regionId(t) });
+  return L.page({ title, description, canonical: url, head, body, css: bg ? bgCss(bg.img) : '', region: L.regionId(t) });
 }
 
 function soonPage(t, slug) {
