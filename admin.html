@@ -77,8 +77,6 @@ h3{margin:0 0 6px;font-size:14px}
 #lm-kind{max-height:300px;overflow:auto;padding:2px}
 .mark-chips button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:500}
 .mark-chips button[aria-pressed="true"]{border-color:var(--accent);background:#EAF3EE;font-weight:600}
-.reports-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;margin-bottom:12px;border:1px solid #F1D9A8;border-radius:14px;background:#FFF7E8;font-weight:600;font-size:14px;text-align:left}
-.reports-link .cnt{min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:var(--draft);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .report{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .report .r-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .report b{font-size:14px}
@@ -104,10 +102,11 @@ h3{margin:0 0 6px;font-size:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .tabs button{min-height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.list-tabs{display:grid;grid-template-columns:1fr 1.4fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
+.list-tabs{display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin-bottom:16px}
 .list-tabs button{min-height:40px;padding:0 4px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:600;color:var(--muted)}
 .list-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .list-tabs .n{font-weight:500;opacity:.7;margin-left:4px}
+.list-tabs .n.wait{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--draft);color:#fff;font-size:11px;font-weight:600;line-height:18px;opacity:1}
 .list-filter{margin:0 0 12px}
 .list-filter input{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;box-sizing:border-box;margin-bottom:8px}
 .fchips{display:flex;flex-wrap:wrap;gap:6px}
@@ -216,6 +215,7 @@ h3{margin:0 0 6px;font-size:14px}
       <div class="list-tabs" role="tablist" id="list-tabs">
         <button type="button" role="tab" data-ltab="trails" class="on">Пътеки<span class="n" id="n-trails"></span></button>
         <button type="button" role="tab" data-ltab="lms">Забележителности<span class="n" id="n-lms"></span></button>
+        <button type="button" role="tab" data-ltab="reports">Отзиви<span class="n" id="n-reports"></span></button>
         <span id="n-huts" hidden></span>
       </div>
       <div id="lpanel-trails">
@@ -223,7 +223,6 @@ h3{margin:0 0 6px;font-size:14px}
         <h2 style="margin:0">Пътеки</h2>
         <button class="btn primary small" type="button" id="new-trail">+ Добави нова пътека</button>
       </div>
-      <button class="reports-link" type="button" id="open-reports" hidden></button>
       <button class="btn ghost small" type="button" id="calc-elev" hidden style="margin:0 0 12px"></button>
       <div class="list-filter">
         <input type="search" id="tf-q" placeholder="Търси пътека по име…" autocomplete="off">
@@ -255,15 +254,12 @@ h3{margin:0 0 6px;font-size:14px}
       </div>
       <div id="hut-items"><p class="sub">Зареждане…</p></div>
       </div>
+      <div id="lpanel-reports" hidden>
+      <h2 style="margin:0 0 14px">Отзиви за одобрение</h2>
+      <div id="report-items"><p class="sub">Зареждане…</p></div>
+      </div>
     </div>
 
-    <!-- отзиви за проходимост -->
-    <div id="view-reports" class="scroll" hidden>
-      <button class="btn ghost small" type="button" id="reports-back" style="margin-bottom:14px">← Всички пътеки</button>
-      <h2>Отзиви за одобрение</h2>
-      <p class="sub">Одобреният отзив за проходимост сменя проходимостта на пътеката. Одобрената оценка за хижа се показва в панела на хижата.</p>
-      <div id="report-items"><p class="sub">Зареждане…</p></div>
-    </div>
     <div id="list-foot" class="foot">
       <button class="btn ghost small" type="button" id="export">Експорт (резервно копие)</button>
     </div>
@@ -465,19 +461,19 @@ h3{margin:0 0 6px;font-size:14px}
     $('view-list').hidden = name !== 'list'; $('list-foot').hidden = name !== 'list';
     $('view-preview').hidden = name !== 'preview'; $('preview-foot').hidden = name !== 'preview';
     $('view-edit').hidden = name !== 'edit'; $('edit-foot').hidden = name !== 'edit';
-    $('view-reports').hidden = name !== 'reports';
     $('view-lm').hidden = name !== 'lm'; $('lm-foot').hidden = name !== 'lm';
     $('view-hut').hidden = name !== 'hut'; $('hut-foot').hidden = name !== 'hut';
   }
   // разделите в списъка: Пътеки / Забележителности (помни последния)
   let listTab = 'trails';
-  try { const v = localStorage.getItem('pohod-admin-tab'); if (v === 'lms' || v === 'huts') listTab = 'lms'; } catch (e) {}
+  try { const v = localStorage.getItem('pohod-admin-tab'); if (v === 'lms' || v === 'huts') listTab = 'lms'; else if (v === 'reports') listTab = v; } catch (e) {}
   function setListTab(name) {
     listTab = name;
     try { localStorage.setItem('pohod-admin-tab', name); } catch (e) {}
     $('list-tabs').querySelectorAll('[data-ltab]').forEach((b) => { const on = b.dataset.ltab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     $('lpanel-trails').hidden = name !== 'trails';
     $('lpanel-lms').hidden = name !== 'lms';
+    $('lpanel-reports').hidden = name !== 'reports';
     showHutsPanel();
   }
   // хижите и заслоните са част от забележителностите: показват се под тях при „Всички“, „Хижа“ или „Заслон“
@@ -485,7 +481,10 @@ h3{margin:0 0 6px;font-size:14px}
     let k = 'all'; try { k = fState.kind || 'all'; } catch (e) {}   // fState се създава по-долу
     $('lpanel-huts').hidden = listTab !== 'lms' || !(k === 'all' || k === 'hut' || k === 'shelter');
   }
-  $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (b) setListTab(b.dataset.ltab); });
+  $('list-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ltab]'); if (!b) return;
+    setListTab(b.dataset.ltab);
+    if (reportsDone) { reportsDone = false; refreshList(); }   // одобрен отзив може да е сменил проходимостта
+  });
   setListTab(listTab);
 
   /* ---------- помощни ---------- */
@@ -1000,13 +999,14 @@ h3{margin:0 0 6px;font-size:14px}
   /* ---------- отзиви за проходимост ---------- */
   $('f-pass').insertAdjacentHTML('beforeend', EKO.PASS.map((p) => '<option>' + p.id + '</option>').join(''));
   let reports = [], hutRevs = [];
-  const reportsLabel = () => { $('open-reports').innerHTML = 'Отзиви за одобрение <span class="cnt">' + (reports.length + hutRevs.length) + '</span>'; };
+  let reportsDone = false;   // има обработен отзив след последното зареждане на списъка
+  const reportsLabel = () => { const n = reports.length + hutRevs.length; $('n-reports').textContent = n; $('n-reports').classList.toggle('wait', n > 0); };
   async function loadReports() {
     const [a, b] = await Promise.all([
       sb.from('passability_reports').select('*').eq('state', 'pending').order('created_at', { ascending: false }),
       sb.from('hut_reviews').select('*').eq('state', 'pending').order('created_at', { ascending: false })
     ]);
-    if (a.error && b.error) { $('open-reports').hidden = true; return; }   // таблиците още ги няма (supabase-update-3.sql / -10.sql)
+    if (a.error && b.error) { $('report-items').innerHTML = '<p class="sub">Отзивите не можаха да се заредят.</p>'; return; }   // таблиците още ги няма (supabase-update-3.sql / -10.sql)
     reports = a.error ? [] : a.data;
     hutRevs = b.error ? [] : b.data;
     // временни линкове за снимките (папката е затворена)
@@ -1015,9 +1015,8 @@ h3{margin:0 0 6px;font-size:14px}
       const { data: urls } = await sb.storage.from('report-photos').createSignedUrls(paths, 3600);
       (urls || []).forEach((u) => { const r = all.find((x) => x.photo_path === u.path); if (r && u.signedUrl) r._photo = u.signedUrl; });
     }
-    $('open-reports').hidden = false;
     reportsLabel();
-    if (!$('view-reports').hidden) renderReports();
+    renderReports();
   }
   function renderReports() {
     const extra = (r) => (r.comment || r._photo ? '<div class="r-extra">' + (r._photo ? '<a href="' + esc(r._photo) + '" target="_blank" rel="noopener"><img src="' + esc(r._photo) + '" alt="Снимка от отзива"></a>' : '') +
@@ -1059,10 +1058,8 @@ h3{margin:0 0 6px;font-size:14px}
     if (r.photo_path) sb.storage.from('report-photos').remove([r.photo_path]);   // чистим затворената папка
     toast(ok ? 'Одобрено: ' + r.rating + '/5 · ' + r.hut_name : 'Оценката е отказана.');
     hutRevs = hutRevs.filter((x) => x.id !== id);
-    reportsLabel(); renderReports();
+    reportsDone = true; reportsLabel(); renderReports();
   });
-  $('open-reports').addEventListener('click', () => { showView('reports'); renderReports(); });
-  $('reports-back').addEventListener('click', () => { showView('list'); refreshList(); });
   $('report-items').addEventListener('click', async (e) => {
     const ok = e.target.closest('[data-approve]'), no = e.target.closest('[data-reject]');
     const id = (ok || no)?.dataset.approve || (ok || no)?.dataset.reject; if (!id) return;
@@ -1092,7 +1089,7 @@ h3{margin:0 0 6px;font-size:14px}
     } else toast('Отзивът е отказан.');
     if (r.photo_path) sb.storage.from('report-photos').remove([r.photo_path]);   // чистим затворената папка
     reports = reports.filter((x) => x.id !== id);
-    reportsLabel(); renderReports();
+    reportsDone = true; reportsLabel(); renderReports();
   });
 
   /* ---------- денивелация за всички пътеки без нея ---------- */
