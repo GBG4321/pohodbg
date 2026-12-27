@@ -237,7 +237,7 @@ footer a{color:inherit}
 .soon .eyebrow{display:inline-block;background:#fff4e0;color:#9a5b00;font-weight:600;font-size:13px;padding:4px 10px;border-radius:999px;margin:0 0 12px}
 .soon .btn{margin-top:8px}`;
 
-function page({ title, description, canonical, head = '', body, status = 200, region = '' }) {
+function page({ title, description, canonical, head = '', body, css = '', status = 200, region = '' }) {
   return { status, html: `<!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -254,7 +254,7 @@ ${head}
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 ${ANALYTICS}
-<style>${CSS}</style>
+<style>${CSS}${css}</style>
 </head>
 <body>
 <header class="top"><div class="in"><a class="brand" href="/">${LOGO}Pohod.bg</a><a class="map-link" href="/">Карта на пътеките</a></div></header>
