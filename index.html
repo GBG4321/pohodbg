@@ -50,7 +50,7 @@
 <script defer src="config.js"></script>
 <script defer src="planner.js?v=17"></script>
 <script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=s10"></script>
+<script defer src="trail-ui.js?v=s11"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -476,9 +476,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const $ = (id) => document.getElementById(id);
   // камерата към избраното: ако нещо я прекъсне (затварящата се клавиатура на телефон, местоположението…),
   // проверяваме след малко и, ако целта не е на екрана, пускаме движението отново
+  const FLY = 1300;   // мс за приближаване до регион или пътека
   const camTo = (target, fn) => {
-    requestAnimationFrame(fn);
-    setTimeout(() => { try { if (target && !map.getBounds().contains(target)) fn(); } catch (e) {} }, 1300);
+    requestAnimationFrame(() => setTimeout(fn, 0));   // първо се рисува панелът, после тръгва камерата – иначе първите кадри се губят
+    setTimeout(() => { try { if (target && !map.getBounds().contains(target)) fn(); } catch (e) {} }, FLY + 400);
   };
   const esc = EKO.esc;
   const isPhone = () => window.innerWidth <= 600;
@@ -519,6 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const linkView = planLink && { zoom: 11, center: [(planLink.a[0] + planLink.b[0]) / 2, (planLink.a[1] + planLink.b[1]) / 2] };
   const map = new maplibregl.Map(Object.assign({
     container: 'map',
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),   // телефоните с 3x екран рисуваха над два пъти повече пиксели на кадър
     attributionControl: false   // вместо него – бутон (i) с малък прозорец „За сайта“ (по-долу)
   }, linkView || startView));
   // Картата се зарежда на два пъти: първо терен, вода и пътища, после надписите и цветният фон.
@@ -560,6 +562,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }, onRemove() {}
   }, 'top-right');
   const geo = new maplibregl.GeolocateControl({ trackUserLocation: false, showUserLocation: true });
+  // кръгът на точността се смята на всеки кадър от приближаването, дори без местоположение – включва се чак когато има такова
+  geo.options.showAccuracyCircle = false;
+  geo.on('geolocate', () => { geo.options.showAccuracyCircle = true; });
   map.addControl(geo, 'top-right');
   // мини компас: червеното винаги сочи север; клик връща картата със север нагоре
   map.addControl({
@@ -640,7 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isPhone()) setExpanded(false);
       map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600, essential: true });
     });
-    camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(EKO.allCoords(t)), { padding: padding(), duration: 900, essential: true }));
+    camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(EKO.allCoords(t)), { padding: padding(), duration: FLY, essential: true }));
   }
 
   /* ---------- забележителности ---------- */
@@ -848,15 +853,15 @@ document.addEventListener('DOMContentLoaded', () => {
       // цялата България в средата на екрана (не центърът на пътеките, които са на запад)
       // приближено: България запълва екрана (на десктоп почти до краищата, на телефон – по-близо, краищата леко излизат)
       const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: isPhone() ? { top: 120, bottom: 0, left: 0, right: 0 } : { top: 70, bottom: 0, left: 0, right: 0 } });
-      if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : 900, essential: true });
+      if (cam && !isPhone()) map.easeTo({ center: cam.center, zoom: cam.zoom + 0.18, duration: initial ? 0 : FLY, essential: true });
       else if (cam) {
         const c = map.getContainer(), v = phoneHome(c.clientWidth, c.clientHeight);
-        map.easeTo({ center: v.center, zoom: v.zoom, duration: initial ? 0 : 900, essential: true });
+        map.easeTo({ center: v.center, zoom: v.zoom, duration: initial ? 0 : FLY, essential: true });
       }
     } else if (fly) {
       const pts = list.flatMap(EKO.allCoords);
-      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: initial ? 0 : 900, essential: true });
-      else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : 900, essential: true });
+      if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: initial ? 0 : FLY, essential: true });
+      else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : FLY, essential: true });
     }
     if (!initial) track('select_region', { region: region });
   }
@@ -1215,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
       const pts = list.flatMap(EKO.allCoords);
-      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: 900, essential: true }); track('region_bubble', { region: R.id }); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: FLY, essential: true }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);
@@ -1223,7 +1228,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // видими само около началния мащаб; при приближаване (или избрана пътека/място) изчезват
     // мащабът на началния изглед (цяла България) се СМЯТА, а не се запомня от картата –
     // иначе отваряне на пътека или приближаване преди зареждането го объркваха
-    const homeZoom = () => {
+    let homeZ = null;   // помни се до смяна на размера: сметката е тежка за всеки кадър
+    map.on('resize', () => { homeZ = null; });
+    const homeZoom = () => homeZ === null ? (homeZ = calcHomeZoom()) : homeZ;
+    const calcHomeZoom = () => {
       if (isPhone()) return Math.log2(map.getContainer().clientWidth * 360 / (512 * 3.3));
       const cam = map.cameraForBounds([[22.36, 41.24], [28.61, 44.21]], { padding: { top: 70, bottom: 0, left: 0, right: 0 } });
       return cam ? cam.zoom + 0.18 : 7;

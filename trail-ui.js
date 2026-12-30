@@ -253,12 +253,23 @@ window.EKO = (() => {
     return out;
   }
   const overlaps = (r, list, gap) => list.some((t) => r.x < t.x + t.w + gap && r.x + r.w + gap > t.x && r.y < t.y + t.h + gap && r.y + r.h + gap > t.y);
+  // подреждането на надписите мери страницата и бави кадъра – докато картата се движи, то чака да спре (и се прави веднъж)
+  const whenStill = (map, fn) => {
+    let wait = false;
+    return () => {
+      if (wait) return; wait = true;
+      const go = () => requestAnimationFrame(() => { wait = false; fn(); });
+      if (map.isMoving()) map.once('moveend', go); else go();
+    };
+  };
+  // скритите отдалеч маркери не се местят на всеки кадър; щом станат видими, пак следват картата
+  const sleepy = (m, hidden) => { const up = m._update; if (typeof up === 'function') m._update = (e) => { if (!(e && e.type === 'move' && hidden())) up(e); }; return m; };
   // маркери за всички забележителности; onPick(lm) при клик
   function landmarkMarkers(map, list, onPick) {
     const ms = list.map((lm) => {
       const el = landmarkEl(lm);
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(lm); });
-      return { lm, m: new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at).addTo(map) };
+      return { lm, m: sleepy(new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -17] }).setLngLat(lm.at), () => map.getZoom() < 10.7).addTo(map) };
     });
     // отдалеч не се виждат: иконките се появяват от мащаб 10.7, имената — от 11.7
     const lmFire = () => { try { map.fire('eko-lm'); } catch (e) {} };
@@ -515,6 +526,12 @@ window.EKO = (() => {
       filter: ['>', ['get', 'level'], 0],
       layout: { 'symbol-placement': 'line', 'text-size': 10, 'text-font': font, 'text-field': ['number-format', ['get', 'ele'], {}] },
       paint: { 'text-color': '#7A5530', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 } }, before);
+    // докато камерата сама лети отдалеч към регион или пътека, изохипсите и сенките чакат – появяват се, щом картата спре
+    const heavy = ['eko-hillshade', 'eko-contour-lines', 'eko-contour-labels'];
+    let held = false;
+    const hold = (on) => { held = on; heavy.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible'); }); };
+    map.on('movestart', (e) => { if (!held && !e.originalEvent && map.isZooming() && map.getZoom() < 11) hold(true); });
+    map.on('moveend', () => { if (held && !map.isEasing()) hold(false); });
   }
 
   /* ---------- хижи от OpenStreetMap ---------- */
@@ -1028,7 +1045,7 @@ window.EKO = (() => {
       el.innerHTML = '<i style="background:' + t.color + '"></i><span>' + esc(t.name).replace(/(^|[\s(])(х|р|в|яз|п|м|с|гр|кв|м-ст|ез)\. /gi, '$1$2.\u00a0').replace(/ ([–—-]) /g, '\u00a0$1 ') + '</span>';
       el.setAttribute('aria-label', 'Отвори ' + t.name);
       el.addEventListener('click', (e) => { e.stopPropagation(); if (onPick) onPick(t); });
-      const m = new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)).addTo(map);
+      const m = sleepy(new maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] }).setLngLat(midPoint(t.coords)), () => map.getZoom() < 11.5).addTo(map);
       byN[t.n] = el;
       m._eko = t;
       return m;
@@ -1098,7 +1115,7 @@ window.EKO = (() => {
     };
     map.on('moveend', relayout); relayout();
     // забележителностите идват по-късно (или се показват/скриват с мащаба) – пренареждане
-    const reLm = () => requestAnimationFrame(declutter);
+    const reLm = whenStill(map, declutter);
     map.on('eko-lm', reLm);
     const box = map.getContainer();
     const onZoom = () => box.classList.toggle('eko-tags-far', map.getZoom() < TAG_Z);
@@ -1222,8 +1239,8 @@ window.EKO = (() => {
         el.classList.remove('lbl-below'); el.classList.add('lbl-off');
       });
     };
-    const poiLblSoon = () => requestAnimationFrame(poiLbl);
-    map.on('moveend', poiLblSoon); map.on('eko-lm', poiLblSoon); poiLblSoon(); setTimeout(poiLbl, 400);
+    const poiLblSoon = whenStill(map, poiLbl);
+    map.on('moveend', poiLblSoon); map.on('eko-lm', poiLblSoon); poiLblSoon(); setTimeout(poiLblSoon, 400);
     return () => { map.off('zoomend', run); map.off('click', closeAll); map.off('moveend', poiLblSoon); map.off('eko-lm', poiLblSoon); ms.forEach((m) => m.remove()); };
   }
 
