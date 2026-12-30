@@ -2,11 +2,16 @@
   "redirects": [
     { "source": "/ekopateki/ruse", "destination": "/ekopateki/rusenski-lom", "permanent": true }
   ],
+  "headers": [
+    { "source": "/contours/(.*)", "headers": [{ "key": "Content-Type", "value": "application/x-protobuf" }, { "key": "Cache-Control", "value": "public, max-age=604800" }] },
+    { "source": "/relief/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+  ],
   "rewrites": [
     { "source": "/pateki/:slug", "destination": "/api/trail?slug=:slug" },
     { "source": "/ekopateki/:region", "destination": "/api/hub?region=:region" },
     { "source": "/marshruti/:slug", "destination": "/api/dest?slug=:slug" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
-    { "source": "/relief/:z/:x/:y", "destination": "/api/relief?z=:z&x=:x&y=:y" }
+    { "source": "/relief/:z/:x/:y", "destination": "/api/relief?z=:z&x=:x&y=:y" },
+    { "source": "/contours/:z/:x/:y", "destination": "/api/contour?z=:z&x=:x&y=:y" }
   ]
 }

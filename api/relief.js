@@ -1,10 +1,11 @@
-// /relief/{z}/{x}/{y}.png – готови плочки със сенките на релефа (за общия изглед на България).
+// /relief/{z}/{x}/{y}.png – готови плочки със сенките на релефа. Около маршрутите те са файлове в папка relief/
+// (правят се с tools/build-tiles.js), а останалите места се смятат тук.
 // Смятат се веднъж от данните за височина (Terrain Tiles, terrarium) по същата формула като
 // слоя „hillshade“ на MapLibre и се кешират в CDN-а на Vercel – браузърът само ги показва.
 const zlib = require('zlib');
 
 const DEM = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/';
-const MIN_Z = 5, MAX_Z = 12;
+const MIN_Z = 5, MAX_Z = 13;
 // България с малко резерв
 const BOX = { w: 21.8, s: 40.8, e: 29.2, n: 44.6 };
 // същите настройки като слоя на картата
@@ -167,3 +168,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports._test = { decodePng, encodePng, encodePalette, shade };
+module.exports.render = render;

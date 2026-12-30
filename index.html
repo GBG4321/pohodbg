@@ -41,7 +41,6 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="preconnect" href="https://lnavbcmjksyudwgqlzkf.supabase.co" crossorigin>
-<link rel="dns-prefetch" href="https://elevation-tiles-prod.s3.amazonaws.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="trail-ui.css?v=s5">
@@ -49,8 +48,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
 <script defer src="planner.js?v=17"></script>
-<script defer src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script defer src="trail-ui.js?v=s11"></script>
+<script defer src="trail-ui.js?v=s12"></script>
 <script defer src="huts.js"></script>
 <!-- PostHog -->
 <script>
@@ -649,6 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isPhone()) setExpanded(false);
       map.easeTo({ center: p.at, zoom: Math.max(map.getZoom(), 14), padding: padding(), duration: 600, essential: true });
     });
+    EKO.preload(map, EKO.bounds(EKO.allCoords(t)), { padding: padding() });
     camTo(t.coords[Math.floor(t.coords.length / 2)], () => map.fitBounds(EKO.bounds(EKO.allCoords(t)), { padding: padding(), duration: FLY, essential: true }));
   }
 
@@ -864,6 +863,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else if (fly) {
       const pts = list.flatMap(EKO.allCoords);
+      if (pts.length > 1 && !initial) EKO.preload(map, EKO.bounds(pts), { padding: viewPad(), maxZoom: 13 });
       if (pts.length > 1) map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: initial ? 0 : FLY, essential: true });
       else map.flyTo({ center: R.center, zoom: R.zoom, duration: initial ? 0 : FLY, essential: true });
     }
@@ -1224,7 +1224,11 @@ document.addEventListener('DOMContentLoaded', () => {
       el.innerHTML = '<b>' + list.length + '</b><span><strong>' + esc(R.name) + '</strong><small>' + (list.length === 1 ? 'маршрут' : 'маршрута') + '</small></span>';
       // само приближава картата към маршрутите на региона – филтърът не се пипа (човек може просто да разглежда)
       const pts = list.flatMap(EKO.allCoords);
-      el.addEventListener('click', (e) => { e.stopPropagation(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: FLY, essential: true }); track('region_bubble', { region: R.id }); });
+      // още с посочването (мишка) или докосването плочките на региона тръгват към браузъра
+      let warmed = false;
+      const warm = () => { if (warmed) return; warmed = true; EKO.preload(map, EKO.bounds(pts), { padding: viewPad(), maxZoom: 13 }); };
+      el.addEventListener('pointerenter', warm); el.addEventListener('pointerdown', warm);
+      el.addEventListener('click', (e) => { e.stopPropagation(); warm(); map.fitBounds(EKO.bounds(pts), { padding: viewPad(), maxZoom: 13, duration: FLY, essential: true }); track('region_bubble', { region: R.id }); });
       // картата мести обвивката; анимациите са само на балончето вътре – иначе то закъснява при влачене
       const wrap = document.createElement('div'); wrap.className = 'rb-wrap'; wrap.appendChild(el);
       return new maplibregl.Marker({ element: wrap, anchor: 'bottom', offset: [0, -6] }).setLngLat([b.lng, b.lat]).addTo(map);

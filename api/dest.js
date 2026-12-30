@@ -94,8 +94,7 @@ ${L.byline(slug, updated)}
 <p class="hub-more"><a href="${hubUrl}">Всички маршрути ${esc(L.inRegion(d.region))} →</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s11"></script>
+<script src="/trail-ui.js?v=s12"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};

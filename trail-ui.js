@@ -484,37 +484,17 @@ window.EKO = (() => {
   }
 
   /* ---------- изохипси (линии на височината) ---------- */
-  // данни за релефа: отворените Terrain Tiles на AWS (без ключ); линиите се смятат в браузъра от maplibre-contour
-  let dem = null;
+  // изохипсите и сенките идват като готови плочки от сайта (contours/ и relief/, виж tools/build-tiles.js), заедно с картата;
+  // преди се смятаха в браузъра и се появяваха няколко секунди след нея
   function addContours(map, before) {
-    if (!window.mlcontour || map.getSource('eko-contours')) return;
-    if (!dem) {
-      dem = new mlcontour.DemSource({
-        url: 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png',
-        encoding: 'terrarium', maxzoom: 13, worker: true
-      });
-      dem.setupMaplibre(maplibregl);
-    }
-    // сенки на релефа (hillshade) – от същите данни, под изохипсите
-    // отдалеч – готови плочки със сенките (/relief/…, кеширани в CDN), отблизо – смятани от данните както досега
-    // (?relief=old връща стария начин – за сравнение)
-    const reliefNew = !/[?&]relief=old\b/.test(location.search);
-    if (reliefNew) try {
-      map.addSource('eko-relief', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 12, bounds: [21.8, 40.8, 29.2, 44.6],
-        tiles: [location.origin + '/relief/{z}/{x}/{y}.png?v=2'] });
-      map.addLayer({ id: 'eko-relief', type: 'raster', source: 'eko-relief', maxzoom: 11.5, paint: { 'raster-fade-duration': 0 } }, before);
-    } catch (e) { console.warn('релеф:', e); }
+    if (map.getSource('eko-contours')) return;
+    const bounds = [21.8, 40.8, 29.2, 44.6];
     try {
-      map.addSource('eko-dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 13,
-        tiles: ['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'] });
-      map.addLayer({ id: 'eko-hillshade', type: 'hillshade', source: 'eko-dem', ...(reliefNew ? { minzoom: 11.5 } : {}),
-        paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#4A3B2A',
-          'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#6B5A45' } }, before);
-    } catch (e) { console.warn('сенки:', e); }
-    map.addSource('eko-contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({
-      thresholds: { 11: [100, 500], 12: [50, 250], 13: [50, 250], 14: [20, 100], 15: [10, 50] },
-      contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level'
-    })] });
+      map.addSource('eko-relief', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 13, bounds,
+        tiles: [location.origin + '/relief/{z}/{x}/{y}.png?v=2'] });
+      map.addLayer({ id: 'eko-relief', type: 'raster', source: 'eko-relief', paint: { 'raster-fade-duration': 0 } }, before);
+    } catch (e) { console.warn('релеф:', e); }
+    map.addSource('eko-contours', { type: 'vector', minzoom: 11, maxzoom: 15, bounds, tiles: [location.origin + '/contours/{z}/{x}/{y}.pbf?v=1'] });
     map.addLayer({ id: 'eko-contour-lines', type: 'line', source: 'eko-contours', 'source-layer': 'contours', minzoom: 11,
       paint: {
         'line-color': '#8C6239',
@@ -526,12 +506,27 @@ window.EKO = (() => {
       filter: ['>', ['get', 'level'], 0],
       layout: { 'symbol-placement': 'line', 'text-size': 10, 'text-font': font, 'text-field': ['number-format', ['get', 'ele'], {}] },
       paint: { 'text-color': '#7A5530', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.2 } }, before);
-    // докато камерата сама лети отдалеч към регион или пътека, изохипсите и сенките чакат – появяват се, щом картата спре
-    const heavy = ['eko-hillshade', 'eko-contour-lines', 'eko-contour-labels'];
-    let held = false;
-    const hold = (on) => { held = on; heavy.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible'); }); };
-    map.on('movestart', (e) => { if (!held && !e.originalEvent && map.isZooming() && map.getZoom() < 11) hold(true); });
-    map.on('moveend', () => { if (held && !map.isEasing()) hold(false); });
+  }
+
+  // камерата тръгва натам: плочките за крайния изглед се теглят още сега (в кеша на браузъра),
+  // за да са готови, когато картата спре; opts са същите като за fitBounds
+  function preload(map, bounds, opts) {
+    try {
+      const cam = map.cameraForBounds(bounds, opts); if (!cam) return;
+      const el = map.getContainer(), W = el.clientWidth, H = el.clientHeight;
+      const c = maplibregl.MercatorCoordinate.fromLngLat(cam.center);
+      // [източник, на колко пиксела е плочката]
+      for (const [id, size] of [['openmaptiles', 512], ['eko-contours', 512], ['eko-relief', 256]]) {
+        const src = map.getSource(id), url = src && src.tiles && src.tiles[0]; if (!url) continue;
+        const zf = cam.zoom + Math.log2(512 / size), z = Math.min(src.maxzoom, size === 256 ? Math.round(zf) : Math.floor(zf));
+        if (z < src.minzoom) continue;
+        const n = 2 ** z, px = 512 * 2 ** cam.zoom, x0 = c.x * n - W / 2 / px * n, x1 = c.x * n + W / 2 / px * n, y0 = c.y * n - H / 2 / px * n, y1 = c.y * n + H / 2 / px * n;
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 60) continue;
+        for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) {
+          fetch(url.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then((r) => r.arrayBuffer()).catch(() => {});
+        }
+      }
+    } catch (e) {}
   }
 
   /* ---------- хижи от OpenStreetMap ---------- */
@@ -1498,5 +1493,5 @@ window.EKO = (() => {
 
   // номер на пътеката от кликнат обект на картата
   const trailN = (f) => (f && f.properties && f.properties.n != null ? Number(f.properties.n) : Math.floor(f.id / 1000));
-  return { fmtTime, fmtMin, allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
+  return { preload, fmtTime, fmtMin, allCoords, gpxOf, inRegion, endPoints, chooseStart, lmShortName, hutFromRow, hutDisplayName, hasHutInfo, setHuts, setHutSel, setArea, hutAt, hutAsLm, hutHtml, bindHutReviews, bindLmReviews, reviewsHtml: hutReviewsHtml, hutKey, starsHtml, sourcesHtml, elevationOf, elevTxt, trailN, creditInfo, creditHtml, LANDMARK, lmFromRow, lmKicker, landmarkEl, landmarkMarkers, landmarkHtml, galleryHtml, bindGallery, openLightbox, midPoint, nameTags, labelLayer, cardEl, MARKING, SEASONS, SHARE_SVG, share, toast, forecastHtml, loadForecast, forecastMini, WX_TEST, directionsHtml, markSwatch, markingHtml, PALETTE, DEFAULT_COLOR, REGIONS, DEFAULT_REGION, regionOf, POI, DEF_FLAG, PASS, passOf, fmtDate, passHtml, bindPass, shrinkImage, esc, fmtKm, fromRow, bounds, addLayers, setTrails, setFocus, poiEl, flagEl, spotEl, showMarkers, infoHtml };
 })();
