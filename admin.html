@@ -293,7 +293,8 @@ h3{margin:0 0 6px;font-size:14px}
       <div data-panel="route">
         <h3 style="margin-top:4px">Как да се чертае</h3>
         <div class="mark-chips" id="draw-mode" role="radiogroup" aria-label="Как да се чертае" style="margin-bottom:14px">
-          <button type="button" role="radio" data-dm="snap" aria-pressed="true" aria-checked="true">По пътеките (автоматично)</button>
+          <button type="button" role="radio" data-dm="snap">По пътеките (автоматично)</button>
+          <button type="button" role="radio" data-dm="straight">Права линия</button>
         </div>
         <div class="stats">
           <div class="stat"><span>Дължина</span><b id="st-km">0 км</b></div>
@@ -1540,7 +1541,7 @@ h3{margin:0 0 6px;font-size:14px}
     } else {
       const q = map.project(S.b);
       if ((q.x - pt.x) ** 2 + (q.y - pt.y) ** 2 > 16 * 16) { addWaypoint(p); return; }
-      if (ed.waypoints.length < 2) { toast('Кликни поне една точка по този клон, за да не тръгне по вече начертания.'); return; }
+      if (ed.waypoints.length < 2 && drawMode !== 'straight') { toast('Кликни поне една точка по този клон, за да не тръгне по вече начертания.'); return; }
       closeArm();
     }
   }
@@ -1658,7 +1659,7 @@ h3{margin:0 0 6px;font-size:14px}
       s[L] = s[L].length > 2 ? [b[0], b[1], s[L][2]] : [b[0], b[1]];
       return;
     }
-    const want = L.modes[i] === 'straight' ? 'straight' : drawMode;   // 'trace' от стари записи също минава по пътеките
+    const m = L.modes[i], want = m === 'straight' || m === 'snap' ? m : m === 'trace' ? 'snap' : drawMode;   // 'trace' от стари записи минава по пътеките
     L.modes[i] = want;
     L.segs[i] = [a, b];
     if (want === 'straight') return;
@@ -1681,8 +1682,18 @@ h3{margin:0 0 6px;font-size:14px}
     }
   }
 
-  // новите участъци тръгват автоматично по пътеките; 'straight' остава за вече записани маршрути
-  const drawMode = 'snap';
+  // избор на режима на чертане (помни се): автоматично по пътеките или на ръка – права линия от точка до точка
+  let drawMode = 'snap';
+  try { if (localStorage.getItem('pohod-draw-mode') === 'straight') drawMode = 'straight'; } catch (e) {}
+  function renderDrawMode() {
+    $('draw-mode').querySelectorAll('[data-dm]').forEach((b) => { const on = b.dataset.dm === drawMode; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+  }
+  $('draw-mode').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dm]'); if (!b) return;
+    drawMode = b.dataset.dm; try { localStorage.setItem('pohod-draw-mode', drawMode); } catch (err) {}
+    renderDrawMode();
+  });
+  renderDrawMode();
   function lineCoords(L) {
     const out = [];
     L.segs.forEach((s, i) => { (i === 0 ? s : s.slice(1)).forEach((c) => out.push(c)); });
