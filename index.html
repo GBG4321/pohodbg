@@ -531,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const showLate = () => {
     if (lateOn) return; lateOn = true;
     const show = (type) => lateLayers.forEach(([id, t]) => { if (t === type && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible'); });
-    show('symbol'); map.once('idle', () => show('raster'));
+    show('symbol'); show('raster');
   };
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // бутон (i) долу вдясно → малък прозорец „За сайта“ (контакти + източници на данните)
@@ -910,8 +910,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => { if (!$('filter-menu').hidden && !e.composedPath().includes($('filter-menu'))) toggleFilter(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('filter-menu').hidden) { toggleFilter(false); $('filter-btn').focus(); } });
 
-  // екранът за зареждане се маха, щом основната карта и пътеките са нарисувани; релефът, изохипсите и
-  // останалите подробности се допълват пред очите на човека (най-много след 8 сек., за всеки случай)
+  // екранът за зареждане се маха, когато картата е изцяло нарисувана: пътеки, надписи и цветен фон
+  // (най-много след 12 сек., за всеки случай)
   let loaderOff = false;
   const hideLoader = () => {
     if (loaderOff) return; loaderOff = true;
@@ -921,7 +921,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.remove('loading');
     el.classList.add('done'); setTimeout(() => el.remove(), 400);
   };
-  setTimeout(() => { hideLoader(); mapReady.then(showLate); }, planLink ? 14000 : 8000);
+  setTimeout(() => { hideLoader(); mapReady.then(showLate); }, planLink ? 14000 : 12000);
   // лентата расте по етапите на зареждането; между тях бавно пълзи напред, за да не стои на място
   let ldPct = 8;
   const ldSet = (p) => { ldPct = Math.max(ldPct, p); const f = $('ld-fill'); if (f) f.style.width = ldPct + '%'; };
@@ -1237,12 +1237,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!map.isSourceLoaded('openmaptiles') || !map.isSourceLoaded('eko-trails')) return;
       if (!linkReady) return;
       map.off('render', reveal);
-      if (!planLink) { ldSet(100); setTimeout(hideLoader, 150); showLate(); return; }
-      // споделен маршрут: още малко време за надписите и забележителностите, за да се отвори готов
-      showLate(); setTimeout(hideLoader, 2500); map.once('idle', hideLoader);
+      openWhenDrawn();
+    };
+    // и надписите, и цветният фон се дочакват под екрана за зареждане, но най-много 4 сек. – на слаба връзка се допълват после
+    let opening = false;
+    const openWhenDrawn = () => {
+      if (opening) return; opening = true;
+      showLate(); setTimeout(hideLoader, 4000); map.once('idle', hideLoader);
     };
     if (map.getSource('openmaptiles')) map.on('render', reveal);
-    if (!planLink) map.once('idle', () => { ldSet(100); hideLoader(); showLate(); });
+    if (!planLink) map.once('idle', openWhenDrawn);
   })();
 });
 </script>
