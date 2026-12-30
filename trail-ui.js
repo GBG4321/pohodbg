@@ -1295,7 +1295,8 @@ window.EKO = (() => {
     let h = markingHtml(t);   // навигацията до старта е бутонът долу в панела
     if (t.about) h += '<div><h3>За маршрута</h3><p>' + esc(t.about) + '</p></div>';
     if (t.terrain) h += '<div><h3>Терен</h3><p>' + esc(t.terrain) + '</p></div>';
-    if (t.see) h += '<div><h3>Какво ще видите</h3><p>' + esc(t.see) + '</p></div>';
+    // ред с „## “ отпред е подзаглавие – същото като в api/trail.js
+    if (t.see) h += '<div><h3>Какво ще видите</h3>' + t.see.trim().split(/^## +(.+)$/m).map((x, i) => (i % 2 ? '</div><div><h3>' + esc(x.trim()) + '</h3>' : x.trim() ? '<p>' + esc(x.trim()) + '</p>' : '')).join('') + '</div>';
     return h;
   }
 

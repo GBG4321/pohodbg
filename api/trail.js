@@ -112,7 +112,8 @@ function trailPage(t, others) {
     }
     return `<small class="eko-credit">Кредит: ${url ? `<a href="${esc(url)}" target="_blank" rel="nofollow noopener">${esc(label)}</a>` : esc(label)}</small>`;
   };
-  const sec = (h, txt) => txt ? `<h2>${h}</h2><p>${esc(txt)}</p>` : '';
+  // ред, който започва с „## “, е собствено подзаглавие в текста (напр. „## Кога може да се влезе“)
+  const sec = (h, txt) => txt ? `<h2>${h}</h2>` + String(txt).trim().split(/^## +(.+)$/m).map((x, i) => (i % 2 ? `<h2>${esc(x.trim())}</h2>` : x.trim() ? `<p>${esc(x.trim())}</p>` : '')).join('') : '';
   const spotsHtml = spots.length ? `<h2>Забележителности по пътя</h2><div class="spots">${spots.map((s, i) => `
 <article class="spot"><div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="${esc(alt(s))}" loading="lazy" width="400" height="300">` : 'Снимка'}</div>
 <div class="tx"><h3><span class="n">${i + 1}</span>${esc(s.name)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.photo_url ? credit(s.credit) : ''}</div></article>`).join('')}</div>` : '';
@@ -169,7 +170,7 @@ ${L.destLinks({ slug: t.slug })}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js"></script>
-<script src="/trail-ui.js?v=s9"></script>
+<script src="/trail-ui.js?v=s10"></script>
 <script>
 {
   const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
