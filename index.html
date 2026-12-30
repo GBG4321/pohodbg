@@ -535,7 +535,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const show = (type) => lateLayers.forEach(([id, t]) => { if (t === type && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible'); });
     show('symbol'); show('raster');
   };
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // бутон (i) долу вдясно → малък прозорец „За сайта“ (контакти + източници на данните)
   map.addControl({
     onAdd() {
